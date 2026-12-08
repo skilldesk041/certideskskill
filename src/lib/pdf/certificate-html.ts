@@ -320,12 +320,19 @@ export function buildCertificateCanvasInnerHtml(params: {
       ? renderSvgGuillocheBg(isDarkBg)
       : "";
 
-  const watermarkHtml = template.watermarkText?.trim()
+  const resolvedWatermarkText = (template.watermarkText ?? "")
+    .replace(/\{\{\s*(institute_name|instituteName)\s*\}\}/gi, params.placeholders.institute_name || "")
+    .trim();
+
+  const watermarkHtml = resolvedWatermarkText
     ? `
-    <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:1;overflow:hidden;">
-      <div style="transform:rotate(-28deg);font-family:'Montserrat',sans-serif;font-size:30pt;font-weight:900;letter-spacing:10px;text-transform:uppercase;color:${isDarkBg ? "#FFFFFF" : goldHex};opacity:${template.watermarkOpacity ?? 0.04};white-space:nowrap;user-select:none;">
-        ${escapeHtml(template.watermarkText)}
-      </div>
+    <div style="position:absolute;inset:-40mm;display:grid;grid-template-columns:repeat(3,1fr);gap:18mm 14mm;align-items:center;justify-items:center;transform:rotate(-26deg);pointer-events:none;z-index:1;overflow:hidden;">
+      ${Array.from({ length: 18 })
+        .map(
+          () =>
+            `<div style="font-family:'Montserrat',sans-serif;font-size:13pt;font-weight:800;letter-spacing:3px;text-transform:uppercase;color:${isDarkBg ? "#FFFFFF" : navyHex};opacity:${template.watermarkOpacity ?? 0.055};white-space:nowrap;user-select:none;">${escapeHtml(resolvedWatermarkText)}</div>`
+        )
+        .join("")}
     </div>`
     : "";
 

@@ -181,6 +181,164 @@ export function MarksheetStudioClient({
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">
+            Frame / Background Image &amp; Watermark
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div>
+            <label className="text-foreground mb-1.5 block text-sm font-medium">
+              Upload Marksheet Frame / Border Image (A4 Portrait)
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  const reader = new FileReader();
+                  reader.onload = () => {
+                    if (typeof reader.result === "string") {
+                      setTemplate((prev) => ({
+                        ...prev,
+                        backgroundImageUrl: reader.result as string,
+                      }));
+                    }
+                  };
+                  reader.readAsDataURL(file);
+                }}
+                className="border-border bg-background text-foreground block w-full rounded-lg border px-3 py-2 text-sm"
+              />
+              {(template as MarksheetTemplateRecord & { backgroundImageUrl?: string })
+                .backgroundImageUrl ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    setTemplate((prev) => ({
+                      ...prev,
+                      backgroundImageUrl: "",
+                    }))
+                  }
+                >
+                  Clear
+                </Button>
+              ) : null}
+            </div>
+          </div>
+          <Input
+            label="Repeated Watermark Text"
+            placeholder="e.g. SBCI COMPUTER INSTITUTE"
+            value={
+              (template as MarksheetTemplateRecord & { watermarkText?: string })
+                .watermarkText ?? ""
+            }
+            onChange={(e) =>
+              setTemplate((prev) => ({
+                ...prev,
+                watermarkText: e.target.value,
+              }))
+            }
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Live A4 Marksheet Preview</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="border-border relative mx-auto aspect-[210/297] w-full max-w-[680px] overflow-hidden rounded-lg border bg-white p-8 text-slate-900 shadow-sm">
+            {(template as MarksheetTemplateRecord & { backgroundImageUrl?: string })
+              .backgroundImageUrl ? (
+              <img
+                src={
+                  (template as MarksheetTemplateRecord & { backgroundImageUrl?: string })
+                    .backgroundImageUrl
+                }
+                alt="Marksheet frame"
+                className="pointer-events-none absolute inset-0 h-full w-full object-fill"
+              />
+            ) : null}
+            {(template as MarksheetTemplateRecord & { watermarkText?: string })
+              .watermarkText ? (
+              <div className="pointer-events-none absolute inset-[-40px] grid -rotate-24 grid-cols-3 items-center justify-items-center gap-8 overflow-hidden opacity-10">
+                {Array.from({ length: 15 }).map((_, i) => (
+                  <span
+                    key={i}
+                    className="text-xs font-bold tracking-widest uppercase whitespace-nowrap"
+                  >
+                    {
+                      (template as MarksheetTemplateRecord & { watermarkText?: string })
+                        .watermarkText
+                    }
+                  </span>
+                ))}
+              </div>
+            ) : null}
+            <div className="relative z-10 space-y-4">
+              <div className="text-center">
+                <p className="text-sm font-bold tracking-wide uppercase">
+                  {template.headerTitle}
+                </p>
+                <p className="mt-0.5 text-xs font-semibold underline">MARKSHEET</p>
+              </div>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px]">
+                <span className="text-slate-600">Awarded to :</span>
+                <span className="font-bold">DIVYANSHU RANJAN</span>
+                <span className="text-slate-600">Enrollment No. :</span>
+                <span className="font-semibold">STU-2026-0001</span>
+                <span className="text-slate-600">Course :</span>
+                <span className="font-bold text-red-700">ADCA (12 MONTHS)</span>
+                <span className="text-slate-600">Marks Obtained :</span>
+                <span className="font-semibold">672 OUT OF 800 (84% • A+)</span>
+              </div>
+              <table className="w-full border-collapse border border-slate-400 text-[10px]">
+                <thead>
+                  <tr className="bg-slate-100">
+                    <th className="border border-slate-400 px-2 py-1 text-left">
+                      SUBJECTS OFFERED
+                    </th>
+                    <th colSpan={3} className="border border-slate-400 px-2 py-1 text-center">
+                      FULL MARKS
+                    </th>
+                    <th colSpan={3} className="border border-slate-400 px-2 py-1 text-center">
+                      MARKS OBTAINED
+                    </th>
+                  </tr>
+                  <tr className="bg-slate-50 text-[9px]">
+                    <th className="border border-slate-400 px-2 py-0.5" />
+                    <th className="border border-slate-400 px-1 py-0.5">TH</th>
+                    <th className="border border-slate-400 px-1 py-0.5">LAB</th>
+                    <th className="border border-slate-400 px-1 py-0.5">TOT</th>
+                    <th className="border border-slate-400 px-1 py-0.5">TH</th>
+                    <th className="border border-slate-400 px-1 py-0.5">LAB</th>
+                    <th className="border border-slate-400 px-1 py-0.5">TOT</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td className="border border-slate-400 px-2 py-1">
+                      COMPUTER FUNDAMENTALS &amp; WINDOWS
+                    </td>
+                    <td className="border border-slate-400 px-1 py-1 text-center">60</td>
+                    <td className="border border-slate-400 px-1 py-1 text-center">40</td>
+                    <td className="border border-slate-400 px-1 py-1 text-center">100</td>
+                    <td className="border border-slate-400 px-1 py-1 text-center">52</td>
+                    <td className="border border-slate-400 px-1 py-1 text-center">33</td>
+                    <td className="border border-slate-400 px-1 py-1 text-center">85</td>
+                  </tr>
+                </tbody>
+              </table>
+              <p className="text-[10px] text-slate-600">{template.footerNote}</p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

@@ -9,6 +9,7 @@ import { resolveAuthorizedInstitute } from "@/lib/security/tenant";
 import { generateId } from "@/lib/utils/ids";
 import { applyWalletDebitInTransaction } from "./wallet.service";
 import { recordAuditLog } from "./audit.service";
+import { assertCertificateEligibility } from "./certificate-eligibility.service";
 import type { SessionUser } from "@/types/auth";
 import type { CertificateRecord } from "@/types/academic";
 
@@ -38,6 +39,7 @@ export async function issueCertificate(
     studentId: string;
     templateId: "classic" | "modern" | "merit";
     grade: string;
+    overrideReason?: string;
   }
 ): Promise<CertificateRecord> {
   if (!hasStaffPermission(actor, "certificates:issue")) {
@@ -51,6 +53,11 @@ export async function issueCertificate(
   if (!studentSnap.exists || !student || student.instituteId !== institute.id) {
     throw new AuthError(404, "STUDENT_NOT_FOUND", "Student not found.");
   }
+
+  await assertCertificateEligibility(institute.id, student, {
+    overrideReason: input.overrideReason,
+    actor,
+  });
 
   const certId = generateId("CRT");
   const year = new Date().getUTCFullYear();
