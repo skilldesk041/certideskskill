@@ -6,13 +6,14 @@ import {
   saveCertificateTemplate,
 } from "@/services/template-studio.service";
 import { handleApiError, jsonError, jsonOk } from "@/lib/utils/api-response";
+import type { CertificatePresetKey, TemplateFontFamily } from "@/types/templates";
 
 const saveSchema = z.object({
   id: z.string().optional(),
   name: z.string().trim().min(2).max(120),
-  presetKey: z
-    .enum(["sbci_navy_gold", "classic_academic", "modern_minimal", "custom"])
-    .optional(),
+  presetKey: z.string().trim().min(1).optional() as unknown as z.ZodType<
+    CertificatePresetKey | undefined
+  >,
   orientation: z.enum(["landscape", "portrait"]).default("landscape"),
   backgroundColorHex: z.string().default("#FFFFFF"),
   borderColorHex: z.string().default("#D4AF37"),
@@ -44,17 +45,7 @@ const saveSchema = z.object({
       yMm: z.number(),
       widthMm: z.number(),
       heightMm: z.number(),
-      fontFamily: z.enum([
-        "Cinzel Decorative",
-        "Cormorant Garamond",
-        "Great Vibes",
-        "Allura",
-        "Montserrat",
-        "Libre Baskerville",
-        "Helvetica",
-        "TimesRoman",
-        "Courier",
-      ]),
+      fontFamily: z.string().trim().min(1) as unknown as z.ZodType<TemplateFontFamily>,
       fontSizePt: z.number().min(5).max(96),
       fontWeight: z.enum(["normal", "bold"]),
       fontStyle: z.enum(["normal", "italic"]).optional(),
