@@ -76,6 +76,7 @@ export const suNavGroups: SuNavGroup[] = [
     items: [
       { label: "Recharge & Promotions", href: "/su/recharge-plans", icon: "tag" },
       { label: "Plan Management", href: "/su/plans", icon: "layers" },
+      { label: "Default Courses", href: "/su/default-courses", icon: "tag" },
       { label: "Subscriptions", href: "/su/subscriptions", icon: "repeat" },
       { label: "Feature Entitlements", href: "/su/entitlements", icon: "sliders" },
       { label: "Pricing & Charges", href: "/su/pricing", icon: "tag" },
@@ -227,6 +228,7 @@ export const suRouteTitles: Record<string, string> = {
   "/su/students": "Global Student Directory",
   "/su/staff": "Global Staff Directory",
   "/su/plans": "Plan Management",
+  "/su/default-courses": "Default Courses & Admission Pricing",
   "/su/recharge-plans": "Recharge & Promotions",
   "/su/reconciliation": "Payment Reconciliation",
   "/su/subscriptions": "Subscriptions",

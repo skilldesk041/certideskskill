@@ -6,21 +6,17 @@ import QRCode from "qrcode";
 import {
   AlertCircle,
   AlignCenter,
-  AlignLeft,
-  AlignRight,
   ArrowDown,
   ArrowLeft,
   ArrowRight,
   ArrowUp,
   BookOpen,
-  Building2,
   CheckCircle2,
   Copy,
   Download,
   Eye,
   EyeOff,
   FileDown,
-  GraduationCap,
   Grid,
   Lock,
   Maximize2,
@@ -28,12 +24,10 @@ import {
   Plus,
   Printer,
   Redo2,
-  RotateCcw,
   Save,
   ShieldCheck,
   Sparkles,
   Trash2,
-  Trophy,
   Undo2,
   Unlock,
   Upload,
@@ -55,7 +49,6 @@ import {
 } from "@/lib/pdf/certificate-html";
 import {
   CERTIFICATE_PRESETS_CATALOG,
-  buildSbciNavyGoldTemplate,
   type PresetCatalogItem,
 } from "@/lib/pdf/certificate-presets";
 import {
@@ -74,11 +67,25 @@ import type {
 
 const FONT_OPTIONS: Array<{ label: string; value: TemplateFontFamily }> = [
   { label: "Cinzel Decorative (Heading / Regal)", value: "Cinzel Decorative" },
+  { label: "Cinzel (Classic Engraved)", value: "Cinzel" },
   { label: "Cormorant Garamond (Academic Serif)", value: "Cormorant Garamond" },
+  { label: "Playfair Display (Editorial Serif)", value: "Playfair Display" },
+  { label: "Merriweather (Formal Serif)", value: "Merriweather" },
+  { label: "Lora (Balanced Serif)", value: "Lora" },
+  { label: "EB Garamond (Traditional Book)", value: "EB Garamond" },
+  { label: "PT Serif (Crisp Print Serif)", value: "PT Serif" },
+  { label: "Crimson Text (Classic Certificate)", value: "Crimson Text" },
+  { label: "Libre Baskerville (Classic Book Serif)", value: "Libre Baskerville" },
   { label: "Great Vibes (Calligraphy Script)", value: "Great Vibes" },
   { label: "Allura (Flowing Calligraphy)", value: "Allura" },
+  { label: "Pinyon Script (Royal Calligraphy)", value: "Pinyon Script" },
+  { label: "Alex Brush (Brush Script)", value: "Alex Brush" },
+  { label: "Tangerine (Tall Calligraphy)", value: "Tangerine" },
+  { label: "Dancing Script (Modern Script)", value: "Dancing Script" },
   { label: "Montserrat (Clean Modern Sans)", value: "Montserrat" },
-  { label: "Libre Baskerville (Classic Book Serif)", value: "Libre Baskerville" },
+  { label: "Poppins (Geometric Sans)", value: "Poppins" },
+  { label: "Roboto (Neutral Sans)", value: "Roboto" },
+  { label: "Open Sans (Readable Sans)", value: "Open Sans" },
   { label: "Helvetica", value: "Helvetica" },
   { label: "Times Roman", value: "TimesRoman" },
   { label: "Courier (Monospace)", value: "Courier" },
@@ -679,10 +686,10 @@ export function CertificateStudioClient({
             <div>
               <h2 className="text-foreground text-lg font-bold leading-tight">{template.name}</h2>
               <div className="flex items-center gap-1.5 pt-0.5">
-                <Badge variant={template.status === "published" ? "success" : "outline"} size="sm">
+                <Badge variant={template.status === "published" ? "success" : "outline"}>
                   {template.status.toUpperCase()} v{template.version}
                 </Badge>
-                <Badge variant="primary" size="sm">
+                <Badge variant="primary">
                   A4 Landscape (297×210mm)
                 </Badge>
               </div>
@@ -728,7 +735,6 @@ export function CertificateStudioClient({
           {/* Test Profile Persona Switcher */}
           <div className="hidden sm:block">
             <Select
-              size="sm"
               value={activeProfileId}
               onChange={(e) => setActiveProfileId(e.target.value)}
               options={CERTIFICATE_SAMPLE_PROFILES.map((p) => ({
@@ -1290,7 +1296,7 @@ export function CertificateStudioClient({
                     Pre-Export PDF Quality &amp; Compliance Checker
                   </CardTitle>
                 </div>
-                <Badge variant={validation.valid ? "success" : "danger"} size="sm">
+                <Badge variant={validation.valid ? "success" : "danger"}>
                   {validation.valid ? "Ready for A4 Chromium Export" : "Compliance Issues Found"}
                 </Badge>
               </div>
@@ -1941,7 +1947,7 @@ export function CertificateStudioClient({
             >
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <Badge variant="outline" size="sm">
+                  <Badge variant="outline">
                     {preset.category}
                   </Badge>
                   {/* Swatches */}

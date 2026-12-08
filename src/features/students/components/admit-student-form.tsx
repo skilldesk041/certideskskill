@@ -57,7 +57,17 @@ export function AdmitStudentForm({
   const [email, setEmail] = React.useState("");
   const [phone, setPhone] = React.useState("");
   const [guardianName, setGuardianName] = React.useState("");
+  const [motherName, setMotherName] = React.useState("");
   const [guardianPhone, setGuardianPhone] = React.useState("");
+  const [dob, setDob] = React.useState("");
+  const [gender, setGender] = React.useState<"male" | "female" | "other" | "">("");
+  const [sessionFromDate, setSessionFromDate] = React.useState("");
+  const [sessionToDate, setSessionToDate] = React.useState("");
+  const [qualification, setQualification] = React.useState("");
+  const [idProofType, setIdProofType] = React.useState("");
+  const [idProofNumber, setIdProofNumber] = React.useState("");
+  const [photoDataUrl, setPhotoDataUrl] = React.useState("");
+  const [photoError, setPhotoError] = React.useState<string | null>(null);
   const [address, setAddress] = React.useState("");
   const [admissionDate, setAdmissionDate] = React.useState(
     new Date().toISOString().slice(0, 10)
@@ -73,11 +83,44 @@ export function AdmitStudentForm({
   const activeCourseObj = activeCourses.find((c) => c.id === selectedCourseId);
   const activeBatchObj = eligibleBatches.find((b) => b.id === effectiveBatchId);
 
+  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setPhotoError(null);
+    const file = e.target.files?.[0];
+    if (!file) {
+      setPhotoDataUrl("");
+      return;
+    }
+    if (file.size > 100 * 1024) {
+      setPhotoError("Max file size allowed is 100 KB.");
+      e.target.value = "";
+      setPhotoDataUrl("");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setPhotoDataUrl(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
     setLoading(true);
     try {
+      const extraFields = {
+        motherName: motherName || undefined,
+        dob: dob || undefined,
+        gender: gender || undefined,
+        sessionFromDate: sessionFromDate || undefined,
+        sessionToDate: sessionToDate || undefined,
+        qualification: qualification || undefined,
+        idProofType: idProofType || undefined,
+        idProofNumber: idProofNumber || undefined,
+        photoDataUrl: photoDataUrl || undefined,
+      };
       const payload =
         activeCourses.length > 0
           ? {
@@ -88,6 +131,7 @@ export function AdmitStudentForm({
               guardianPhone,
               address,
               admissionDate,
+              ...extraFields,
               courseId: activeCourseObj?.id,
               courseName: activeCourseObj?.name ?? courseName,
               batchId: activeBatchObj?.id,
@@ -101,6 +145,7 @@ export function AdmitStudentForm({
               guardianPhone,
               address,
               admissionDate,
+              ...extraFields,
               courseName,
               batchName,
             };
@@ -310,16 +355,104 @@ export function AdmitStudentForm({
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Input
-              label="Guardian Name"
+              label="Father / Guardian Name"
               placeholder="e.g. Suresh Iyer"
               value={guardianName}
               onChange={(e) => setGuardianName(e.target.value)}
             />
             <Input
+              label="Mother Name"
+              placeholder="e.g. Sunita Iyer"
+              value={motherName}
+              onChange={(e) => setMotherName(e.target.value)}
+            />
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Input
               label="Guardian Phone"
               placeholder="+91 98765 00000"
               value={guardianPhone}
               onChange={(e) => setGuardianPhone(e.target.value)}
+            />
+            <Input
+              label="DOB"
+              type="date"
+              value={dob}
+              onChange={(e) => setDob(e.target.value)}
+            />
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <Input
+              label="Session: From Date"
+              type="date"
+              value={sessionFromDate}
+              onChange={(e) => setSessionFromDate(e.target.value)}
+            />
+            <Input
+              label="Session: To Date"
+              type="date"
+              value={sessionToDate}
+              onChange={(e) => setSessionToDate(e.target.value)}
+            />
+            <Select
+              label="Gender"
+              value={gender}
+              onChange={(e) =>
+                setGender(e.target.value as "male" | "female" | "other" | "")
+              }
+              options={[
+                { value: "", label: "Select Gender" },
+                { value: "male", label: "Male" },
+                { value: "female", label: "Female" },
+                { value: "other", label: "Other" },
+              ]}
+            />
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Input
+              label="Student Qualification"
+              placeholder="e.g. 12th Pass, Graduate"
+              value={qualification}
+              onChange={(e) => setQualification(e.target.value)}
+            />
+            <div>
+              <label className="text-foreground mb-1.5 block text-sm font-medium">
+                Student Image{" "}
+                <span className="text-danger text-xs font-normal">
+                  (Max file size allowed is 100 KB.)
+                </span>
+              </label>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handlePhotoChange}
+                className="border-border bg-background text-foreground block w-full rounded-lg border px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1 file:text-xs file:font-medium dark:file:bg-slate-800"
+              />
+              {photoError ? (
+                <p className="text-danger mt-1 text-xs">{photoError}</p>
+              ) : null}
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Select
+              label="Select Id Proof"
+              value={idProofType}
+              onChange={(e) => setIdProofType(e.target.value)}
+              options={[
+                { value: "", label: "Select Id Proof" },
+                { value: "aadhaar", label: "Aadhaar Card" },
+                { value: "pan", label: "PAN Card" },
+                { value: "voter_id", label: "Voter ID" },
+                { value: "passport", label: "Passport" },
+                { value: "driving_license", label: "Driving License" },
+                { value: "school_id", label: "School / College ID" },
+              ]}
+            />
+            <Input
+              label="Id Proof Number"
+              placeholder="Enter ID proof number"
+              value={idProofNumber}
+              onChange={(e) => setIdProofNumber(e.target.value)}
             />
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

@@ -7,6 +7,7 @@ import { AuthError } from "@/lib/security/session";
 import { resolveAuthorizedInstitute } from "@/lib/security/tenant";
 import { generateId } from "@/lib/utils/ids";
 import { recordAuditLog } from "./audit.service";
+import { listDefaultCourses } from "@/services/default-courses.service";
 import type { CreateBatchInput, CreateCourseInput } from "@/lib/validation/academic";
 import type { SessionUser } from "@/types/auth";
 import type {
@@ -80,6 +81,52 @@ export async function listCourses(
     coursesCol().where("instituteId", "==", institute.id).get(),
     studentsCollection().where("instituteId", "==", institute.id).get(),
   ]);
+
+  if (snap.empty) {
+    const defaults = await listDefaultCourses();
+    const now = new Date().toISOString();
+    const batch = getAdminFirestore().batch();
+    const seeded: CourseRecord[] = [];
+    for (const tpl of defaults) {
+      const ref = coursesCol().doc();
+      const record: CourseRecord & {
+        defaultCourseKey?: string;
+        category?: string;
+        durationLabel?: string;
+        marksheetEnabled?: boolean;
+      } = {
+        id: ref.id,
+        instituteId: institute.id,
+        name: tpl.name,
+        code: tpl.code,
+        duration: tpl.durationLabel,
+        description: `${tpl.category} (${tpl.durationLabel})`,
+        durationLabel: tpl.durationLabel,
+        durationMonths: tpl.durationMonths,
+        monthlyFeePaise: 0,
+        admissionFeePaise: tpl.admissionFeePaise,
+        feePaise: tpl.admissionFeePaise,
+        status: "active",
+        createdAt: now,
+        updatedAt: now,
+        defaultCourseKey: tpl.key,
+        category: tpl.category,
+        marksheetEnabled: tpl.marksheetEnabled,
+        subjects: tpl.subjects.map((name, idx) => ({
+          id: `${tpl.key}_sub_${idx + 1}`,
+          code: `${tpl.code}-${idx + 1}`,
+          name,
+          maxMarks: 100,
+          passMarks: 33,
+          order: idx + 1,
+        })),
+      };
+      batch.set(ref, record);
+      seeded.push({ ...record, enrolledCount: 0 });
+    }
+    await batch.commit();
+    return seeded;
+  }
 
   const countByCourse = new Map<string, number>();
   for (const doc of studentsSnap.docs) {

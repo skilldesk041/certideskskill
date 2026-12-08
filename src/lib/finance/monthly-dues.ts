@@ -79,14 +79,27 @@ export function computeMonthlyDueBreakdown(
     });
   }
 
-  let remainingCredit = Math.max(0, plan.paidPaise + plan.discountPaise);
+  const totalCredit = Math.max(0, plan.paidPaise + plan.discountPaise);
+  const paidByLabel =
+    (plan as { paidByLabel?: Record<string, number> }).paidByLabel ?? {};
+  const directAppliedByIdx = rawItems.map((item) => {
+    const direct = Math.max(0, paidByLabel[item.label] ?? 0);
+    return Math.min(item.amountPaise, direct);
+  });
+  const totalDirectApplied = directAppliedByIdx.reduce((a, b) => a + b, 0);
+  let remainingCredit = Math.max(0, totalCredit - totalDirectApplied);
   let overduePaise = 0;
   let dueThisMonthPaise = 0;
   let upcomingPaise = 0;
 
   const installments: MonthlyInstallmentItem[] = rawItems.map((item, idx) => {
-    const applied = Math.min(item.amountPaise, remainingCredit);
-    remainingCredit -= applied;
+    const directApplied = directAppliedByIdx[idx] ?? 0;
+    const fifoExtra = Math.min(
+      Math.max(0, item.amountPaise - directApplied),
+      remainingCredit
+    );
+    remainingCredit -= fifoExtra;
+    const applied = directApplied + fifoExtra;
     const pending = Math.max(0, item.amountPaise - applied);
 
     let status: InstallmentStatus = "PAID";

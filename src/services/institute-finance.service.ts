@@ -561,10 +561,33 @@ export async function collectInstituteFee(
       }
     }
 
+    const existingPaidByLabel = {
+      ...((plan as { paidByLabel?: Record<string, number> }).paidByLabel ?? {}),
+    };
+    const selectedLabels = (input.feePeriod ?? "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (selectedLabels.length > 0) {
+      const { computeMonthlyDueBreakdown } = await import("@/lib/finance/monthly-dues");
+      const currentSchedule = computeMonthlyDueBreakdown(plan);
+      let rem = totalSettlement;
+      for (const inst of currentSchedule.installments) {
+        if (rem <= 0) break;
+        if (selectedLabels.includes(inst.label) && inst.pendingPaise > 0) {
+          const alloc = Math.min(inst.pendingPaise, rem);
+          existingPaidByLabel[inst.label] =
+            (existingPaidByLabel[inst.label] ?? 0) + alloc;
+          rem -= alloc;
+        }
+      }
+    }
+
     tx.update(planRef, {
       paidPaise: nextPaid,
       discountPaise: nextDiscount,
       pendingPaise: nextPending,
+      paidByLabel: existingPaidByLabel,
       updatedAt: now,
     });
     tx.set(feePaymentsCol().doc(paymentId), payment);

@@ -9,7 +9,7 @@ import {
 } from "./certificate-placeholders";
 
 export const CERTIFICATE_GOOGLE_FONTS_CSS =
-  "https://fonts.googleapis.com/css2?family=Allura&family=Cinzel+Decorative:wght@700;900&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600;1,700&family=Great+Vibes&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Montserrat:wght@500;600;700;800&display=swap";
+  "https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@600;700;800&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600;1,700&family=Crimson+Text:ital,wght@0,600;0,700;1,600&family=Dancing+Script:wght@600;700&family=EB+Garamond:ital,wght@0,600;0,700;1,600&family=Great+Vibes&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Lora:ital,wght@0,500;0,700;1,500&family=Merriweather:ital,wght@0,400;0,700;1,400&family=Montserrat:wght@500;600;700;800&family=Open+Sans:wght@400;600;700&family=PT+Serif:ital,wght@0,400;0,700;1,400&family=Pinyon+Script&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Poppins:wght@500;600;700&family=Roboto:wght@400;500;700&family=Tangerine:wght@700&display=swap";
 
 function escapeHtml(raw: string): string {
   return raw
@@ -20,16 +20,46 @@ function escapeHtml(raw: string): string {
     .replace(/'/g, "&#39;");
 }
 
-export function mapFontFamilyCss(family: TemplateFontFamily): string {
+export function mapFontFamilyCss(family: TemplateFontFamily, customFontName?: string): string {
   switch (family) {
+    case "Custom":
+      return customFontName ? `'${customFontName}', Georgia, serif` : "Georgia, serif";
     case "Cinzel Decorative":
       return "'Cinzel Decorative', 'Cormorant Garamond', Georgia, serif";
+    case "Cinzel":
+      return "'Cinzel', Georgia, serif";
     case "Cormorant Garamond":
       return "'Cormorant Garamond', Georgia, serif";
+    case "Playfair Display":
+      return "'Playfair Display', Georgia, serif";
+    case "Merriweather":
+      return "'Merriweather', Georgia, serif";
+    case "Lora":
+      return "'Lora', Georgia, serif";
+    case "EB Garamond":
+      return "'EB Garamond', Georgia, serif";
+    case "PT Serif":
+      return "'PT Serif', Georgia, serif";
+    case "Crimson Text":
+      return "'Crimson Text', Georgia, serif";
     case "Great Vibes":
       return "'Great Vibes', 'Allura', cursive";
     case "Allura":
       return "'Allura', 'Great Vibes', cursive";
+    case "Pinyon Script":
+      return "'Pinyon Script', 'Great Vibes', cursive";
+    case "Alex Brush":
+      return "'Alex Brush', 'Great Vibes', cursive";
+    case "Tangerine":
+      return "'Tangerine', cursive";
+    case "Dancing Script":
+      return "'Dancing Script', cursive";
+    case "Poppins":
+      return "'Poppins', 'Montserrat', sans-serif";
+    case "Roboto":
+      return "'Roboto', Arial, sans-serif";
+    case "Open Sans":
+      return "'Open Sans', Arial, sans-serif";
     case "Montserrat":
       return "'Montserrat', 'Helvetica Neue', Arial, sans-serif";
     case "Libre Baskerville":
@@ -76,7 +106,7 @@ function renderSvgCornerDecorations(navyHex: string, goldHex: string): string {
   </svg>`;
 }
 
-function renderSvgGuillocheBg(isDark = false, goldHex = "#D4AF37"): string {
+function renderSvgGuillocheBg(isDark = false): string {
   const stroke = isDark ? "rgba(245, 222, 131, 0.14)" : "#E8EDF5";
   return `
   <svg viewBox="0 0 297 210" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;opacity:0.42;">
@@ -287,7 +317,7 @@ export function buildCertificateCanvasInnerHtml(params: {
     template.backgroundColorHex?.toLowerCase().startsWith("#1");
   const guilloche =
     template.showGuillocheBg !== false
-      ? renderSvgGuillocheBg(isDarkBg, goldHex)
+      ? renderSvgGuillocheBg(isDarkBg)
       : "";
 
   const watermarkHtml = template.watermarkText?.trim()
