@@ -101,8 +101,11 @@ export function CertificateStudioClient({
   documentType?: "certificate" | "marksheet";
 }) {
   const router = useRouter();
-  const [template, setTemplate] = React.useState<CertificateTemplateRecord>(initialTemplate);
-  const [history, setHistory] = React.useState<CertificateTemplateRecord[]>([initialTemplate]);
+  const [template, setTemplate] =
+    React.useState<CertificateTemplateRecord>(initialTemplate);
+  const [history, setHistory] = React.useState<CertificateTemplateRecord[]>([
+    initialTemplate,
+  ]);
   const [historyIdx, setHistoryIdx] = React.useState(0);
 
   const [selectedId, setSelectedId] = React.useState<string>(
@@ -111,7 +114,9 @@ export function CertificateStudioClient({
 
   // Active persona for preview
   const [activeProfileId, setActiveProfileId] = React.useState<string>("profile_rahul");
-  const [previewMode, setPreviewMode] = React.useState<"sample" | "placeholders">("sample");
+  const [previewMode, setPreviewMode] = React.useState<"sample" | "placeholders">(
+    "sample"
+  );
 
   // Canvas Viewport & Designer Helpers
   const [zoomMode, setZoomMode] = React.useState<"fit" | number>("fit");
@@ -221,7 +226,11 @@ export function CertificateStudioClient({
     }));
   };
 
-  const addElement = (type: CertificateElementType, presetContent?: string, label?: string) => {
+  const addElement = (
+    type: CertificateElementType,
+    presetContent?: string,
+    label?: string
+  ) => {
     const id = `el_${Date.now()}`;
     const newEl: CertificateTemplateElement = {
       id,
@@ -244,9 +253,9 @@ export function CertificateStudioClient({
                       ? "Marks Table"
                       : type === "banner"
                         ? "Header Banner"
-                    : type === "ribbon"
-                      ? "Ribbon Accent"
-                      : "New Element"),
+                        : type === "ribbon"
+                          ? "Ribbon Accent"
+                          : "New Element"),
       content:
         presetContent ??
         (type === "placeholder"
@@ -328,8 +337,10 @@ export function CertificateStudioClient({
     let nextZ = currentZ;
     if (direction === "up") nextZ = currentZ + 1;
     if (direction === "down") nextZ = Math.max(1, currentZ - 1);
-    if (direction === "top") nextZ = Math.max(...template.elements.map((e) => e.zIndex ?? 6)) + 1;
-    if (direction === "bottom") nextZ = Math.min(...template.elements.map((e) => e.zIndex ?? 6)) - 1;
+    if (direction === "top")
+      nextZ = Math.max(...template.elements.map((e) => e.zIndex ?? 6)) + 1;
+    if (direction === "bottom")
+      nextZ = Math.min(...template.elements.map((e) => e.zIndex ?? 6)) - 1;
     updateElement(selectedEl.id, { zIndex: Math.max(1, nextZ) });
   };
 
@@ -700,14 +711,14 @@ export function CertificateStudioClient({
               🎓
             </span>
             <div>
-              <h2 className="text-foreground text-lg font-bold leading-tight">{template.name}</h2>
+              <h2 className="text-foreground text-lg leading-tight font-bold">
+                {template.name}
+              </h2>
               <div className="flex items-center gap-1.5 pt-0.5">
                 <Badge variant={template.status === "published" ? "success" : "outline"}>
                   {template.status.toUpperCase()} v{template.version}
                 </Badge>
-                <Badge variant="primary">
-                  A4 Landscape (297×210mm)
-                </Badge>
+                <Badge variant="primary">A4 Landscape (297×210mm)</Badge>
               </div>
             </div>
           </div>
@@ -742,7 +753,9 @@ export function CertificateStudioClient({
           <Button
             size="sm"
             variant="outline"
-            leftIcon={<Sparkles className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />}
+            leftIcon={
+              <Sparkles className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
+            }
             onClick={() => setPresetModalOpen(true)}
           >
             Design Presets
@@ -855,7 +868,7 @@ export function CertificateStudioClient({
             <div className="flex flex-wrap items-center justify-between gap-2">
               {/* Quick Add Elements Palette */}
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-muted text-[11px] font-semibold uppercase tracking-wider">
+                <span className="text-muted text-[11px] font-semibold tracking-wider uppercase">
                   Add:
                 </span>
                 <Button
@@ -912,11 +925,7 @@ export function CertificateStudioClient({
                   variant="outline"
                   className="h-7 text-xs"
                   onClick={() =>
-                    addElement(
-                      "image",
-                      "{{student_photo}}",
-                      "Student Photo"
-                    )
+                    addElement("image", "{{student_photo}}", "Student Photo")
                   }
                 >
                   + Photo
@@ -989,7 +998,9 @@ export function CertificateStudioClient({
                     type="button"
                     onClick={() => setZoomMode("fit")}
                     className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${
-                      zoomMode === "fit" ? "bg-primary text-primary-foreground" : "text-muted"
+                      zoomMode === "fit"
+                        ? "bg-primary text-primary-foreground"
+                        : "text-muted"
                     }`}
                     title="Fit to Container Width"
                   >
@@ -1041,7 +1052,8 @@ export function CertificateStudioClient({
                 <span className="text-muted font-medium">Selected:</span>
                 <span className="text-foreground font-semibold">{selectedEl.label}</span>
                 <span className="text-muted font-mono text-[11px]">
-                  ({selectedEl.xMm}mm, {selectedEl.yMm}mm · {selectedEl.widthMm}×{selectedEl.heightMm}mm)
+                  ({selectedEl.xMm}mm, {selectedEl.yMm}mm · {selectedEl.widthMm}×
+                  {selectedEl.heightMm}mm)
                 </span>
               </div>
 
@@ -1054,7 +1066,9 @@ export function CertificateStudioClient({
                   title="Align Center Horizontally"
                   onClick={() =>
                     updateElement(selectedEl.id, {
-                      xMm: Number(((template.widthMm - selectedEl.widthMm) / 2).toFixed(1)),
+                      xMm: Number(
+                        ((template.widthMm - selectedEl.widthMm) / 2).toFixed(1)
+                      ),
                     })
                   }
                 >
@@ -1069,7 +1083,9 @@ export function CertificateStudioClient({
                   title="Align Center Vertically"
                   onClick={() =>
                     updateElement(selectedEl.id, {
-                      yMm: Number(((template.heightMm - selectedEl.heightMm) / 2).toFixed(1)),
+                      yMm: Number(
+                        ((template.heightMm - selectedEl.heightMm) / 2).toFixed(1)
+                      ),
                     })
                   }
                 >
@@ -1197,7 +1213,7 @@ export function CertificateStudioClient({
           {/* Interactive Live Canvas Area */}
           <div
             ref={canvasContainerRef}
-            className="border-border bg-slate-900/5 relative w-full overflow-auto rounded-2xl border p-4 select-none dark:bg-slate-950/40"
+            className="border-border relative w-full overflow-auto rounded-2xl border bg-slate-900/5 p-4 select-none dark:bg-slate-950/40"
           >
             <div
               style={{
@@ -1302,7 +1318,7 @@ export function CertificateStudioClient({
                           <div className="absolute -top-1 -left-1 h-2 w-2 rounded-full border border-white bg-blue-600 shadow-sm" />
                           <div className="absolute -top-1 -right-1 h-2 w-2 rounded-full border border-white bg-blue-600 shadow-sm" />
                           <div className="absolute -bottom-1 -left-1 h-2 w-2 rounded-full border border-white bg-blue-600 shadow-sm" />
-                          <div className="absolute -bottom-1 -right-1 h-2 w-2 rounded-full border border-white bg-blue-600 shadow-sm" />
+                          <div className="absolute -right-1 -bottom-1 h-2 w-2 rounded-full border border-white bg-blue-600 shadow-sm" />
                         </>
                       ) : null}
                     </div>
@@ -1323,19 +1339,25 @@ export function CertificateStudioClient({
                   </CardTitle>
                 </div>
                 <Badge variant={validation.valid ? "success" : "danger"}>
-                  {validation.valid ? "Ready for A4 Chromium Export" : "Compliance Issues Found"}
+                  {validation.valid
+                    ? "Ready for A4 Chromium Export"
+                    : "Compliance Issues Found"}
                 </Badge>
               </div>
             </CardHeader>
             <CardContent className="space-y-1.5 pt-0 text-xs">
               {validation.errors.length === 0 && validation.warnings.length === 0 ? (
                 <p className="text-muted text-[11px]">
-                  All certificate elements are positioned within A4 Landscape margins (297×210mm).
-                  Font scaling, QR verification code, and responsive line lengths validated.
+                  All certificate elements are positioned within A4 Landscape margins
+                  (297×210mm). Font scaling, QR verification code, and responsive line
+                  lengths validated.
                 </p>
               ) : null}
               {validation.errors.map((err) => (
-                <p key={err} className="text-danger flex items-center gap-1.5 text-[11px]">
+                <p
+                  key={err}
+                  className="text-danger flex items-center gap-1.5 text-[11px]"
+                >
                   <AlertCircle className="h-3 w-3 shrink-0" /> {err}
                 </p>
               ))}
@@ -1409,7 +1431,7 @@ export function CertificateStudioClient({
                 selectedEl ? (
                   <div className="space-y-3 text-xs">
                     <div className="flex items-center justify-between">
-                      <span className="text-muted font-semibold uppercase tracking-wider text-[10px]">
+                      <span className="text-muted text-[10px] font-semibold tracking-wider uppercase">
                         Element Properties
                       </span>
                       <div className="flex items-center gap-1">
@@ -1606,17 +1628,29 @@ export function CertificateStudioClient({
                         <Input
                           label="Background Color"
                           type="color"
-                          value={selectedEl.backgroundColorHex || template.secondaryColorHex || "#0C2340"}
+                          value={
+                            selectedEl.backgroundColorHex ||
+                            template.secondaryColorHex ||
+                            "#0C2340"
+                          }
                           onChange={(e) =>
-                            updateElement(selectedEl.id, { backgroundColorHex: e.target.value })
+                            updateElement(selectedEl.id, {
+                              backgroundColorHex: e.target.value,
+                            })
                           }
                         />
                         <Input
                           label="Border Color"
                           type="color"
-                          value={selectedEl.borderColorHex || template.accentColorHex || "#D4AF37"}
+                          value={
+                            selectedEl.borderColorHex ||
+                            template.accentColorHex ||
+                            "#D4AF37"
+                          }
                           onChange={(e) =>
-                            updateElement(selectedEl.id, { borderColorHex: e.target.value })
+                            updateElement(selectedEl.id, {
+                              borderColorHex: e.target.value,
+                            })
                           }
                         />
                       </div>
@@ -1632,7 +1666,9 @@ export function CertificateStudioClient({
                         onClick={() => {
                           commitTemplate((prev) => ({
                             ...prev,
-                            elements: prev.elements.filter((el) => el.id !== selectedEl.id),
+                            elements: prev.elements.filter(
+                              (el) => el.id !== selectedEl.id
+                            ),
                           }));
                           setSelectedId("");
                         }}
@@ -1644,7 +1680,8 @@ export function CertificateStudioClient({
                 ) : (
                   <div className="py-12 text-center">
                     <p className="text-muted text-xs">
-                      No element selected. Click any element on the certificate canvas to edit its properties or drag its position.
+                      No element selected. Click any element on the certificate canvas to
+                      edit its properties or drag its position.
                     </p>
                   </div>
                 )
@@ -1654,7 +1691,7 @@ export function CertificateStudioClient({
               {activeTab === "layers" ? (
                 <div className="space-y-2 text-xs">
                   <div className="flex items-center justify-between pb-1">
-                    <span className="text-muted font-semibold uppercase tracking-wider text-[10px]">
+                    <span className="text-muted text-[10px] font-semibold tracking-wider uppercase">
                       Layers Stack ({template.elements.length})
                     </span>
                     <span className="text-muted text-[10px]">Top to Bottom</span>
@@ -1682,7 +1719,10 @@ export function CertificateStudioClient({
                               <span className="truncate text-xs">{el.label}</span>
                             </div>
 
-                            <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                            <div
+                              className="flex items-center gap-1"
+                              onClick={(e) => e.stopPropagation()}
+                            >
                               <button
                                 type="button"
                                 title={el.visible === false ? "Show Layer" : "Hide Layer"}
@@ -1770,7 +1810,7 @@ export function CertificateStudioClient({
                   </div>
 
                   <div className="border-border space-y-2 border-t pt-2">
-                    <span className="text-muted font-semibold uppercase tracking-wider text-[10px]">
+                    <span className="text-muted text-[10px] font-semibold tracking-wider uppercase">
                       Ornate Border &amp; Effects
                     </span>
                     <div className="space-y-1.5">
@@ -1817,7 +1857,7 @@ export function CertificateStudioClient({
                   </div>
 
                   <div className="border-border space-y-2 border-t pt-2">
-                    <span className="text-muted font-semibold uppercase tracking-wider text-[10px]">
+                    <span className="text-muted text-[10px] font-semibold tracking-wider uppercase">
                       Security Watermark
                     </span>
                     <Input
@@ -1857,7 +1897,7 @@ export function CertificateStudioClient({
 
                   {/* Backup / JSON Transfer Suite */}
                   <div className="border-border space-y-2 border-t pt-2">
-                    <span className="text-muted font-semibold uppercase tracking-wider text-[10px]">
+                    <span className="text-muted text-[10px] font-semibold tracking-wider uppercase">
                       Template Backup &amp; Transfer
                     </span>
                     <div className="grid grid-cols-2 gap-2">
@@ -1893,13 +1933,14 @@ export function CertificateStudioClient({
               {activeTab === "placeholders" ? (
                 <div className="space-y-3 text-xs">
                   <p className="text-muted text-[11px]">
-                    Click any variable to append it to the selected element, or copy the key to your clipboard.
+                    Click any variable to append it to the selected element, or copy the
+                    key to your clipboard.
                   </p>
 
                   <div className="max-h-[500px] space-y-3 overflow-y-auto pr-1">
                     {CATEGORIZED_PLACEHOLDERS.map((cat) => (
                       <div key={cat.category} className="space-y-1.5">
-                        <span className="text-muted font-semibold uppercase tracking-wider text-[10px]">
+                        <span className="text-muted text-[10px] font-semibold tracking-wider uppercase">
                           {cat.category}
                         </span>
                         <div className="space-y-1">
@@ -1922,7 +1963,8 @@ export function CertificateStudioClient({
                                   onClick={() => {
                                     if (selectedEl) {
                                       updateElement(selectedEl.id, {
-                                        content: `${selectedEl.content} ${item.key}`.trim(),
+                                        content:
+                                          `${selectedEl.content} ${item.key}`.trim(),
                                       });
                                     } else {
                                       addElement("placeholder", item.key, item.label);
@@ -1973,9 +2015,7 @@ export function CertificateStudioClient({
             >
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <Badge variant="outline">
-                    {preset.category}
-                  </Badge>
+                  <Badge variant="outline">{preset.category}</Badge>
                   {/* Swatches */}
                   <div className="flex items-center gap-1.5">
                     <span
@@ -2013,7 +2053,9 @@ export function CertificateStudioClient({
                   variant={template.presetKey === preset.key ? "secondary" : "outline"}
                   onClick={() => handleApplyPreset(preset)}
                 >
-                  {template.presetKey === preset.key ? "Currently Active" : "Apply This Preset"}
+                  {template.presetKey === preset.key
+                    ? "Currently Active"
+                    : "Apply This Preset"}
                 </Button>
               </div>
             </div>

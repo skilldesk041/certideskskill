@@ -25,12 +25,48 @@ interface SubjectRow {
 }
 
 const DEFAULT_SUBJECTS: SubjectRow[] = [
-  { subjectName: "COMPUTER FUNDAMENTALS, IT & WINDOWS", theoryMax: 60, labMax: 40, theoryObtained: 0, labObtained: 0 },
-  { subjectName: "MS WORD", theoryMax: 60, labMax: 40, theoryObtained: 0, labObtained: 0 },
-  { subjectName: "MS EXCEL", theoryMax: 60, labMax: 40, theoryObtained: 0, labObtained: 0 },
-  { subjectName: "MS POWERPOINT", theoryMax: 60, labMax: 40, theoryObtained: 0, labObtained: 0 },
-  { subjectName: "MS OUTLOOK & INTERNET", theoryMax: 60, labMax: 40, theoryObtained: 0, labObtained: 0 },
-  { subjectName: "TALLY PRIME WITH GST", theoryMax: 60, labMax: 40, theoryObtained: 0, labObtained: 0 },
+  {
+    subjectName: "COMPUTER FUNDAMENTALS, IT & WINDOWS",
+    theoryMax: 60,
+    labMax: 40,
+    theoryObtained: 0,
+    labObtained: 0,
+  },
+  {
+    subjectName: "MS WORD",
+    theoryMax: 60,
+    labMax: 40,
+    theoryObtained: 0,
+    labObtained: 0,
+  },
+  {
+    subjectName: "MS EXCEL",
+    theoryMax: 60,
+    labMax: 40,
+    theoryObtained: 0,
+    labObtained: 0,
+  },
+  {
+    subjectName: "MS POWERPOINT",
+    theoryMax: 60,
+    labMax: 40,
+    theoryObtained: 0,
+    labObtained: 0,
+  },
+  {
+    subjectName: "MS OUTLOOK & INTERNET",
+    theoryMax: 60,
+    labMax: 40,
+    theoryObtained: 0,
+    labObtained: 0,
+  },
+  {
+    subjectName: "TALLY PRIME WITH GST",
+    theoryMax: 60,
+    labMax: 40,
+    theoryObtained: 0,
+    labObtained: 0,
+  },
 ];
 
 function getGrade(pct: number) {
@@ -205,9 +241,7 @@ export function DirectMarksheetEntry({
                       <input
                         type="text"
                         value={row.subjectName}
-                        onChange={(e) =>
-                          updateRow(idx, { subjectName: e.target.value })
-                        }
+                        onChange={(e) => updateRow(idx, { subjectName: e.target.value })}
                         className="border-border bg-background w-full rounded border px-2 py-1 text-xs"
                         required
                       />

@@ -53,9 +53,7 @@ export function DefaultCoursesClient({
         });
         return;
       }
-      setCourses((prev) =>
-        prev.map((c) => (c.key === key ? json.data!.course : c))
-      );
+      setCourses((prev) => prev.map((c) => (c.key === key ? json.data!.course : c)));
       setMessage({
         type: "success",
         text: `Updated admission price for ${json.data.course.name} to ₹${val}.`,

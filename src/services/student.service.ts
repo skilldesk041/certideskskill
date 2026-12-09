@@ -197,8 +197,7 @@ export async function admitStudent(
       .doc(input.courseId)
       .get();
     const cData = courseSnap.data() as
-      | { defaultCourseKey?: string; admissionFeePaise?: number }
-      | undefined;
+      { defaultCourseKey?: string; admissionFeePaise?: number } | undefined;
     if (cData?.defaultCourseKey && typeof cData.admissionFeePaise === "number") {
       admissionFeePaise = cData.admissionFeePaise;
     }

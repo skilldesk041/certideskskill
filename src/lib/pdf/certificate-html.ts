@@ -20,7 +20,10 @@ function escapeHtml(raw: string): string {
     .replace(/'/g, "&#39;");
 }
 
-export function mapFontFamilyCss(family: TemplateFontFamily, customFontName?: string): string {
+export function mapFontFamilyCss(
+  family: TemplateFontFamily,
+  customFontName?: string
+): string {
   switch (family) {
     case "Custom":
       return customFontName ? `'${customFontName}', Georgia, serif` : "Georgia, serif";
@@ -250,7 +253,10 @@ export function renderCertificateElementHtml(params: {
     if (el.content.includes("institute_logo")) {
       return `<div style="${baseBoxStyle}">${renderDefaultLogoSvg(navyHex, goldHex)}</div>`;
     }
-    if (el.content.includes("student_photo") || el.label.toLowerCase().includes("photo")) {
+    if (
+      el.content.includes("student_photo") ||
+      el.label.toLowerCase().includes("photo")
+    ) {
       return `<div style="${baseBoxStyle}display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(241,245,249,0.9);border:1.5px solid ${escapeHtml(goldHex)};border-radius:4px;box-shadow:inset 0 0 4px rgba(0,0,0,0.06);">
         <svg viewBox="0 0 24 24" style="width:45%;height:45%;fill:none;stroke:${escapeHtml(navyHex)};stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;">
           <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
@@ -351,12 +357,13 @@ export function buildCertificateCanvasInnerHtml(params: {
     template.backgroundColorHex?.toLowerCase().startsWith("#0") ||
     template.backgroundColorHex?.toLowerCase().startsWith("#1");
   const guilloche =
-    template.showGuillocheBg !== false
-      ? renderSvgGuillocheBg(isDarkBg)
-      : "";
+    template.showGuillocheBg !== false ? renderSvgGuillocheBg(isDarkBg) : "";
 
   const resolvedWatermarkText = (template.watermarkText ?? "")
-    .replace(/\{\{\s*(institute_name|instituteName)\s*\}\}/gi, params.placeholders.institute_name || "")
+    .replace(
+      /\{\{\s*(institute_name|instituteName)\s*\}\}/gi,
+      params.placeholders.institute_name || ""
+    )
     .trim();
 
   const watermarkHtml = resolvedWatermarkText

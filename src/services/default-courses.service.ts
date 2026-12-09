@@ -120,9 +120,7 @@ export async function updateDefaultCourseAdmissionPrice(
   const now = new Date().toISOString();
   const docRef = defaultCoursesCol().doc(key);
   const existing = await docRef.get();
-  const current = existing.exists
-    ? (existing.data() as DefaultCourseTemplate)
-    : base;
+  const current = existing.exists ? (existing.data() as DefaultCourseTemplate) : base;
   const updated: DefaultCourseTemplate = {
     ...current,
     admissionFeePaise,
@@ -140,7 +138,8 @@ export async function updateDefaultCourseAdmissionPrice(
     for (const doc of instCoursesSnap.docs) {
       const c = doc.data();
       const monthly = typeof c.monthlyFeePaise === "number" ? c.monthlyFeePaise : 0;
-      const months = typeof c.durationMonths === "number" ? c.durationMonths : current.durationMonths;
+      const months =
+        typeof c.durationMonths === "number" ? c.durationMonths : current.durationMonths;
       batch.update(doc.ref, {
         admissionFeePaise,
         feePaise: monthly * months + admissionFeePaise,

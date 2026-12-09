@@ -45,9 +45,7 @@ export function InquiriesClient({
   const [studentName, setStudentName] = React.useState("");
   const [phone, setPhone] = React.useState("");
   const [email, setEmail] = React.useState("");
-  const [courseInterest, setCourseInterest] = React.useState(
-    courses[0]?.name ?? ""
-  );
+  const [courseInterest, setCourseInterest] = React.useState(courses[0]?.name ?? "");
   const [source, setSource] = React.useState("Walk-in");
   const [followUpDate, setFollowUpDate] = React.useState("");
   const [notes, setNotes] = React.useState("");

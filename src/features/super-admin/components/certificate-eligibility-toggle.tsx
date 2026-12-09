@@ -12,9 +12,7 @@ export function CertificateEligibilityToggle({
   const [settings, setSettings] = React.useState(initialSettings);
   const [saving, setSaving] = React.useState(false);
 
-  const toggleField = async (
-    key: "enableDurationRestriction" | "allowEarlyIssuance"
-  ) => {
+  const toggleField = async (key: "enableDurationRestriction" | "allowEarlyIssuance") => {
     const nextVal = !settings[key];
     setSettings((prev) => ({ ...prev, [key]: nextVal }));
     setSaving(true);
@@ -46,8 +44,8 @@ export function CertificateEligibilityToggle({
             Certificate Issuance &amp; Course Duration Control
           </p>
           <p className="text-muted text-xs">
-            Control whether institutes can issue certificates before course duration
-            is completed.
+            Control whether institutes can issue certificates before course duration is
+            completed.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-4">

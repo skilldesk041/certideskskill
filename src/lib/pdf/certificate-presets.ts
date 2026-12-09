@@ -1096,7 +1096,8 @@ export function buildEmeraldLuxuryTemplate(
         id: "el_em_wishes",
         type: "text",
         label: "Wishes Line",
-        content: "We celebrate this triumph and wish continuous success in future endeavors.",
+        content:
+          "We celebrate this triumph and wish continuous success in future endeavors.",
         xMm: 54,
         yMm: 119.5,
         widthMm: 189,
@@ -2073,7 +2074,9 @@ export interface PresetCatalogItem {
   builder: (actorUid?: string) => CertificateTemplateRecord;
 }
 
-export function buildClassicStudyCentreTemplate(now = new Date().toISOString()): CertificateTemplateRecord {
+export function buildClassicStudyCentreTemplate(
+  now = new Date().toISOString()
+): CertificateTemplateRecord {
   return {
     id: "classic_study_centre",
     name: "Classic Study Centre Frame (Upload Frame)",
@@ -2171,7 +2174,8 @@ export function buildClassicStudyCentreTemplate(now = new Date().toISOString()):
         colorHex: "#111827",
         align: "left",
         fontWeight: "bold",
-        content: "Father's/ Husband's Name  {{fatherName}}   Mother's Name  {{motherName}}   has passed  {{courseName}} ({{duration}})  in the period of  {{sessionFrom}} TO {{sessionTo}}  from our authorised study centre  {{instituteName}}  with Grades  {{grade}}  and  {{percentage}}  Percentage.",
+        content:
+          "Father's/ Husband's Name  {{fatherName}}   Mother's Name  {{motherName}}   has passed  {{courseName}} ({{duration}})  in the period of  {{sessionFrom}} TO {{sessionTo}}  from our authorised study centre  {{instituteName}}  with Grades  {{grade}}  and  {{percentage}}  Percentage.",
         visible: true,
       },
       {

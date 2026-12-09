@@ -539,8 +539,7 @@ export async function renderMarksheetPdfBuffer(params: {
     const font = opts?.bold ? bold : regular;
     const size = 8;
     const textW = font.widthOfTextAtSize(text, size);
-    const tx =
-      opts?.align === "center" ? x + (w - textW) / 2 : x + 5;
+    const tx = opts?.align === "center" ? x + (w - textW) / 2 : x + 5;
     page.drawText(text, {
       x: tx,
       y: y + (h - size) / 2 + 1,
@@ -563,14 +562,11 @@ export async function renderMarksheetPdfBuffer(params: {
     align: "center",
     bg: [0.94, 0.95, 0.97],
   });
-  drawCell(
-    tableX + colWidths[0]! + fullW,
-    cursorY - rowH,
-    obtW,
-    rowH,
-    "MARKS OBTAINED",
-    { bold: true, align: "center", bg: [0.94, 0.95, 0.97] }
-  );
+  drawCell(tableX + colWidths[0]! + fullW, cursorY - rowH, obtW, rowH, "MARKS OBTAINED", {
+    bold: true,
+    align: "center",
+    bg: [0.94, 0.95, 0.97],
+  });
   cursorY -= rowH;
 
   // Header Row 2
@@ -680,7 +676,9 @@ export async function renderMarksheetPdfBuffer(params: {
     color: rgb(0.1, 0.1, 0.1),
   });
 
-  const issueDateStr = marksheet.createdAt ? marksheet.createdAt.slice(0, 10) : new Date().toISOString().slice(0, 10);
+  const issueDateStr = marksheet.createdAt
+    ? marksheet.createdAt.slice(0, 10)
+    : new Date().toISOString().slice(0, 10);
   page.drawText(issueDateStr, {
     x: 84 * MM_TO_PT,
     y: 28 * MM_TO_PT,

@@ -46,15 +46,11 @@ export function ComparisonSection() {
             <table className="w-full min-w-[640px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-border bg-surface border-b">
-                  <th className="text-foreground px-6 py-4 font-semibold">
-                    Capability
-                  </th>
+                  <th className="text-foreground px-6 py-4 font-semibold">Capability</th>
                   <th className="text-muted px-6 py-4 font-semibold">
                     Manual / Spreadsheets
                   </th>
-                  <th className="text-primary px-6 py-4 font-bold">
-                    CertiDesk Pro
-                  </th>
+                  <th className="text-primary px-6 py-4 font-bold">CertiDesk Pro</th>
                 </tr>
               </thead>
               <tbody className="divide-border divide-y">

@@ -2,11 +2,7 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 import { requireSessionUser } from "@/lib/security/session";
 import { handleApiError, jsonError, jsonOk } from "@/lib/utils/api-response";
-import {
-  createInquiry,
-  listInquiries,
-  updateInquiry,
-} from "@/services/inquiry.service";
+import { createInquiry, listInquiries, updateInquiry } from "@/services/inquiry.service";
 
 const createInquirySchema = z.object({
   studentName: z.string().trim().min(2, "Student name is required.").max(100),
@@ -20,9 +16,7 @@ const createInquirySchema = z.object({
 
 const updateInquirySchema = z.object({
   id: z.string().trim().min(1),
-  status: z
-    .enum(["new", "contacted", "follow_up", "converted", "lost"])
-    .optional(),
+  status: z.enum(["new", "contacted", "follow_up", "converted", "lost"]).optional(),
   followUpDate: z.string().trim().max(20).optional(),
   followUpNote: z.string().trim().max(500).optional(),
 });

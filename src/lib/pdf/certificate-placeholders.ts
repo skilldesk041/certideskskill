@@ -77,8 +77,7 @@ export const CERTIFICATE_SAMPLE_PROFILES: SampleProfileItem[] = [
     badge: "96% · Grade A++",
     values: {
       institute_name: "EXCELLENCE TECHNICAL ACADEMY",
-      institute_address:
-        "Knowledge Park III, Institutional Area, Greater Noida - 201310",
+      institute_address: "Knowledge Park III, Institutional Area, Greater Noida - 201310",
       registration_number: "ETA/UP/2026/902",
       issue_date: "28 Nov 2026",
       student_name: "Priya Sharma",

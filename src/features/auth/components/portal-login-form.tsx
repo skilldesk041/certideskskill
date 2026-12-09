@@ -2,7 +2,11 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { sendPasswordResetEmail, signInWithEmailAndPassword, signOut } from "firebase/auth";
+import {
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signOut,
+} from "firebase/auth";
 import { AlertCircle, ArrowRight, Eye, EyeOff, Lock } from "lucide-react";
 import { getClientAuth, isFirebaseClientConfigured } from "@/lib/firebase/client";
 import {
@@ -58,7 +62,8 @@ export function PortalLoginForm({
     if (!trimmed) {
       setResetStatus({
         type: "error",
-        message: "Enter your registered email, Institute ID, or mobile number above first.",
+        message:
+          "Enter your registered email, Institute ID, or mobile number above first.",
       });
       return;
     }
@@ -81,13 +86,13 @@ export function PortalLoginForm({
           body: JSON.stringify({ portal: "institute", identifier: trimmed }),
         });
         const resolveJson = (await resolveRes.json()) as
-          | { ok: true; data: { authEmail: string } }
-          | SessionApiError;
+          { ok: true; data: { authEmail: string } } | SessionApiError;
         if (!resolveRes.ok || !resolveJson.ok) {
           setResetStatus({
             type: "error",
             message: !resolveJson.ok
-              ? (resolveJson.error?.message ?? "Could not find an account for that identifier.")
+              ? (resolveJson.error?.message ??
+                "Could not find an account for that identifier.")
               : "Could not find an account for that identifier.",
           });
           return;
@@ -98,12 +103,14 @@ export function PortalLoginForm({
       await sendPasswordResetEmail(getClientAuth(), targetEmail);
       setResetStatus({
         type: "success",
-        message: "Password reset link sent to your registered email. Check your inbox or spam folder.",
+        message:
+          "Password reset link sent to your registered email. Check your inbox or spam folder.",
       });
     } catch {
       setResetStatus({
         type: "error",
-        message: "Unable to send password reset email. Verify your email address and try again.",
+        message:
+          "Unable to send password reset email. Verify your email address and try again.",
       });
     } finally {
       setIsSendingReset(false);
@@ -395,20 +402,20 @@ export function PortalLoginForm({
             <div className="border-border bg-surface text-muted space-y-2.5 rounded-lg border p-3 text-xs leading-relaxed">
               {portal === "student" ? (
                 <p>
-                  Contact your Institute Admin to reset your Student Portal password or reissue
-                  temporary activation credentials.
+                  Contact your Institute Admin to reset your Student Portal password or
+                  reissue temporary activation credentials.
                 </p>
               ) : (
                 <>
                   <p>
-                    Enter your registered email (or Institute ID / mobile) above, then click below
-                    to receive a password reset link.
+                    Enter your registered email (or Institute ID / mobile) above, then
+                    click below to receive a password reset link.
                   </p>
                   {resetStatus ? (
                     <p
                       className={
                         resetStatus.type === "success"
-                          ? "text-emerald-600 dark:text-emerald-400 font-medium"
+                          ? "font-medium text-emerald-600 dark:text-emerald-400"
                           : "text-danger font-medium"
                       }
                     >

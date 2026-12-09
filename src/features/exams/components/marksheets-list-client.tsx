@@ -15,7 +15,9 @@ export function MarksheetsListClient({
 }) {
   const router = useRouter();
   const [deletingId, setDeletingId] = React.useState<string | null>(null);
-  const [confirmTarget, setConfirmTarget] = React.useState<StudentMarksheetRecord | null>(null);
+  const [confirmTarget, setConfirmTarget] = React.useState<StudentMarksheetRecord | null>(
+    null
+  );
 
   const handleDelete = async (id: string) => {
     setDeletingId(id);
@@ -48,11 +50,7 @@ export function MarksheetsListClient({
               ({confirmTarget.examTitle})? This action cannot be undone.
             </p>
             <div className="mt-5 flex justify-end gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setConfirmTarget(null)}
-              >
+              <Button size="sm" variant="outline" onClick={() => setConfirmTarget(null)}>
                 Cancel
               </Button>
               <Button

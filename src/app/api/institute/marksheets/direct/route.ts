@@ -88,7 +88,8 @@ export async function POST(request: NextRequest) {
       id: ref.id,
       instituteId: institute.id,
       examId: `DIRECT_${Date.now()}`,
-      examTitle: parsed.data.examTitle?.trim() || student.courseName || "Final Examination",
+      examTitle:
+        parsed.data.examTitle?.trim() || student.courseName || "Final Examination",
       studentId: student.id,
       studentCode: student.studentCode,
       studentName: student.fullName,

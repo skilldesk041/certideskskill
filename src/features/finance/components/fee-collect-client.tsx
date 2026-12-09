@@ -152,10 +152,7 @@ export function FeeCollectClient({
   const [feePeriodCustom, setFeePeriodCustom] = React.useState("Installment");
   const [reference, setReference] = React.useState("");
   const [accountId, setAccountId] = React.useState(
-    () =>
-      accounts.find((a) => a.accountType === "cash")?.id ??
-      accounts[0]?.id ??
-      ""
+    () => accounts.find((a) => a.accountType === "cash")?.id ?? accounts[0]?.id ?? ""
   );
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -272,8 +269,7 @@ export function FeeCollectClient({
       (selectedEntry as { phone?: string } | undefined)?.phone ||
       "";
     const digits = rawPhone.replace(/\D/g, "");
-    const phoneWithCountry =
-      digits.length === 10 ? `91${digits}` : digits;
+    const phoneWithCountry = digits.length === 10 ? `91${digits}` : digits;
     const paidRupees = (rec.amountPaise / 100).toFixed(2);
     const remainingRupees = (rec.remainingDuesPaise / 100).toFixed(2);
     const msg = [
@@ -366,13 +362,9 @@ export function FeeCollectClient({
                   >
                     Send on WhatsApp
                   </a>
-                  <Button
-                    type="button"
-                    fullWidth
-                  onClick={() => setReceipt(null)}
-                >
-                  Done
-                </Button>
+                  <Button type="button" fullWidth onClick={() => setReceipt(null)}>
+                    Done
+                  </Button>
                 </div>
               </div>
             </div>
@@ -513,7 +505,7 @@ export function FeeCollectClient({
                         {unpaidInstallments.map((inst) => {
                           const checked = selectedInstallmentIndices.includes(inst.index);
 
-  return (
+                          return (
                             <tr
                               key={inst.index}
                               onClick={() => {

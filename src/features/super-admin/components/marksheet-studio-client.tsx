@@ -270,7 +270,7 @@ export function MarksheetStudioClient({
                 {Array.from({ length: 15 }).map((_, i) => (
                   <span
                     key={i}
-                    className="text-xs font-bold tracking-widest uppercase whitespace-nowrap"
+                    className="text-xs font-bold tracking-widest whitespace-nowrap uppercase"
                   >
                     {
                       (template as MarksheetTemplateRecord & { watermarkText?: string })
@@ -303,10 +303,16 @@ export function MarksheetStudioClient({
                     <th className="border border-slate-400 px-2 py-1 text-left">
                       SUBJECTS OFFERED
                     </th>
-                    <th colSpan={3} className="border border-slate-400 px-2 py-1 text-center">
+                    <th
+                      colSpan={3}
+                      className="border border-slate-400 px-2 py-1 text-center"
+                    >
                       FULL MARKS
                     </th>
-                    <th colSpan={3} className="border border-slate-400 px-2 py-1 text-center">
+                    <th
+                      colSpan={3}
+                      className="border border-slate-400 px-2 py-1 text-center"
+                    >
                       MARKS OBTAINED
                     </th>
                   </tr>
