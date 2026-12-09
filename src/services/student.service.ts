@@ -232,7 +232,7 @@ export async function admitStudent(
 
   const normalizedEmail = input.email.toLowerCase();
   const studentId = generateId("STU");
-  const studentCode = generateStudentCode(institute.code);
+  const studentCode = generateStudentCode(institute.name || institute.code);
   const temporaryPassword = generateTemporaryPassword(10);
   const auth = getAdminAuth();
   const db = getAdminFirestore();

@@ -14,7 +14,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { StudentRecord } from "@/types/domain";
@@ -307,6 +307,20 @@ export function StudentDetailClient({
                   </div>
                 </div>
               )}
+              <div className="border-border flex flex-wrap gap-2 border-t pt-3">
+                <a
+                  href="/institute/marksheets"
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  Add / Edit Marksheet
+                </a>
+                <a
+                  href="/institute/certificates"
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  Issue / Manage Certificate
+                </a>
+              </div>
             </div>
           </CardContent>
         </Card>

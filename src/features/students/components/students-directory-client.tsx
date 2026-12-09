@@ -163,7 +163,6 @@ export function StudentsDirectoryClient({
                 <th className="px-4 py-3">Student ID</th>
                 <th className="px-4 py-3">Student</th>
                 <th className="px-4 py-3">Course &amp; Batch</th>
-                <th className="px-4 py-3">Guardian</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
@@ -176,16 +175,11 @@ export function StudentsDirectoryClient({
                   </td>
                   <td className="px-4 py-3.5">
                     <p className="text-foreground font-medium">{stu.fullName}</p>
-                    <p className="text-muted text-xs">
-                      {stu.email} &bull; {stu.phone}
-                    </p>
+                    <p className="text-muted text-xs">{stu.phone}</p>
                   </td>
                   <td className="px-4 py-3.5">
                     <p className="text-foreground">{stu.courseName}</p>
                     <p className="text-muted text-xs">{stu.batchName}</p>
-                  </td>
-                  <td className="text-muted px-4 py-3.5 text-xs">
-                    {stu.guardianName || "—"}
                   </td>
                   <td className="px-4 py-3.5">
                     <Badge variant={stu.status === "active" ? "success" : "danger"}>
@@ -193,7 +187,7 @@ export function StudentsDirectoryClient({
                     </Badge>
                   </td>
                   <td className="px-4 py-3.5 text-right">
-                    <div className="inline-flex gap-2">
+                    <div className="inline-flex gap-1.5">
                       <Link
                         href={`/institute/students/${stu.id}`}
                         className={buttonVariants({ variant: "outline", size: "sm" })}
@@ -201,10 +195,16 @@ export function StudentsDirectoryClient({
                         View
                       </Link>
                       <Link
-                        href={`/institute/students/${stu.id}/edit`}
+                        href="/institute/marksheets"
                         className={buttonVariants({ variant: "ghost", size: "sm" })}
                       >
-                        Edit
+                        Marksheet
+                      </Link>
+                      <Link
+                        href="/institute/certificates"
+                        className={buttonVariants({ variant: "ghost", size: "sm" })}
+                      >
+                        Certificate
                       </Link>
                     </div>
                   </td>

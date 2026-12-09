@@ -90,6 +90,44 @@ export function InstituteShell({ user, institute, children }: InstituteShellProp
   const [devicesOpen, setDevicesOpen] = React.useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState("");
+  const [searchResults, setSearchResults] = React.useState<
+    Array<{ id: string; fullName: string; studentCode: string; courseName: string }>
+  >([]);
+  const [searchOpen, setSearchOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    const q = searchQuery.trim();
+    if (q.length < 2) {
+      setSearchResults([]);
+      setSearchOpen(false);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/institute/students?search=${encodeURIComponent(q)}`
+        );
+        const json = (await res.json()) as {
+          ok: boolean;
+          data?: {
+            students?: Array<{
+              id: string;
+              fullName: string;
+              studentCode: string;
+              courseName: string;
+            }>;
+          };
+        };
+        if (res.ok && json.ok && json.data?.students) {
+          setSearchResults(json.data.students.slice(0, 6));
+          setSearchOpen(true);
+        }
+      } catch {
+        // ignore network errors during live search
+      }
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
   const [loggingOut, setLoggingOut] = React.useState(false);
 
   const visibleGroups = React.useMemo(
@@ -327,8 +365,40 @@ export function InstituteShell({ user, institute, children }: InstituteShellProp
                   aria-label="Search students"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  onFocus={() => {
+                    if (searchResults.length > 0) setSearchOpen(true);
+                  }}
                   className="border-border bg-surface text-foreground placeholder:text-muted focus-visible:outline-primary h-9 w-52 rounded-lg border pr-3 pl-8 text-xs focus-visible:outline-2"
                 />
+                {searchOpen ? (
+                  <div className="border-border bg-background absolute top-10 right-0 z-50 w-72 rounded-xl border p-1.5 shadow-lg">
+                    {searchResults.length === 0 ? (
+                      <p className="text-muted px-3 py-2.5 text-center text-xs">
+                        No matching students found.
+                      </p>
+                    ) : (
+                      searchResults.map((st) => (
+                        <button
+                          key={st.id}
+                          type="button"
+                          onClick={() => {
+                            setSearchOpen(false);
+                            setSearchQuery("");
+                            router.push(`/institute/students/${st.id}`);
+                          }}
+                          className="hover:bg-surface flex w-full flex-col items-start rounded-lg px-3 py-2 text-left text-xs"
+                        >
+                          <span className="text-foreground font-semibold">
+                            {st.fullName}
+                          </span>
+                          <span className="text-muted text-[11px]">
+                            {st.studentCode} • {st.courseName}
+                          </span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                ) : null}
               </div>
             </form>
 

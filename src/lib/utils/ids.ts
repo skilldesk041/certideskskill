@@ -15,9 +15,12 @@ export function generateInstituteCode(name: string): string {
   return `INS-${cleaned}-${suffix}`;
 }
 
-export function generateStudentCode(instituteCode: string): string {
-  const shortInst = instituteCode.replace(/[^A-Z0-9]/g, "").slice(-4);
-  const year = new Date().getUTCFullYear().toString().slice(-2);
-  const suffix = randomBytes(3).toString("hex").toUpperCase();
-  return `STU-${shortInst}${year}-${suffix}`;
+export function generateStudentCode(instituteNameOrCode: string): string {
+  const letters = instituteNameOrCode
+    .toUpperCase()
+    .replace(/[^A-Z]/g, "")
+    .slice(0, 3)
+    .padEnd(3, "X");
+  const num = String(Math.floor(1000000 + Math.random() * 9000000));
+  return `${letters}${num}`;
 }
