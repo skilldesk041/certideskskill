@@ -366,11 +366,14 @@ export function InstituteShell({ user, institute, children }: InstituteShellProp
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onFocus={() => {
-                    if (searchResults.length > 0) setSearchOpen(true);
+                    if (searchQuery.trim().length >= 2) setSearchOpen(true);
+                  }}
+                  onBlur={() => {
+                    setTimeout(() => setSearchOpen(false), 180);
                   }}
                   className="border-border bg-surface text-foreground placeholder:text-muted focus-visible:outline-primary h-9 w-52 rounded-lg border pr-3 pl-8 text-xs focus-visible:outline-2"
                 />
-                {searchOpen ? (
+                {searchOpen && searchQuery.trim().length >= 2 ? (
                   <div className="border-border bg-background absolute top-10 right-0 z-50 w-72 rounded-xl border p-1.5 shadow-lg">
                     {searchResults.length === 0 ? (
                       <p className="text-muted px-3 py-2.5 text-center text-xs">

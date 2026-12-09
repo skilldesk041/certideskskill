@@ -15,6 +15,7 @@ export function MarksheetsListClient({
 }) {
   const router = useRouter();
   const [deletingId, setDeletingId] = React.useState<string | null>(null);
+  const [confirmTarget, setConfirmTarget] = React.useState<StudentMarksheetRecord | null>(null);
 
   const handleDelete = async (id: string) => {
     setDeletingId(id);
@@ -23,6 +24,7 @@ export function MarksheetsListClient({
         method: "DELETE",
       });
       if (res.ok) {
+        setConfirmTarget(null);
         router.refresh();
       }
     } finally {
@@ -32,6 +34,39 @@ export function MarksheetsListClient({
 
   return (
     <Card>
+      {confirmTarget ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="border-border bg-background w-full max-w-sm rounded-2xl border p-6 shadow-xl">
+            <h3 className="text-foreground text-base font-bold">
+              Confirm Marksheet Deletion
+            </h3>
+            <p className="text-muted mt-2 text-xs leading-relaxed">
+              Are you sure you want to permanently delete the marksheet for{" "}
+              <span className="text-foreground font-semibold">
+                {confirmTarget.studentName}
+              </span>{" "}
+              ({confirmTarget.examTitle})? This action cannot be undone.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setConfirmTarget(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                variant="destructive"
+                loading={deletingId === confirmTarget.id}
+                onClick={() => handleDelete(confirmTarget.id)}
+              >
+                Yes, Delete
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
       <CardHeader>
         <CardTitle className="text-base">
           Generated Marksheets ({marksheets.length})
@@ -86,7 +121,7 @@ export function MarksheetsListClient({
                         size="sm"
                         variant="ghost"
                         loading={deletingId === m.id}
-                        onClick={() => handleDelete(m.id)}
+                        onClick={() => setConfirmTarget(m)}
                       >
                         <Trash2 className="text-danger h-3.5 w-3.5" />
                       </Button>
