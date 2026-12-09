@@ -98,8 +98,6 @@ export function InstituteShell({ user, institute, children }: InstituteShellProp
   React.useEffect(() => {
     const q = searchQuery.trim();
     if (q.length < 2) {
-      setSearchResults([]);
-      setSearchOpen(false);
       return;
     }
     const timer = setTimeout(async () => {
@@ -364,7 +362,14 @@ export function InstituteShell({ user, institute, children }: InstituteShellProp
                   placeholder="Search students..."
                   aria-label="Search students"
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSearchQuery(val);
+                    if (val.trim().length < 2) {
+                      setSearchResults([]);
+                      setSearchOpen(false);
+                    }
+                  }}
                   onFocus={() => {
                     if (searchQuery.trim().length >= 2) setSearchOpen(true);
                   }}

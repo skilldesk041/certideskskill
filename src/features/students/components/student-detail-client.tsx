@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -308,18 +309,18 @@ export function StudentDetailClient({
                 </div>
               )}
               <div className="border-border flex flex-wrap gap-2 border-t pt-3">
-                <a
+                <Link
                   href="/institute/marksheets"
                   className={buttonVariants({ variant: "outline", size: "sm" })}
                 >
                   Add / Edit Marksheet
-                </a>
-                <a
+                </Link>
+                <Link
                   href="/institute/certificates"
                   className={buttonVariants({ variant: "outline", size: "sm" })}
                 >
                   Issue / Manage Certificate
-                </a>
+                </Link>
               </div>
             </div>
           </CardContent>
