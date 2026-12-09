@@ -34,7 +34,8 @@ export type CertificateElementType =
   | "banner"
   | "ribbon"
   | "medal"
-  | "seal";
+  | "seal"
+  | "marks_table";
 
 export interface CertificateTemplateElement {
   id: string;
@@ -71,6 +72,7 @@ export type CertificatePresetKey =
 
 export interface CertificateTemplateRecord {
   id: string;
+  documentType?: "certificate" | "marksheet";
   name: string;
   presetKey?: CertificatePresetKey | undefined;
   orientation: "landscape" | "portrait";

@@ -296,6 +296,41 @@ export function renderCertificateElementHtml(params: {
     </div>`;
   }
 
+  if (el.type === "marks_table") {
+    return `
+    <div style="${baseBoxStyle}overflow:hidden;">
+      <table style="width:100%;border-collapse:collapse;font-family:${fontCss};font-size:${Math.max(7, el.fontSizePt - 2)}pt;color:${escapeHtml(el.colorHex)};">
+        <thead>
+          <tr style="background:${escapeHtml(el.backgroundColorHex || "#f1f5f9")};">
+            <th style="border:1px solid ${escapeHtml(el.borderColorHex || "#475569")};padding:1.2mm 2mm;text-align:left;">SUBJECTS OFFERED</th>
+            <th colspan="3" style="border:1px solid ${escapeHtml(el.borderColorHex || "#475569")};padding:1.2mm 1mm;text-align:center;">FULL MARKS</th>
+            <th colspan="3" style="border:1px solid ${escapeHtml(el.borderColorHex || "#475569")};padding:1.2mm 1mm;text-align:center;">MARKS OBTAINED</th>
+          </tr>
+          <tr style="background:#f8fafc;font-size:${Math.max(6.5, el.fontSizePt - 3)}pt;">
+            <th style="border:1px solid ${escapeHtml(el.borderColorHex || "#475569")};padding:0.8mm 2mm;"></th>
+            <th style="border:1px solid ${escapeHtml(el.borderColorHex || "#475569")};padding:0.8mm 1mm;text-align:center;">TH</th>
+            <th style="border:1px solid ${escapeHtml(el.borderColorHex || "#475569")};padding:0.8mm 1mm;text-align:center;">LAB</th>
+            <th style="border:1px solid ${escapeHtml(el.borderColorHex || "#475569")};padding:0.8mm 1mm;text-align:center;">TOT</th>
+            <th style="border:1px solid ${escapeHtml(el.borderColorHex || "#475569")};padding:0.8mm 1mm;text-align:center;">TH</th>
+            <th style="border:1px solid ${escapeHtml(el.borderColorHex || "#475569")};padding:0.8mm 1mm;text-align:center;">LAB</th>
+            <th style="border:1px solid ${escapeHtml(el.borderColorHex || "#475569")};padding:0.8mm 1mm;text-align:center;">TOT</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="border:1px solid ${escapeHtml(el.borderColorHex || "#475569")};padding:1.2mm 2mm;">{{marks_table_rows}}</td>
+            <td style="border:1px solid ${escapeHtml(el.borderColorHex || "#475569")};padding:1.2mm 1mm;text-align:center;">60</td>
+            <td style="border:1px solid ${escapeHtml(el.borderColorHex || "#475569")};padding:1.2mm 1mm;text-align:center;">40</td>
+            <td style="border:1px solid ${escapeHtml(el.borderColorHex || "#475569")};padding:1.2mm 1mm;text-align:center;">100</td>
+            <td style="border:1px solid ${escapeHtml(el.borderColorHex || "#475569")};padding:1.2mm 1mm;text-align:center;">52</td>
+            <td style="border:1px solid ${escapeHtml(el.borderColorHex || "#475569")};padding:1.2mm 1mm;text-align:center;">33</td>
+            <td style="border:1px solid ${escapeHtml(el.borderColorHex || "#475569")};padding:1.2mm 1mm;text-align:center;">85</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>`;
+  }
+
   const effectiveFontPt = computeResponsiveFontPt(el, resolved);
   return `
   <div style="${baseBoxStyle}display:flex;align-items:center;justify-content:${el.align === "left" ? "flex-start" : el.align === "right" ? "flex-end" : "center"};text-align:${el.align};color:${escapeHtml(el.colorHex)};font-family:${fontCss};font-size:${effectiveFontPt}pt;font-weight:${el.fontWeight === "bold" ? 700 : 400};font-style:${el.fontStyle ?? "normal"};line-height:1.28;overflow:hidden;word-break:break-word;">

@@ -38,6 +38,7 @@ const saveSchema = z.object({
         "ribbon",
         "medal",
         "seal",
+        "marks_table",
       ]),
       label: z.string(),
       content: z.string(),

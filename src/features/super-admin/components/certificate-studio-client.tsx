@@ -95,8 +95,10 @@ type StudioTab = "inspector" | "layers" | "design" | "placeholders";
 
 export function CertificateStudioClient({
   initialTemplate,
+  documentType = "certificate",
 }: {
   initialTemplate: CertificateTemplateRecord;
+  documentType?: "certificate" | "marksheet";
 }) {
   const router = useRouter();
   const [template, setTemplate] = React.useState<CertificateTemplateRecord>(initialTemplate);
@@ -236,8 +238,12 @@ export function CertificateStudioClient({
                 ? "Certified Medal"
                 : type === "seal"
                   ? "Institute Seal"
-                  : type === "banner"
-                    ? "Header Banner"
+                  : type === "image"
+                    ? "Student Photo"
+                    : type === "marks_table"
+                      ? "Marks Table"
+                      : type === "banner"
+                        ? "Header Banner"
                     : type === "ribbon"
                       ? "Ribbon Accent"
                       : "New Element"),
@@ -253,25 +259,35 @@ export function CertificateStudioClient({
                 ? "CERTIFIED"
                 : type === "seal"
                   ? "{{institute_seal}}"
-                  : "Custom Text"),
+                  : type === "image"
+                    ? "{{student_photo}}"
+                    : type === "marks_table"
+                      ? "{{marks_table_rows}}"
+                      : "Custom Text"),
       xMm: 60,
       yMm: 95,
       widthMm:
         type === "qr_code" || type === "seal"
           ? 28
-          : type === "medal"
-            ? 36
-            : type === "divider"
-              ? 160
-              : 140,
+          : type === "image"
+            ? 30
+            : type === "medal"
+              ? 36
+              : type === "marks_table"
+                ? 170
+                : 140,
       heightMm:
         type === "qr_code" || type === "seal"
           ? 28
-          : type === "medal"
-            ? 46
-            : type === "divider"
-              ? 3
-              : 10,
+          : type === "image"
+            ? 40
+            : type === "medal"
+              ? 44
+              : type === "marks_table"
+                ? 65
+                : type === "divider"
+                  ? 3
+                  : 10,
       fontFamily: "Montserrat",
       fontSizePt: type === "divider" ? 8 : 12,
       fontWeight: "bold",
@@ -921,6 +937,16 @@ export function CertificateStudioClient({
                 >
                   + Pill
                 </Button>
+                {documentType === "marksheet" ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-xs"
+                    onClick={() => addElement("marks_table")}
+                  >
+                    + Marks Table
+                  </Button>
+                ) : null}
               </div>
 
               {/* Viewport Zoom & Guidelines Controls */}
