@@ -116,6 +116,44 @@ export function AdmitStudentForm({
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
+
+    if (fullName.trim().length < 2) {
+      setError("Full Name must be at least 2 characters.");
+      return;
+    }
+    const phoneDigits = phone.replace(/\D/g, "");
+    if (phoneDigits.length < 10 || phoneDigits.length > 15) {
+      setError("Enter a valid 10-digit Phone Number.");
+      return;
+    }
+    if (guardianPhone.trim()) {
+      const gDigits = guardianPhone.replace(/\D/g, "");
+      if (gDigits.length < 10 || gDigits.length > 15) {
+        setError("Enter a valid 10-digit Guardian Phone Number.");
+        return;
+      }
+    }
+    if (dob && dob > new Date().toISOString().slice(0, 10)) {
+      setError("DOB cannot be in the future.");
+      return;
+    }
+    if (sessionFromDate && sessionToDate && sessionToDate <= sessionFromDate) {
+      setError("Session To Date must be after Session From Date.");
+      return;
+    }
+    if (idProofType && !idProofNumber.trim()) {
+      setError("Enter the Id Proof Number for the selected Id Proof.");
+      return;
+    }
+    if (!idProofType && idProofNumber.trim()) {
+      setError("Select an Id Proof type.");
+      return;
+    }
+    if (insufficientBalance) {
+      setError("Insufficient wallet balance. Please recharge your wallet first.");
+      return;
+    }
+
     setLoading(true);
     try {
       const extraFields = {
