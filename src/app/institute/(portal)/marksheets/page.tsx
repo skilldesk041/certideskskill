@@ -8,8 +8,7 @@ import { listExaminations } from "@/services/exam.service";
 import { listInstituteStudents } from "@/services/student.service";
 import { DirectMarksheetEntry } from "@/features/exams/components/direct-marksheet-entry";
 import { MarksheetsListClient } from "@/features/exams/components/marksheets-list-client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 
 export const metadata: Metadata = {
