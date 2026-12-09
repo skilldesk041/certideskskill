@@ -1472,6 +1472,31 @@ export function CertificateStudioClient({
                           updateElement(selectedEl.id, { content: e.target.value })
                         }
                       />
+                      {selectedEl.type === "image" || selectedEl.type === "seal" ? (
+                        <div className="mt-2">
+                          <label className="text-muted mb-1 block text-[11px] font-medium">
+                            Upload Custom Image (PNG / JPG / WebP)
+                          </label>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              const reader = new FileReader();
+                              reader.onload = () => {
+                                if (typeof reader.result === "string") {
+                                  updateElement(selectedEl.id, {
+                                    content: reader.result,
+                                  });
+                                }
+                              };
+                              reader.readAsDataURL(file);
+                            }}
+                            className="border-border bg-background text-foreground block w-full rounded-lg border px-2 py-1.5 text-xs"
+                          />
+                        </div>
+                      ) : null}
                       {/* Quick Tag Badges */}
                       <div className="mt-1.5 flex flex-wrap gap-1">
                         {[
