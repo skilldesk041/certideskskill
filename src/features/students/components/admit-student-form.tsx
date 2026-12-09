@@ -79,9 +79,17 @@ export function AdmitStudentForm({
   const [admitted, setAdmitted] = React.useState<AdmittedCredentials | null>(null);
   const [copied, setCopied] = React.useState(false);
 
-  const insufficientBalance = walletBalancePaise < admissionFeePaise;
   const activeCourseObj = activeCourses.find((c) => c.id === selectedCourseId);
   const activeBatchObj = eligibleBatches.find((b) => b.id === effectiveBatchId);
+  const isDefaultCourse = Boolean(
+    (activeCourseObj as (CourseRecord & { defaultCourseKey?: string }) | undefined)
+      ?.defaultCourseKey
+  );
+  const effectiveAdmissionFeePaise =
+    isDefaultCourse && typeof activeCourseObj?.admissionFeePaise === "number"
+      ? activeCourseObj.admissionFeePaise
+      : admissionFeePaise;
+  const insufficientBalance = walletBalancePaise < effectiveAdmissionFeePaise;
 
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setPhotoError(null);
@@ -286,7 +294,7 @@ export function AdmitStudentForm({
           <div>
             <span className="text-muted">Admission Charge: </span>
             <span className="text-foreground font-semibold">
-              ₹{(admissionFeePaise / 100).toFixed(2)}
+              ₹{(effectiveAdmissionFeePaise / 100).toFixed(2)}
             </span>
           </div>
           <div>

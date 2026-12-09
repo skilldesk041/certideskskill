@@ -190,7 +190,19 @@ export async function admitStudent(
   }
 
   const institute = await resolveAuthorizedInstitute(actor);
-  const admissionFeePaise = institute.pricing.admissionFeePaise;
+  let admissionFeePaise = institute.pricing.admissionFeePaise;
+  if (input.courseId) {
+    const courseSnap = await getAdminFirestore()
+      .collection("courses")
+      .doc(input.courseId)
+      .get();
+    const cData = courseSnap.data() as
+      | { defaultCourseKey?: string; admissionFeePaise?: number }
+      | undefined;
+    if (cData?.defaultCourseKey && typeof cData.admissionFeePaise === "number") {
+      admissionFeePaise = cData.admissionFeePaise;
+    }
+  }
   const wallet = resolveWalletBuckets(institute);
 
   const idempotencyKey = input.idempotencyKey?.trim() || generateId("ADM_OP");
@@ -363,7 +375,7 @@ export async function admitStudent(
 
       const txRecord = applyWalletDebitInTransaction(tx, latestInstitute, {
         instituteId: institute.id,
-        amountPaise: latestInstitute.pricing.admissionFeePaise,
+        amountPaise: admissionFeePaise,
         reason: "student_admission",
         ledgerType: "admission_debit",
         referenceId: studentId,
