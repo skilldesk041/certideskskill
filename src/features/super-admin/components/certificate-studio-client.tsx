@@ -690,6 +690,84 @@ export function CertificateStudioClient({
     e.target.value = "";
   };
 
+  const handleLocalImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    const allowedTypes = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
+    if (!allowedTypes.includes(file.type.toLowerCase())) {
+      setError("Only JPG, JPEG, PNG, and WebP images are supported.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Image file must be smaller than 5 MB.");
+      return;
+    }
+
+    setError(null);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new window.Image();
+      img.onload = () => {
+        const maxDim = 900;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          const ratio = Math.min(maxDim / width, maxDim / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          setError("Unable to process image.");
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        const compressed = canvas.toDataURL("image/webp", 0.82);
+        addElement("image", compressed, file.name.replace(/\.[^.]+$/, ""));
+        setMessage(`Added image "${file.name}" to canvas.`);
+      };
+      img.onerror = () => setError("Failed to decode the selected image.");
+      img.src = reader.result as string;
+    };
+    reader.onerror = () => setError("Failed to read the selected image file.");
+    reader.readAsDataURL(file);
+  };
+
+  const handleAddImageUrl = () => {
+    const raw = window.prompt(
+      "Enter HTTPS image URL (e.g. https://example.com/logo.png):"
+    );
+    if (!raw) return;
+    const trimmed = raw.trim();
+    if (!trimmed.startsWith("https://")) {
+      setError("Image URL must start with https://");
+      return;
+    }
+    try {
+      new URL(trimmed);
+    } catch {
+      setError("Invalid image URL format.");
+      return;
+    }
+
+    setError(null);
+    const img = new window.Image();
+    img.onload = () => {
+      addElement("image", trimmed, "External Image");
+      setMessage("Added external image URL to canvas.");
+    };
+    img.onerror = () => {
+      setError(
+        "Could not load image from that URL. Check that it is a valid, accessible image."
+      );
+    };
+    img.src = trimmed;
+  };
+
   const handleApplyPreset = (preset: PresetCatalogItem) => {
     const fresh = preset.builder();
     commitTemplate((prev) => ({
@@ -929,6 +1007,23 @@ export function CertificateStudioClient({
                   }
                 >
                   + Photo
+                </Button>
+                <label className="border-border bg-background hover:bg-surface inline-flex h-7 cursor-pointer items-center rounded-md border px-2.5 text-xs font-medium">
+                  + Upload Image
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/jpg,image/png,image/webp"
+                    onChange={handleLocalImageUpload}
+                    className="hidden"
+                  />
+                </label>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs"
+                  onClick={handleAddImageUrl}
+                >
+                  + Image URL
                 </Button>
                 <Button
                   size="sm"

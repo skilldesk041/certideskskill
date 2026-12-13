@@ -88,7 +88,18 @@ export async function POST(request: NextRequest) {
         parsed.error.issues[0]?.message ?? "Invalid certificate template payload."
       );
     }
-    const { id, ...rest } = parsed.data;
+
+    const serializedSize = Buffer.byteLength(JSON.stringify(parsed.data), "utf8");
+    if (serializedSize > 900_000) {
+      return jsonError(
+        400,
+        "PAYLOAD_TOO_LARGE",
+        "Template payload exceeds 900 KB limit. Please use compressed images or external HTTPS image URLs."
+      );
+    }
+
+    const sanitizedData = JSON.parse(JSON.stringify(parsed.data)) as typeof parsed.data;
+    const { id, ...rest } = sanitizedData;
     const saved = await saveCertificateTemplate(actor, {
       ...(id ? { id } : {}),
       ...rest,
