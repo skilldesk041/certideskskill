@@ -1882,6 +1882,95 @@ export function CertificateStudioClient({
                   </div>
 
                   <div className="border-border space-y-2 border-t pt-2">
+                    {/* Page Margins & Padding (mm) */}
+                    <div className="border-border space-y-2 border-t pt-2">
+                      <span className="text-muted text-[10px] font-semibold tracking-wider uppercase">
+                        Page Margins &amp; Padding (mm)
+                      </span>
+                      <div className="grid grid-cols-2 gap-2">
+                        <Input
+                          label="Top (mm)"
+                          type="number"
+                          min={0}
+                          max={50}
+                          value={String(template.marginTopMm ?? 10)}
+                          onChange={(e) =>
+                            setTemplate((prev) => ({
+                              ...prev,
+                              marginTopMm: Math.max(
+                                0,
+                                Math.min(50, Number(e.target.value) || 0)
+                              ),
+                            }))
+                          }
+                        />
+                        <Input
+                          label="Right (mm)"
+                          type="number"
+                          min={0}
+                          max={50}
+                          value={String(template.marginRightMm ?? 10)}
+                          onChange={(e) =>
+                            setTemplate((prev) => ({
+                              ...prev,
+                              marginRightMm: Math.max(
+                                0,
+                                Math.min(50, Number(e.target.value) || 0)
+                              ),
+                            }))
+                          }
+                        />
+                        <Input
+                          label="Bottom (mm)"
+                          type="number"
+                          min={0}
+                          max={50}
+                          value={String(template.marginBottomMm ?? 10)}
+                          onChange={(e) =>
+                            setTemplate((prev) => ({
+                              ...prev,
+                              marginBottomMm: Math.max(
+                                0,
+                                Math.min(50, Number(e.target.value) || 0)
+                              ),
+                            }))
+                          }
+                        />
+                        <Input
+                          label="Left (mm)"
+                          type="number"
+                          min={0}
+                          max={50}
+                          value={String(template.marginLeftMm ?? 10)}
+                          onChange={(e) =>
+                            setTemplate((prev) => ({
+                              ...prev,
+                              marginLeftMm: Math.max(
+                                0,
+                                Math.min(50, Number(e.target.value) || 0)
+                              ),
+                            }))
+                          }
+                        />
+                      </div>
+                      <Input
+                        label="Inner Padding (mm)"
+                        type="number"
+                        min={0}
+                        max={50}
+                        value={String(template.paddingMm ?? 6)}
+                        onChange={(e) =>
+                          setTemplate((prev) => ({
+                            ...prev,
+                            paddingMm: Math.max(
+                              0,
+                              Math.min(50, Number(e.target.value) || 0)
+                            ),
+                          }))
+                        }
+                      />
+                    </div>
+
                     <span className="text-muted text-[10px] font-semibold tracking-wider uppercase">
                       Security Watermark
                     </span>

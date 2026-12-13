@@ -87,6 +87,11 @@ export interface CertificateTemplateRecord {
   showGuillocheBg?: boolean | undefined;
   watermarkText: string;
   watermarkOpacity?: number | undefined;
+  marginTopMm?: number | undefined;
+  marginRightMm?: number | undefined;
+  marginBottomMm?: number | undefined;
+  marginLeftMm?: number | undefined;
+  paddingMm?: number | undefined;
   elements: CertificateTemplateElement[];
   status: "draft" | "published" | "archived";
   version: number;
