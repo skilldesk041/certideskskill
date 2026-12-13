@@ -51,6 +51,7 @@ function formatDateTime(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -66,7 +67,7 @@ export function StudentOnlineExamsClient({
   declaredResults,
 }: StudentOnlineExamsClientProps) {
   const router = useRouter();
-  const [nowMs, setNowMs] = React.useState<number>(() => Date.now());
+  const [nowMs, setNowMs] = React.useState<number | null>(null);
   const [startingExamId, setStartingExamId] = React.useState<string | null>(null);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
 
@@ -84,14 +85,18 @@ export function StudentOnlineExamsClient({
 
   // Tick every second when upcoming modal is open, or every 30s otherwise
   React.useEffect(() => {
+    const initTimer = window.setTimeout(() => setNowMs(Date.now()), 0);
     const intervalMs = upcomingExam ? 1000 : 30000;
     const timer = window.setInterval(() => setNowMs(Date.now()), intervalMs);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearTimeout(initTimer);
+      window.clearInterval(timer);
+    };
   }, [upcomingExam]);
 
   async function handleStartExam(exam: OnlineExamRecord) {
     const startMs = Date.parse(exam.windowStartAt);
-    if (nowMs < startMs) {
+    if (nowMs !== null && nowMs < startMs) {
       setUpcomingExam(exam);
       return;
     }
@@ -149,9 +154,10 @@ export function StudentOnlineExamsClient({
     }
   }
 
-  const upcomingCountdown = upcomingExam
-    ? getCountdown(upcomingExam.windowStartAt, nowMs)
-    : null;
+  const upcomingCountdown =
+    upcomingExam && nowMs !== null
+      ? getCountdown(upcomingExam.windowStartAt, nowMs)
+      : null;
 
   return (
     <div className="space-y-6">
@@ -180,8 +186,8 @@ export function StudentOnlineExamsClient({
 
                 const winStartMs = Date.parse(exam.windowStartAt);
                 const winEndMs = Date.parse(exam.windowEndAt);
-                const isUpcoming = nowMs < winStartMs;
-                const isClosed = nowMs > winEndMs;
+                const isUpcoming = nowMs !== null && nowMs < winStartMs;
+                const isClosed = nowMs !== null && nowMs > winEndMs;
                 const canTake =
                   !inProgress &&
                   !result &&
