@@ -15,6 +15,7 @@ import {
   Printer,
   Redo2,
   Save,
+  Shuffle,
   Sparkles,
   Trash2,
   Type,
@@ -171,6 +172,68 @@ const VARIABLES = [
   "{{qr_code}}",
 ];
 
+const MARKSHEET_PRESETS: Array<{
+  key: string;
+  label: string;
+  borderColor: string;
+  bgColor: string;
+  elements: CertificateTemplateElement[];
+}> = [
+  {
+    key: "standard_academic",
+    label: "1. Standard Academic A4",
+    borderColor: "#CBD5E1",
+    bgColor: "#FFFFFF",
+    elements: DEFAULT_ELEMENTS,
+  },
+  {
+    key: "classic_red_border",
+    label: "2. Classic Red Border Academic",
+    borderColor: "#991B1B",
+    bgColor: "#FFFFFF",
+    elements: DEFAULT_ELEMENTS.map((el) =>
+      el.id === "mks_hdr"
+        ? { ...el, colorHex: "#991B1B", content: "{{institute_name}}\nMARKSHEET" }
+        : el.id === "mks_res"
+          ? { ...el, backgroundColorHex: "#FEF2F2", borderColorHex: "#991B1B" }
+          : el
+    ),
+  },
+  {
+    key: "premium_navy_gold",
+    label: "3. Premium Navy & Gold",
+    borderColor: "#D4AF37",
+    bgColor: "#FFFDF7",
+    elements: DEFAULT_ELEMENTS.map((el) =>
+      el.id === "mks_hdr"
+        ? { ...el, colorHex: "#0F2942" }
+        : el.id === "mks_res"
+          ? { ...el, backgroundColorHex: "#FEF9C3", borderColorHex: "#D4AF37" }
+          : el
+    ),
+  },
+  {
+    key: "modern_minimal",
+    label: "4. Modern Minimal Academic",
+    borderColor: "#E2E8F0",
+    bgColor: "#FFFFFF",
+    elements: DEFAULT_ELEMENTS.map((el) =>
+      el.id === "mks_hdr" ? { ...el, colorHex: "#1D4ED8" } : el
+    ),
+  },
+  {
+    key: "corporate_academic",
+    label: "5. Professional Corporate Academic",
+    borderColor: "#1E3A8A",
+    bgColor: "#F8FAFC",
+    elements: DEFAULT_ELEMENTS.map((el) =>
+      el.id === "mks_hdr"
+        ? { ...el, colorHex: "#FFFFFF", backgroundColorHex: "#1E3A8A" }
+        : el
+    ),
+  },
+];
+
 export function MarksheetStudioClient({
   initialTemplate,
 }: {
@@ -204,6 +267,14 @@ export function MarksheetStudioClient({
   const [showGrid, setShowGrid] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
   const [statusMsg, setStatusMsg] = React.useState<string | null>(null);
+  const [previewStudent, setPreviewStudent] = React.useState<{
+    fullName: string;
+    studentCode: string;
+    courseName: string;
+  } | null>(null);
+  const [presetKey, setPresetKey] = React.useState("standard_academic");
+  const [canvasBorderColor, setCanvasBorderColor] = React.useState("#CBD5E1");
+  const [canvasBgColor, setCanvasBgColor] = React.useState("#FFFFFF");
   const [dragState, setDragState] = React.useState<{
     id: string;
     startX: number;
@@ -295,6 +366,54 @@ export function MarksheetStudioClient({
     );
   };
 
+  const handleApplyPreset = (key: string) => {
+    const found = MARKSHEET_PRESETS.find((p) => p.key === key);
+    if (!found) return;
+    setPresetKey(found.key);
+    setCanvasBorderColor(found.borderColor);
+    setCanvasBgColor(found.bgColor);
+    commitElements(found.elements);
+  };
+
+  const handleRandomStudent = async () => {
+    setStatusMsg("Loading student...");
+    try {
+      const res = await fetch("/api/su/students?limit=25");
+      const json = (await res.json()) as {
+        ok?: boolean;
+        data?: {
+          students?: Array<{
+            fullName: string;
+            studentCode: string;
+            courseName?: string;
+          }>;
+        };
+      };
+      const list = json.data?.students ?? [];
+      if (list.length === 0) {
+        setStatusMsg("No eligible students found.");
+        return;
+      }
+      const picked = list[Math.floor(Math.random() * list.length)]!;
+      setPreviewStudent({
+        fullName: picked.fullName,
+        studentCode: picked.studentCode,
+        courseName: picked.courseName ?? "Course",
+      });
+      setStatusMsg(`Previewing: ${picked.fullName}`);
+    } catch {
+      setStatusMsg("Could not load students.");
+    }
+  };
+
+  const resolvePreviewText = (text: string) => {
+    if (!previewStudent) return text;
+    return text
+      .replace(/\{\{student_name\}\}/g, previewStudent.fullName)
+      .replace(/\{\{student_id\}\}/g, previewStudent.studentCode)
+      .replace(/\{\{course_name\}\}/g, previewStudent.courseName);
+  };
+
   const handleSave = async (status: "draft" | "published") => {
     setSaving(true);
     setStatusMsg(null);
@@ -349,6 +468,27 @@ export function MarksheetStudioClient({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          <select
+            aria-label="Marksheet preset"
+            value={presetKey}
+            onChange={(e) => handleApplyPreset(e.target.value)}
+            className="border-border bg-background h-8 rounded-md border px-2 text-xs"
+          >
+            {MARKSHEET_PRESETS.map((p) => (
+              <option key={p.key} value={p.key}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => void handleRandomStudent()}
+          >
+            <Shuffle className="mr-1 h-3.5 w-3.5" />
+            Random Student
+          </Button>
           <Button
             type="button"
             size="sm"
@@ -617,6 +757,8 @@ export function MarksheetStudioClient({
             style={{
               width: `${pageWidthMm * pxPerMm}px`,
               height: `${pageHeightMm * pxPerMm}px`,
+              backgroundColor: canvasBgColor,
+              border: `2px solid ${canvasBorderColor}`,
               backgroundImage: showGrid
                 ? "radial-gradient(#cbd5e1 1px, transparent 1px)"
                 : undefined,
@@ -679,7 +821,7 @@ export function MarksheetStudioClient({
                       </div>
                     </div>
                   ) : (
-                    el.content
+                    resolvePreviewText(el.content)
                   )}
                 </div>
               );
