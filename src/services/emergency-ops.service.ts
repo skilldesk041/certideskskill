@@ -1636,3 +1636,273 @@ export async function executeRecoveryOperation(
     throw new AuthError(500, "RECOVERY_FAILED", msg);
   }
 }
+
+export interface GhostFinding {
+  id: string;
+  collection: string;
+  instituteId: string;
+  category: "orphaned" | "duplicate" | "incomplete" | "stale";
+  reason: string;
+  riskLevel: "low" | "medium" | "high";
+  recommendedAction: "review" | "quarantine" | "restore";
+  status: string;
+  createdAt: string;
+}
+
+export async function scanGhostData(
+  actor: SessionUser,
+  options?: { instituteId?: string | undefined }
+): Promise<{
+  scanId: string;
+  scannedAt: string;
+  recordsExamined: number;
+  findings: GhostFinding[];
+  summary: {
+    orphaned: number;
+    duplicate: number;
+    incomplete: number;
+    quarantined: number;
+  };
+}> {
+  if (actor.role !== "super_admin") {
+    throw new AuthError(403, "FORBIDDEN", "Super Admin authorization required.");
+  }
+  const db = getAdminFirestore();
+  const scanId = generateId("SCAN");
+  const scannedAt = new Date().toISOString();
+  const targetInstituteId = options?.instituteId?.trim() || "";
+
+  const [instSnap, stuSnap, batchSnap, paySnap] = await Promise.all([
+    db.collection("institutes").limit(200).get(),
+    (targetInstituteId
+      ? db.collection("students").where("instituteId", "==", targetInstituteId)
+      : db.collection("students")
+    )
+      .limit(200)
+      .get(),
+    (targetInstituteId
+      ? db.collection("batches").where("instituteId", "==", targetInstituteId)
+      : db.collection("batches")
+    )
+      .limit(200)
+      .get(),
+    (targetInstituteId
+      ? db.collection("feePayments").where("instituteId", "==", targetInstituteId)
+      : db.collection("feePayments")
+    )
+      .limit(200)
+      .get(),
+  ]);
+
+  const validInstituteIds = new Set(instSnap.docs.map((d) => d.id));
+  const validStudentIds = new Set(stuSnap.docs.map((d) => d.id));
+  const findings: GhostFinding[] = [];
+  let quarantined = 0;
+
+  const seenStudentCodes = new Map<string, string>();
+  for (const doc of stuSnap.docs) {
+    const s = doc.data() as {
+      instituteId?: string;
+      studentCode?: string;
+      fullName?: string;
+      status?: string;
+      createdAt?: string;
+    };
+    if (s.status === "quarantined") quarantined += 1;
+    if (!s.instituteId || !validInstituteIds.has(s.instituteId)) {
+      findings.push({
+        id: doc.id,
+        collection: "students",
+        instituteId: s.instituteId ?? "MISSING",
+        category: "orphaned",
+        reason: "Student references missing or invalid instituteId.",
+        riskLevel: "high",
+        recommendedAction: "quarantine",
+        status: s.status ?? "unknown",
+        createdAt: s.createdAt ?? scannedAt,
+      });
+    } else if (!s.fullName || !s.studentCode) {
+      findings.push({
+        id: doc.id,
+        collection: "students",
+        instituteId: s.instituteId,
+        category: "incomplete",
+        reason: "Student missing mandatory fullName or studentCode.",
+        riskLevel: "medium",
+        recommendedAction: "review",
+        status: s.status ?? "unknown",
+        createdAt: s.createdAt ?? scannedAt,
+      });
+    }
+    if (s.instituteId && s.studentCode) {
+      const key = `${s.instituteId}::${s.studentCode}`;
+      if (seenStudentCodes.has(key)) {
+        findings.push({
+          id: doc.id,
+          collection: "students",
+          instituteId: s.instituteId,
+          category: "duplicate",
+          reason: `Duplicate studentCode ${s.studentCode} (also on ${seenStudentCodes.get(key)}).`,
+          riskLevel: "high",
+          recommendedAction: "review",
+          status: s.status ?? "unknown",
+          createdAt: s.createdAt ?? scannedAt,
+        });
+      } else {
+        seenStudentCodes.set(key, doc.id);
+      }
+    }
+  }
+
+  for (const doc of batchSnap.docs) {
+    const b = doc.data() as {
+      instituteId?: string;
+      status?: string;
+      createdAt?: string;
+    };
+    if (!b.instituteId || !validInstituteIds.has(b.instituteId)) {
+      findings.push({
+        id: doc.id,
+        collection: "batches",
+        instituteId: b.instituteId ?? "MISSING",
+        category: "orphaned",
+        reason: "Batch references missing or invalid instituteId.",
+        riskLevel: "medium",
+        recommendedAction: "quarantine",
+        status: b.status ?? "unknown",
+        createdAt: b.createdAt ?? scannedAt,
+      });
+    }
+  }
+
+  for (const doc of paySnap.docs) {
+    const p = doc.data() as {
+      instituteId?: string;
+      studentId?: string;
+      status?: string;
+      createdAt?: string;
+    };
+    if (p.studentId && !validStudentIds.has(p.studentId) && stuSnap.size < 200) {
+      findings.push({
+        id: doc.id,
+        collection: "feePayments",
+        instituteId: p.instituteId ?? "MISSING",
+        category: "orphaned",
+        reason: `Payment references missing studentId ${p.studentId}.`,
+        riskLevel: "high",
+        recommendedAction: "review",
+        status: p.status ?? "unknown",
+        createdAt: p.createdAt ?? scannedAt,
+      });
+    }
+  }
+
+  const recordsExamined = instSnap.size + stuSnap.size + batchSnap.size + paySnap.size;
+
+  return {
+    scanId,
+    scannedAt,
+    recordsExamined,
+    findings,
+    summary: {
+      orphaned: findings.filter((f) => f.category === "orphaned").length,
+      duplicate: findings.filter((f) => f.category === "duplicate").length,
+      incomplete: findings.filter((f) => f.category === "incomplete").length,
+      quarantined,
+    },
+  };
+}
+
+export async function getInstituteDataInventory(
+  actor: SessionUser,
+  instituteId: string
+): Promise<{
+  instituteId: string;
+  instituteName: string;
+  counts: Record<string, number>;
+  totalRecords: number;
+}> {
+  if (actor.role !== "super_admin") {
+    throw new AuthError(403, "FORBIDDEN", "Super Admin authorization required.");
+  }
+  const db = getAdminFirestore();
+  const instSnap = await db.collection("institutes").doc(instituteId).get();
+  if (!instSnap.exists) {
+    throw new AuthError(404, "INSTITUTE_NOT_FOUND", "Institute not found.");
+  }
+  const inst = instSnap.data() as { name?: string };
+
+  const collections = [
+    "students",
+    "batches",
+    "courses",
+    "feePayments",
+    "feeReceipts",
+    "certificates",
+    "marksheets",
+  ];
+  const snaps = await Promise.all(
+    collections.map((col) =>
+      db.collection(col).where("instituteId", "==", instituteId).get()
+    )
+  );
+
+  const counts: Record<string, number> = {};
+  let totalRecords = 0;
+  collections.forEach((col, i) => {
+    const c = snaps[i]?.size ?? 0;
+    counts[col] = c;
+    totalRecords += c;
+  });
+
+  return {
+    instituteId,
+    instituteName: inst.name ?? instituteId,
+    counts,
+    totalRecords,
+  };
+}
+
+export async function quarantineGhostRecord(
+  actor: SessionUser,
+  collectionName: string,
+  recordId: string,
+  reason: string
+) {
+  if (actor.role !== "super_admin") {
+    throw new AuthError(403, "FORBIDDEN", "Super Admin authorization required.");
+  }
+  const allowed = new Set(["students", "batches", "courses"]);
+  if (!allowed.has(collectionName)) {
+    throw new AuthError(
+      400,
+      "INVALID_COLLECTION",
+      "Collection not eligible for quarantine."
+    );
+  }
+  const db = getAdminFirestore();
+  const ref = db.collection(collectionName).doc(recordId);
+  const snap = await ref.get();
+  if (!snap.exists) {
+    throw new AuthError(404, "RECORD_NOT_FOUND", "Record not found.");
+  }
+  const now = new Date().toISOString();
+  await ref.update({
+    status: "quarantined",
+    quarantinedAt: now,
+    quarantinedBy: actor.uid,
+    quarantineReason: reason,
+    updatedAt: now,
+  });
+  await writeEmergencyAudit({
+    actor,
+    action: "RECOVERY_EXECUTED",
+    targetType: collectionName,
+    targetId: recordId,
+    previousState: String((snap.data() as { status?: string })?.status ?? "unknown"),
+    newState: "quarantined",
+    reason,
+    result: "success",
+  });
+  return { quarantined: true, recordId };
+}
