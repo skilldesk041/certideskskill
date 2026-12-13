@@ -32,10 +32,12 @@ export function FeeCollectClient({
   plans,
   accounts,
   students = [],
+  initialStudentId,
 }: {
   plans: StudentFeePlanRecord[];
   accounts: InstituteAccountRecord[];
   students?: FeeCollectStudentOption[];
+  initialStudentId?: string | undefined;
 }) {
   const router = useRouter();
   const [query, setQuery] = React.useState("");
@@ -96,6 +98,10 @@ export function FeeCollectClient({
   }, [unifiedOptions, query]);
 
   const [selectedKey, setSelectedKey] = React.useState(() => {
+    if (initialStudentId) {
+      const matched = unifiedOptions.find((o) => o.studentId === initialStudentId);
+      if (matched) return matched.key;
+    }
     const withDue = unifiedOptions.find((o) => o.plan && o.plan.pendingPaise > 0);
     return withDue?.key ?? unifiedOptions[0]?.key ?? "";
   });

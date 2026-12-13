@@ -7,7 +7,9 @@ import {
   AlertCircle,
   Bell,
   CheckCircle2,
+  IndianRupee,
   KeyRound,
+  MessageCircle,
   Send,
   ShieldAlert,
   Trash2,
@@ -230,6 +232,42 @@ export function StudentDetailClient({
           <span className="text-foreground font-bold">{resetPass}</span>
         </div>
       )}
+
+      <div className="border-border bg-surface/60 flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5">
+        <div className="text-xs">
+          <p className="text-foreground font-semibold">Quick Student Actions</p>
+          <p className="text-muted">
+            Direct fee collection or send welcome message via WhatsApp (opens WhatsApp
+            with prefilled text; press Send inside WhatsApp).
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={`/institute/fees/collect?studentId=${encodeURIComponent(student.id)}`}
+            className="bg-primary text-primary-foreground inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold hover:opacity-90"
+          >
+            <IndianRupee className="h-3.5 w-3.5" aria-hidden="true" />
+            Collect Fee
+          </Link>
+          {(() => {
+            const digits = (student.phone ?? "").replace(/\D/g, "");
+            if (digits.length < 10) return null;
+            const normalized = digits.length === 10 ? `91${digits}` : digits;
+            const welcomeText = `Welcome ${student.fullName}!\nYour admission is confirmed.\nStudent ID: ${student.studentCode}\nCourse: ${student.courseName}\nLogin URL: /login/student\nUsername: ${student.studentCode}\nUse your temporary password or reset password from the login page.`;
+            return (
+              <a
+                href={`https://wa.me/${normalized}?text=${encodeURIComponent(welcomeText)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-600 hover:bg-emerald-500/20"
+              >
+                <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                Send Welcome (WhatsApp)
+              </a>
+            );
+          })()}
+        </div>
+      </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <Card className="lg:col-span-7">

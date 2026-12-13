@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import {
   AlertCircle,
+  Archive,
   Calendar,
   CheckCircle2,
   MessageSquarePlus,
@@ -58,6 +59,8 @@ export function InquiriesClient({
   const [nextStatus, setNextStatus] = React.useState<InquiryStatus>("follow_up");
   const [updating, setUpdating] = React.useState(false);
 
+  const [showArchived, setShowArchived] = React.useState(false);
+
   const [feedback, setFeedback] = React.useState<{
     type: "success" | "error";
     text: string;
@@ -66,6 +69,10 @@ export function InquiriesClient({
   const filtered = React.useMemo(() => {
     const q = search.trim().toLowerCase();
     return inquiries.filter((item) => {
+      const isArchived = Boolean(
+        (item as InquiryRecord & { archived?: boolean }).archived
+      );
+      if (showArchived !== isArchived) return false;
       if (statusFilter !== "all" && item.status !== statusFilter) return false;
       if (!q) return true;
       return (
@@ -284,6 +291,38 @@ export function InquiriesClient({
         </Card>
 
         <div className="space-y-4 lg:col-span-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant={!showArchived ? "primary" : "outline"}
+              onClick={() => setShowArchived(false)}
+            >
+              Active Inquiries (
+              {
+                inquiries.filter(
+                  (i) => !(i as InquiryRecord & { archived?: boolean }).archived
+                ).length
+              }
+              )
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={showArchived ? "primary" : "outline"}
+              onClick={() => setShowArchived(true)}
+            >
+              <Archive className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+              Archived (
+              {
+                inquiries.filter((i) =>
+                  Boolean((i as InquiryRecord & { archived?: boolean }).archived)
+                ).length
+              }
+              )
+            </Button>
+          </div>
+
           <div className="flex flex-wrap items-center gap-3">
             <div className="min-w-[220px] flex-1">
               <Input

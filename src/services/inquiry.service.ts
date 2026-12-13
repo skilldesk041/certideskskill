@@ -97,9 +97,16 @@ export async function updateInquiry(
   actor: SessionUser,
   input: {
     id: string;
+    prospectName?: string | undefined;
+    phone?: string | undefined;
+    email?: string | undefined;
+    courseId?: string | undefined;
+    courseName?: string | undefined;
+    source?: string | undefined;
     status?: InquiryStatus | undefined;
     followUpDate?: string | undefined;
     followUpNote?: string | undefined;
+    archived?: boolean | undefined;
   }
 ): Promise<InquiryRecord> {
   if (!hasStaffPermission(actor, "students:write")) {
@@ -111,7 +118,10 @@ export async function updateInquiry(
   if (!snap.exists) {
     throw new AuthError(404, "NOT_FOUND", "Inquiry not found.");
   }
-  const existing = snap.data() as InquiryRecord;
+  const existing = snap.data() as InquiryRecord & {
+    archived?: boolean;
+    archivedAt?: string | null;
+  };
   if (existing.instituteId !== institute.id) {
     throw new AuthError(403, "FORBIDDEN", "Access denied to this inquiry.");
   }
@@ -125,16 +135,47 @@ export async function updateInquiry(
       createdBy: actor.email || actor.uid,
     });
   }
-  const updated: InquiryRecord = {
+  const updated = {
     ...existing,
+    studentName: input.prospectName?.trim() || existing.studentName,
+    phone: input.phone?.trim() || existing.phone,
+    email: input.email !== undefined ? input.email.trim() : existing.email,
+    courseInterest:
+      input.courseName !== undefined ? input.courseName : existing.courseInterest,
+    source: input.source?.trim() || existing.source,
     status: input.status ?? existing.status,
     followUpDate:
       input.followUpDate !== undefined
         ? input.followUpDate.trim()
         : existing.followUpDate,
     followUps: nextFollowUps,
+    archived:
+      input.archived !== undefined ? input.archived : (existing.archived ?? false),
+    archivedAt:
+      input.archived === true
+        ? now
+        : input.archived === false
+          ? null
+          : (existing.archivedAt ?? null),
     updatedAt: now,
-  };
+  } as InquiryRecord;
   await ref.set(updated, { merge: true });
   return updated;
+}
+
+export async function deleteInquiry(actor: SessionUser, id: string): Promise<void> {
+  if (!hasStaffPermission(actor, "students:write")) {
+    throw new AuthError(403, "FORBIDDEN", "Missing students:write permission.");
+  }
+  const institute = await resolveAuthorizedInstitute(actor);
+  const ref = inquiriesCol().doc(id);
+  const snap = await ref.get();
+  if (!snap.exists) {
+    throw new AuthError(404, "NOT_FOUND", "Inquiry not found.");
+  }
+  const existing = snap.data() as InquiryRecord;
+  if (existing.instituteId !== institute.id) {
+    throw new AuthError(403, "FORBIDDEN", "Access denied to this inquiry.");
+  }
+  await ref.delete();
 }
