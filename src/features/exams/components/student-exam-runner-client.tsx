@@ -88,6 +88,8 @@ export function StudentExamRunnerClient({ attempt }: { attempt: ExamAttemptRecor
   }, [attempt.deadlineAt, persist, submitted]);
 
   if (submitted) {
+    const totalQuestions = attempt.questionSnapshot.length;
+    const answeredCount = Object.values(answers).filter((a) => a.length > 0).length;
     return (
       <Card>
         <CardContent className="space-y-4 py-10 text-center">
@@ -95,9 +97,19 @@ export function StudentExamRunnerClient({ attempt }: { attempt: ExamAttemptRecor
           <h2 className="text-foreground text-xl font-bold">Examination Submitted</h2>
           <p className="text-muted text-sm">
             {statusMsg ??
-              "Your answers have been recorded. Results will appear in Student Results once declared by your institute."}
+              "Your answers have been recorded. Your report will be available once results are declared by your institute."}
           </p>
-          <Button onClick={() => router.push("/student/exams")}>Back to My Exams</Button>
+          <div className="border-border bg-surface/60 mx-auto max-w-sm rounded-lg border p-3 text-xs">
+            <p className="text-foreground font-semibold">
+              Questions Answered: {answeredCount} / {totalQuestions}
+            </p>
+          </div>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button onClick={() => router.push("/student/exams")}>Back to My Exams</Button>
+            <Button variant="outline" onClick={() => router.push("/student/exams/history")}>
+              View Attempt History
+            </Button>
+          </div>
         </CardContent>
       </Card>
     );

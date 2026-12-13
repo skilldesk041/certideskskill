@@ -60,6 +60,8 @@ export interface FeeRefundRecord {
   amountPaise: number;
   reason: string;
   paymentMethod: FeePaymentMethod;
+  status?: "processed" | "completed" | "posted" | "cancelled" | "failed";
+  ledgerEntryId?: string | null;
   actorUid: string;
   createdAt: string;
 }

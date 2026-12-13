@@ -200,7 +200,10 @@ export async function getInstituteFinanceOverview(
     }
   }
 
-  const rangedRefunds = refunds.filter((r) => inRange(r.createdAt));
+  const rangedRefunds = refunds.filter((r) => {
+    const st = (r.status ?? "processed").toLowerCase();
+    return st !== "cancelled" && st !== "failed" && inRange(r.createdAt);
+  });
   const totalRefundedPaise = rangedRefunds.reduce((sum, r) => sum + r.amountPaise, 0);
 
   const rangedIncomeEntries = ledgerEntries.filter(
@@ -209,7 +212,10 @@ export async function getInstituteFinanceOverview(
   );
   const rangedExpenseEntries = ledgerEntries.filter(
     (e) =>
-      e.entryType === "expense" && e.status === "posted" && inRange(e.date || e.createdAt)
+      e.entryType === "expense" &&
+      e.status === "posted" &&
+      e.categoryId !== "fee_refund" &&
+      inRange(e.date || e.createdAt)
   );
 
   for (const e of rangedIncomeEntries) {
@@ -666,12 +672,38 @@ export async function refundInstituteFee(
 
   const db = getAdminFirestore();
   const payRef = feePaymentsCol().doc(input.paymentId);
-  const receiptSnap = await feeReceiptsCollection()
-    .where("instituteId", "==", institute.id)
-    .where("paymentId", "==", input.paymentId)
-    .limit(1)
-    .get();
+  const [receiptSnap, existingRefundsSnap, accountsSnap] = await Promise.all([
+    feeReceiptsCollection()
+      .where("instituteId", "==", institute.id)
+      .where("paymentId", "==", input.paymentId)
+      .limit(1)
+      .get(),
+    feeRefundsCollection()
+      .where("instituteId", "==", institute.id)
+      .where("originalPaymentId", "==", input.paymentId)
+      .get(),
+    instituteAccountsCollection()
+      .where("instituteId", "==", institute.id)
+      .get(),
+  ]);
   const origReceipt = receiptSnap.docs[0]?.data();
+  const alreadyRefundedPaise = existingRefundsSnap.docs
+    .map((d) => d.data())
+    .filter((r) => {
+      const st = (r.status ?? "processed").toLowerCase();
+      return st !== "cancelled" && st !== "failed";
+    })
+    .reduce((sum, r) => sum + r.amountPaise, 0);
+
+  let accounts = accountsSnap.docs.map((d) => d.data());
+  if (accounts.length === 0) {
+    accounts = await ensureDefaultInstituteAccounts(institute.id);
+  }
+  const desiredType = input.method === "cash" ? "cash" : "bank";
+  const targetAccount =
+    accounts.find((a) => a.accountType === desiredType && a.status === "active") ??
+    accounts.find((a) => a.status === "active") ??
+    null;
 
   const refundRecord = await db.runTransaction(async (tx) => {
     const paySnap = await tx.get(payRef);
@@ -679,11 +711,15 @@ export async function refundInstituteFee(
     if (!paySnap.exists || !payment || payment.instituteId !== institute.id) {
       throw new AuthError(404, "PAYMENT_NOT_FOUND", "Original fee payment not found.");
     }
-    if (amountPaise > payment.amountPaise) {
+    if (payment.status === "reversed") {
+      throw new AuthError(400, "PAYMENT_REVERSED", "Cannot refund a reversed payment.");
+    }
+    const refundablePaise = Math.max(0, payment.amountPaise - alreadyRefundedPaise);
+    if (amountPaise > refundablePaise) {
       throw new AuthError(
         400,
         "REFUND_EXCEEDS_PAYMENT",
-        "Refund amount cannot exceed original payment."
+        `Refund amount exceeds remaining refundable balance (₹${(refundablePaise / 100).toFixed(2)}).`
       );
     }
 
@@ -696,6 +732,7 @@ export async function refundInstituteFee(
 
     const now = new Date().toISOString();
     const refundId = generateId("FRF");
+    const ledgerEntryId = generateId("LED");
     const refund: FeeRefundRecord = {
       id: refundId,
       instituteId: institute.id,
@@ -708,6 +745,8 @@ export async function refundInstituteFee(
       amountPaise,
       reason: input.reason.trim(),
       paymentMethod: input.method,
+      status: "processed",
+      ledgerEntryId,
       actorUid: actor.uid,
       createdAt: now,
     };
@@ -721,6 +760,34 @@ export async function refundInstituteFee(
       updatedAt: now,
     });
     tx.set(feeRefundsCollection().doc(refundId), refund);
+
+    if (targetAccount) {
+      const accRef = instituteAccountsCollection().doc(targetAccount.id);
+      const accSnap = await tx.get(accRef);
+      const currentBal = accSnap.data()?.ledgerBalancePaise ?? targetAccount.ledgerBalancePaise;
+      tx.update(accRef, {
+        ledgerBalancePaise: currentBal - amountPaise,
+        updatedAt: now,
+      });
+    }
+
+    tx.set(instituteLedgerEntriesCollection().doc(ledgerEntryId), {
+      id: ledgerEntryId,
+      instituteId: institute.id,
+      accountId: targetAccount?.id ?? "",
+      entryType: "expense",
+      categoryId: "fee_refund",
+      categoryName: "Fee Refund",
+      amountPaise,
+      paymentMethod: input.method,
+      date: now.slice(0, 10),
+      description: `Fee Refund (${refundId}) for ${plan.studentName} (${plan.studentCode}) — ${input.reason.trim()}`,
+      reference: refundId,
+      status: "posted",
+      vendorOrPayee: `${plan.studentName} (${plan.studentCode})`,
+      createdByUid: actor.uid,
+      createdAt: now,
+    });
 
     return refund;
   });
@@ -1709,7 +1776,7 @@ export async function getInstituteProfitLossReport(
       refundDate?: string;
       createdAt?: string;
     };
-    const st = (r.status ?? "").toLowerCase();
+    const st = (r.status ?? "processed").toLowerCase();
     if (st !== "processed" && st !== "completed" && st !== "posted") continue;
     const rDate = toKolkataDateStr(r.refundDate || r.createdAt);
     if (!inRange(rDate)) continue;
@@ -1834,7 +1901,7 @@ export async function getInstituteProfitLossReport(
       const prev = incomeCatMap.get(cat) ?? { totalPaise: 0, count: 0 };
       incomeCatMap.set(cat, { totalPaise: prev.totalPaise + amt, count: prev.count + 1 });
       if (eDate) ensureMonth(eDate.slice(0, 7)).otherIncomePaise += amt;
-    } else {
+    } else if (e.categoryName !== "Fee Refund") {
       totalExpensesPaise += amt;
       expenseRecords.push(row);
       const prev = expenseCatMap.get(cat) ?? { totalPaise: 0, count: 0 };
