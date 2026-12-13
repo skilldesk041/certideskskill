@@ -682,9 +682,7 @@ export async function refundInstituteFee(
       .where("instituteId", "==", institute.id)
       .where("originalPaymentId", "==", input.paymentId)
       .get(),
-    instituteAccountsCollection()
-      .where("instituteId", "==", institute.id)
-      .get(),
+    instituteAccountsCollection().where("instituteId", "==", institute.id).get(),
   ]);
   const origReceipt = receiptSnap.docs[0]?.data();
   const alreadyRefundedPaise = existingRefundsSnap.docs
@@ -764,7 +762,8 @@ export async function refundInstituteFee(
     if (targetAccount) {
       const accRef = instituteAccountsCollection().doc(targetAccount.id);
       const accSnap = await tx.get(accRef);
-      const currentBal = accSnap.data()?.ledgerBalancePaise ?? targetAccount.ledgerBalancePaise;
+      const currentBal =
+        accSnap.data()?.ledgerBalancePaise ?? targetAccount.ledgerBalancePaise;
       tx.update(accRef, {
         ledgerBalancePaise: currentBal - amountPaise,
         updatedAt: now,

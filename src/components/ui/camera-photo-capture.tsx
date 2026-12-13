@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import NextImage from "next/image";
 import { Camera, RotateCw, Upload, X, CheckCircle2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -197,9 +198,12 @@ export function CameraPhotoCapture({
 
       {value ? (
         <div className="border-border bg-surface flex items-center gap-3 rounded-xl border p-2.5">
-          <img
+          <NextImage
             src={value}
             alt="Institute preview"
+            width={56}
+            height={56}
+            unoptimized
             style={{ transform: `rotate(${rotation}deg)` }}
             className="h-14 w-14 rounded-lg object-cover"
           />

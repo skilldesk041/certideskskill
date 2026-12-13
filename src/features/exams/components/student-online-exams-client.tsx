@@ -78,9 +78,9 @@ export function StudentOnlineExamsClient({
   const [reportResult, setReportResult] = React.useState<ExamResultRecord | null>(null);
   const [reportLoading, setReportLoading] = React.useState(false);
   const [reportError, setReportError] = React.useState<string | null>(null);
-  const [reportAnalysis, setReportAnalysis] = React.useState<ExamQuestionAnalysisItem[] | null>(
-    null
-  );
+  const [reportAnalysis, setReportAnalysis] = React.useState<
+    ExamQuestionAnalysisItem[] | null
+  >(null);
 
   // Tick every second when upcoming modal is open, or every 30s otherwise
   React.useEffect(() => {
@@ -149,7 +149,9 @@ export function StudentOnlineExamsClient({
     }
   }
 
-  const upcomingCountdown = upcomingExam ? getCountdown(upcomingExam.windowStartAt, nowMs) : null;
+  const upcomingCountdown = upcomingExam
+    ? getCountdown(upcomingExam.windowStartAt, nowMs)
+    : null;
 
   return (
     <div className="space-y-6">
@@ -215,8 +217,9 @@ export function StudentOnlineExamsClient({
                         )}
                       </div>
                       <p className="text-muted">
-                        Duration: {exam.durationMinutes} min · Max {exam.maxMarks} marks · Pass{" "}
-                        {exam.passingMarks} · Window: {formatDateTime(exam.windowStartAt)} →{" "}
+                        Duration: {exam.durationMinutes} min · Max {exam.maxMarks} marks ·
+                        Pass {exam.passingMarks} · Window:{" "}
+                        {formatDateTime(exam.windowStartAt)} →{" "}
                         {formatDateTime(exam.windowEndAt)}
                       </p>
                     </div>
@@ -268,9 +271,7 @@ export function StudentOnlineExamsClient({
                           )}
                         </Button>
                       ) : latestAttempt ? (
-                        <Badge variant="default">
-                          Submitted (Awaiting Result)
-                        </Badge>
+                        <Badge variant="default">Submitted (Awaiting Result)</Badge>
                       ) : (
                         <Badge variant="outline">Window Closed</Badge>
                       )}
@@ -287,12 +288,14 @@ export function StudentOnlineExamsClient({
       <Modal
         open={Boolean(upcomingExam)}
         onClose={() => setUpcomingExam(null)}
-        title={upcomingExam ? `${upcomingExam.title} (${upcomingExam.code})` : "Exam Schedule"}
+        title={
+          upcomingExam ? `${upcomingExam.title} (${upcomingExam.code})` : "Exam Schedule"
+        }
       >
         {upcomingExam && upcomingCountdown ? (
           <div className="space-y-4 text-xs">
-            <div className="border-border bg-surface/60 rounded-lg border p-3.5 space-y-2">
-              <div className="flex items-center gap-2 text-foreground font-semibold">
+            <div className="border-border bg-surface/60 space-y-2 rounded-lg border p-3.5">
+              <div className="text-foreground flex items-center gap-2 font-semibold">
                 <Calendar className="text-primary h-4 w-4" aria-hidden="true" />
                 <span>Exam Start Date &amp; Time</span>
               </div>
@@ -307,7 +310,7 @@ export function StudentOnlineExamsClient({
 
             {upcomingCountdown.totalMs > 0 ? (
               <div className="space-y-2 text-center">
-                <p className="text-muted font-medium uppercase tracking-wide">
+                <p className="text-muted font-medium tracking-wide uppercase">
                   Starts In
                 </p>
                 <div className="grid grid-cols-4 gap-2">
@@ -391,7 +394,9 @@ export function StudentOnlineExamsClient({
             </div>
 
             {reportLoading ? (
-              <p className="text-muted py-6 text-center">Loading detailed question analysis...</p>
+              <p className="text-muted py-6 text-center">
+                Loading detailed question analysis...
+              </p>
             ) : reportError ? (
               <p className="text-muted py-4 text-center">{reportError}</p>
             ) : reportAnalysis && reportAnalysis.length > 0 ? (
@@ -399,7 +404,7 @@ export function StudentOnlineExamsClient({
                 {reportAnalysis.map((item, idx) => (
                   <div
                     key={item.questionId}
-                    className="border-border rounded-lg border p-3 space-y-1"
+                    className="border-border space-y-1 rounded-lg border p-3"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <p className="text-foreground font-semibold">

@@ -183,7 +183,7 @@ export function InstituteShell({ user, institute, children }: InstituteShellProp
       if (isFirebaseClientConfigured()) {
         await signOut(getClientAuth()).catch(() => undefined);
       }
-      window.location.assign("/");
+      router.push("/");
     } finally {
       setLoggingOut(false);
     }

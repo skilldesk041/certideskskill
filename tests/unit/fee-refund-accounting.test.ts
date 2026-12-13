@@ -24,7 +24,10 @@ interface MockLedgerEntry {
   date: string;
 }
 
-function computeRefundablePaise(payment: MockPayment, existingRefunds: MockRefund[]): number {
+function computeRefundablePaise(
+  payment: MockPayment,
+  existingRefunds: MockRefund[]
+): number {
   if (payment.status === "reversed") return 0;
   const alreadyRefunded = existingRefunds
     .filter(
@@ -57,7 +60,10 @@ function computeProfitLossSummary(params: {
   const postedRefundsPaise = params.refunds
     .filter((r) => {
       const st = r.status.toLowerCase();
-      return (st === "processed" || st === "completed" || st === "posted") && inRange(r.createdAt.slice(0, 10));
+      return (
+        (st === "processed" || st === "completed" || st === "posted") &&
+        inRange(r.createdAt.slice(0, 10))
+      );
     })
     .reduce((sum, r) => sum + r.amountPaise, 0);
 
@@ -76,7 +82,8 @@ function computeProfitLossSummary(params: {
     .reduce((sum, e) => sum + e.amountPaise, 0);
 
   const netFeeCollectionsPaise = grossFeePaise - postedRefundsPaise;
-  const operationalSurplusPaise = netFeeCollectionsPaise + otherIncomePaise - operatingExpensesPaise;
+  const operationalSurplusPaise =
+    netFeeCollectionsPaise + otherIncomePaise - operatingExpensesPaise;
 
   return {
     grossFeePaise,
@@ -90,7 +97,9 @@ function computeProfitLossSummary(params: {
 
 describe("Fee Refund Accounting & P&L Reconciliation", () => {
   it("reduces net fee collection and operational surplus on full and partial refunds", () => {
-    const payments: MockPayment[] = [{ id: "FPY_1", amountPaise: 5000000, status: "posted" }]; // ₹50,000
+    const payments: MockPayment[] = [
+      { id: "FPY_1", amountPaise: 5000000, status: "posted" },
+    ]; // ₹50,000
     const refunds: MockRefund[] = [
       {
         id: "FRF_1",
@@ -174,13 +183,19 @@ describe("Fee Refund Accounting & P&L Reconciliation", () => {
     ];
 
     expect(computeRefundablePaise(payment, refunds)).toBe(100000);
-    const pl = computeProfitLossSummary({ payments: [payment], refunds, ledgerEntries: [] });
+    const pl = computeProfitLossSummary({
+      payments: [payment],
+      refunds,
+      ledgerEntries: [],
+    });
     expect(pl.postedRefundsPaise).toBe(0);
     expect(pl.netFeeCollectionsPaise).toBe(100000);
   });
 
   it("filters refunds accurately by date range", () => {
-    const payments: MockPayment[] = [{ id: "FPY_4", amountPaise: 200000, status: "posted" }];
+    const payments: MockPayment[] = [
+      { id: "FPY_4", amountPaise: 200000, status: "posted" },
+    ];
     const refunds: MockRefund[] = [
       {
         id: "FRF_6",

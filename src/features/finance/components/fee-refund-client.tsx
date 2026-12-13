@@ -34,7 +34,9 @@ export function FeeRefundClient({
   const [searchingStudents, setSearchingStudents] = React.useState(false);
   const [showSuggestions, setShowSuggestions] = React.useState(false);
   const [activeIndex, setActiveIndex] = React.useState(-1);
-  const [selectedStudent, setSelectedStudent] = React.useState<StudentSuggestion | null>(null);
+  const [selectedStudent, setSelectedStudent] = React.useState<StudentSuggestion | null>(
+    null
+  );
   const searchContainerRef = React.useRef<HTMLDivElement>(null);
 
   // Payment list & selection state
@@ -266,6 +268,7 @@ export function FeeRefundClient({
                   className="border-border bg-surface text-foreground placeholder:text-muted focus:border-primary w-full rounded-lg border py-2 pr-8 pl-8 text-xs focus:outline-none"
                   role="combobox"
                   aria-autocomplete="list"
+                  aria-controls="refund-student-listbox"
                   aria-expanded={showSuggestions}
                 />
                 {(searchQuery || selectedStudent) && (
@@ -286,6 +289,7 @@ export function FeeRefundClient({
 
               {showSuggestions && suggestions.length > 0 ? (
                 <ul
+                  id="refund-student-listbox"
                   role="listbox"
                   className="border-border bg-card absolute z-30 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border shadow-lg"
                 >
@@ -318,7 +322,10 @@ export function FeeRefundClient({
 
               {selectedStudent ? (
                 <div className="border-primary/20 bg-primary/5 text-foreground flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-[11px]">
-                  <UserCheck className="text-primary h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <UserCheck
+                    className="text-primary h-3.5 w-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
                   <span>
                     Showing payments for <strong>{selectedStudent.fullName}</strong> (
                     {selectedStudent.studentCode})
@@ -356,7 +363,9 @@ export function FeeRefundClient({
               <div className="border-border bg-surface/60 grid grid-cols-2 gap-2 rounded-lg border p-3 text-[11px]">
                 <div>
                   <span className="text-muted block">Transaction ID</span>
-                  <span className="text-foreground font-semibold">{selectedPayment.id}</span>
+                  <span className="text-foreground font-semibold">
+                    {selectedPayment.id}
+                  </span>
                 </div>
                 <div>
                   <span className="text-muted block">Paid Amount</span>
@@ -425,7 +434,9 @@ export function FeeRefundClient({
         </CardHeader>
         <CardContent>
           {refunds.length === 0 ? (
-            <p className="text-muted py-6 text-center text-xs">No fee refunds recorded.</p>
+            <p className="text-muted py-6 text-center text-xs">
+              No fee refunds recorded.
+            </p>
           ) : (
             <div className="divide-border divide-y text-xs">
               {refunds.map((refund) => (

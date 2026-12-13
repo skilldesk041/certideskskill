@@ -105,8 +105,13 @@ export function StudentExamRunnerClient({ attempt }: { attempt: ExamAttemptRecor
             </p>
           </div>
           <div className="flex flex-wrap justify-center gap-2">
-            <Button onClick={() => router.push("/student/exams")}>Back to My Exams</Button>
-            <Button variant="outline" onClick={() => router.push("/student/exams/history")}>
+            <Button onClick={() => router.push("/student/exams")}>
+              Back to My Exams
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => router.push("/student/exams/history")}
+            >
               View Attempt History
             </Button>
           </div>
