@@ -1386,7 +1386,10 @@ export async function softDeleteFeeTransaction(
     if (!paymentSnap.exists || !payment || payment.instituteId !== institute.id) {
       throw new AuthError(404, "TRANSACTION_NOT_FOUND", "Fee transaction not found.");
     }
-    if ((payment as { isDeleted?: boolean; status?: string }).isDeleted || (payment as { status?: string }).status === "deleted") {
+    if (
+      (payment as { isDeleted?: boolean; status?: string }).isDeleted ||
+      (payment as { status?: string }).status === "deleted"
+    ) {
       throw new AuthError(409, "ALREADY_DELETED", "Transaction is already in Trash.");
     }
 
@@ -1412,7 +1415,12 @@ export async function softDeleteFeeTransaction(
       const planRef = db.collection("studentFeePlans").doc(payment.feePlanId);
       const planSnap = await tx.get(planRef);
       const plan = planSnap.data() as
-        | { instituteId: string; paidPaise: number; totalFeePaise: number; discountPaise: number }
+        | {
+            instituteId: string;
+            paidPaise: number;
+            totalFeePaise: number;
+            discountPaise: number;
+          }
         | undefined;
       if (planSnap.exists && plan && plan.instituteId === institute.id) {
         nextPaidPaise = Math.max(0, plan.paidPaise - payment.amountPaise);
@@ -1505,7 +1513,10 @@ export async function restoreFeeTransaction(
     if (!paymentSnap.exists || !payment || payment.instituteId !== institute.id) {
       throw new AuthError(404, "TRANSACTION_NOT_FOUND", "Fee transaction not found.");
     }
-    if (!(payment as { isDeleted?: boolean; status?: string }).isDeleted && (payment as { status?: string }).status !== "deleted") {
+    if (
+      !(payment as { isDeleted?: boolean; status?: string }).isDeleted &&
+      (payment as { status?: string }).status !== "deleted"
+    ) {
       throw new AuthError(409, "NOT_IN_TRASH", "Transaction is not in Trash.");
     }
 
@@ -1515,7 +1526,12 @@ export async function restoreFeeTransaction(
       const planRef = db.collection("studentFeePlans").doc(payment.feePlanId);
       const planSnap = await tx.get(planRef);
       const plan = planSnap.data() as
-        | { instituteId: string; paidPaise: number; totalFeePaise: number; discountPaise: number }
+        | {
+            instituteId: string;
+            paidPaise: number;
+            totalFeePaise: number;
+            discountPaise: number;
+          }
         | undefined;
       if (planSnap.exists && plan && plan.instituteId === institute.id) {
         nextPaidPaise = plan.paidPaise + payment.amountPaise;
