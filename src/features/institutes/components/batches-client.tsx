@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   Pencil,
   Plus,
-  Power,
   Trash2,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";

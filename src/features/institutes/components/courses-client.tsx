@@ -36,17 +36,6 @@ export function CoursesClient({
   const [showDeleted, setShowDeleted] = React.useState(false);
   const [viewMode, setViewMode] = React.useState<"list" | "grid">("list");
 
-  React.useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem("certidesk_courses_view");
-      if (saved === "grid" || saved === "list") {
-        setViewMode(saved);
-      }
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
-
   const handleViewChange = (mode: "list" | "grid") => {
     setViewMode(mode);
     try {
