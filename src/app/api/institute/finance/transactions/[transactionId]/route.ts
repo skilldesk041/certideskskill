@@ -8,7 +8,11 @@ import {
 import { handleApiError, jsonError, jsonOk } from "@/lib/utils/api-response";
 
 const deleteSchema = z.object({
-  reason: z.string().trim().min(4, "Deletion reason is required (min 4 characters).").max(500),
+  reason: z
+    .string()
+    .trim()
+    .min(4, "Deletion reason is required (min 4 characters).")
+    .max(500),
 });
 
 export async function DELETE(

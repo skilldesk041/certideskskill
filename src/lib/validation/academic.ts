@@ -58,7 +58,11 @@ export const updateBatchSchema = z.object({
 });
 
 export const deleteBatchSchema = z.object({
-  reason: z.string().trim().min(4, "Deletion/archive reason is required (min 4 characters).").max(500),
+  reason: z
+    .string()
+    .trim()
+    .min(4, "Deletion/archive reason is required (min 4 characters).")
+    .max(500),
   action: z.enum(["archive", "delete"]).default("archive"),
 });
 

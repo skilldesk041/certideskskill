@@ -68,7 +68,9 @@ export function BatchesClient({
     () =>
       staffList.filter((s) => {
         const st = (s as { status?: string }).status ?? "active";
-        return !s.disabled && st !== "suspended" && st !== "inactive" && st !== "archived";
+        return (
+          !s.disabled && st !== "suspended" && st !== "inactive" && st !== "archived"
+        );
       }),
     [staffList]
   );
@@ -342,7 +344,7 @@ export function BatchesClient({
                       {b.teacherName ?? "Unassigned"}
                     </td>
                     <td className="px-4 py-3 text-xs">
-                      <span className="font-semibold text-foreground">
+                      <span className="text-foreground font-semibold">
                         {availableSeats} left
                       </span>{" "}
                       <span className="text-muted">
@@ -621,15 +623,14 @@ export function BatchesClient({
           {deletingBatch && deletingBatch.enrolledCount > 0 ? (
             <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
               This batch currently has{" "}
-              <strong>{deletingBatch.enrolledCount} assigned student(s)</strong>.
-              Unsafe deletion is blocked. You can safely{" "}
-              <strong>archive</strong> this batch (preserving student records) or
-              reassign students first.
+              <strong>{deletingBatch.enrolledCount} assigned student(s)</strong>. Unsafe
+              deletion is blocked. You can safely <strong>archive</strong> this batch
+              (preserving student records) or reassign students first.
             </div>
           ) : (
             <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-900">
-              No students are assigned to this batch. You may permanently delete it
-              or archive it.
+              No students are assigned to this batch. You may permanently delete it or
+              archive it.
             </div>
           )}
 
@@ -637,9 +638,7 @@ export function BatchesClient({
             <Select
               label="Action"
               value={deleteAction}
-              onChange={(e) =>
-                setDeleteAction(e.target.value as "archive" | "delete")
-              }
+              onChange={(e) => setDeleteAction(e.target.value as "archive" | "delete")}
               options={[
                 { label: "Archive Batch (Recommended)", value: "archive" },
                 { label: "Permanently Delete Batch", value: "delete" },

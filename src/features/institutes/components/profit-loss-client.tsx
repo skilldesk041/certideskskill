@@ -166,9 +166,7 @@ function computePresetRange(preset: DatePreset): { start: string; end: string } 
 
 function downloadCsv(filename: string, rows: string[][]) {
   const csv = rows
-    .map((r) =>
-      r.map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(",")
-    )
+    .map((r) => r.map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(","))
     .join("\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
@@ -261,7 +259,10 @@ export function ProfitLossClient({
       ["Net Fee Collections", (report.netFeeCollectionsPaise / 100).toFixed(2)],
       ["Other Non-Fee Income", (report.otherIncomePaise / 100).toFixed(2)],
       ["Operating Expenses", (report.totalExpensesPaise / 100).toFixed(2)],
-      ["Operational Surplus / Deficit", (report.operationalSurplusPaise / 100).toFixed(2)],
+      [
+        "Operational Surplus / Deficit",
+        (report.operationalSurplusPaise / 100).toFixed(2),
+      ],
       [],
       ["Expense Category", "Transactions", "Amount (INR)", "Share %"],
       ...report.expenseCategories.map((c) => [
@@ -284,7 +285,13 @@ export function ProfitLossClient({
 
   const handleExportMonthlyCsv = () => {
     const rows: string[][] = [
-      ["Month", "Net Fee Collections", "Other Income", "Operating Expenses", "Surplus / Deficit"],
+      [
+        "Month",
+        "Net Fee Collections",
+        "Other Income",
+        "Operating Expenses",
+        "Surplus / Deficit",
+      ],
       ...report.monthlyTrend.map((m) => [
         m.month,
         (m.netFeeCollectionsPaise / 100).toFixed(2),
@@ -330,22 +337,37 @@ export function ProfitLossClient({
       <Card>
         <CardContent className="space-y-3 pt-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-              <Calendar className="h-4 w-4 text-primary" />
+            <div className="text-foreground flex items-center gap-2 text-xs font-semibold">
+              <Calendar className="text-primary h-4 w-4" />
               <span>Reporting Period:</span>
               <Badge variant="outline">{periodLabel}</Badge>
               {loading && <span className="text-muted">Updating...</span>}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" size="sm" variant="outline" onClick={handleExportSummaryCsv}>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleExportSummaryCsv}
+              >
                 <Download className="mr-1.5 h-3.5 w-3.5" />
                 Export P&amp;L CSV
               </Button>
-              <Button type="button" size="sm" variant="outline" onClick={handleExportMonthlyCsv}>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleExportMonthlyCsv}
+              >
                 <Download className="mr-1.5 h-3.5 w-3.5" />
                 Export Monthly CSV
               </Button>
-              <Button type="button" size="sm" variant="outline" onClick={() => window.print()}>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => window.print()}
+              >
                 <Printer className="mr-1.5 h-3.5 w-3.5" />
                 Print / PDF
               </Button>
@@ -423,7 +445,7 @@ export function ProfitLossClient({
       {/* 4 Clickable KPI Cards */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
         <Card
-          className="cursor-pointer transition hover:border-primary/60 hover:shadow-sm"
+          className="hover:border-primary/60 cursor-pointer transition hover:shadow-sm"
           onClick={() => openDrilldown("fees")}
         >
           <CardHeader>
@@ -433,12 +455,14 @@ export function ProfitLossClient({
             <p className="text-foreground text-2xl font-bold tabular-nums">
               {formatINR(report.netFeeCollectionsPaise)}
             </p>
-            <p className="text-muted mt-1 text-xs">Click to view {report.feePayments.length} payment(s)</p>
+            <p className="text-muted mt-1 text-xs">
+              Click to view {report.feePayments.length} payment(s)
+            </p>
           </CardContent>
         </Card>
 
         <Card
-          className="cursor-pointer transition hover:border-primary/60 hover:shadow-sm"
+          className="hover:border-primary/60 cursor-pointer transition hover:shadow-sm"
           onClick={() => openDrilldown("income")}
         >
           <CardHeader>
@@ -448,12 +472,14 @@ export function ProfitLossClient({
             <p className="text-foreground text-2xl font-bold tabular-nums">
               {formatINR(report.otherIncomePaise)}
             </p>
-            <p className="text-muted mt-1 text-xs">Click to view {report.incomeRecords.length} record(s)</p>
+            <p className="text-muted mt-1 text-xs">
+              Click to view {report.incomeRecords.length} record(s)
+            </p>
           </CardContent>
         </Card>
 
         <Card
-          className="cursor-pointer transition hover:border-primary/60 hover:shadow-sm"
+          className="hover:border-primary/60 cursor-pointer transition hover:shadow-sm"
           onClick={() => openDrilldown("expenses")}
         >
           <CardHeader>
@@ -463,12 +489,14 @@ export function ProfitLossClient({
             <p className="text-danger text-2xl font-bold tabular-nums">
               {formatINR(report.totalExpensesPaise)}
             </p>
-            <p className="text-muted mt-1 text-xs">Click to view {report.expenseRecords.length} expense(s)</p>
+            <p className="text-muted mt-1 text-xs">
+              Click to view {report.expenseRecords.length} expense(s)
+            </p>
           </CardContent>
         </Card>
 
         <Card
-          className="cursor-pointer transition hover:border-primary/60 hover:shadow-sm"
+          className="hover:border-primary/60 cursor-pointer transition hover:shadow-sm"
           onClick={() => openDrilldown("surplus")}
         >
           <CardHeader>
@@ -513,7 +541,7 @@ export function ProfitLossClient({
                   key={cat.categoryName}
                   type="button"
                   onClick={() => openDrilldown("expenses", cat.categoryName)}
-                  className="w-full rounded-lg border border-border p-2.5 text-left transition hover:bg-surface-muted/60"
+                  className="border-border hover:bg-surface-muted/60 w-full rounded-lg border p-2.5 text-left transition"
                 >
                   <div className="flex items-center justify-between text-xs font-medium">
                     <span>
@@ -524,7 +552,7 @@ export function ProfitLossClient({
                       {formatINR(cat.totalPaise)} ({cat.percentage}%)
                     </span>
                   </div>
-                  <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-surface-muted">
+                  <div className="bg-surface-muted mt-1.5 h-2 w-full overflow-hidden rounded-full">
                     <div
                       className="h-full rounded-full bg-red-500"
                       style={{ width: `${Math.min(100, cat.percentage)}%` }}
@@ -549,7 +577,7 @@ export function ProfitLossClient({
                   key={cat.categoryName}
                   type="button"
                   onClick={() => openDrilldown("income", cat.categoryName)}
-                  className="w-full rounded-lg border border-border p-2.5 text-left transition hover:bg-surface-muted/60"
+                  className="border-border hover:bg-surface-muted/60 w-full rounded-lg border p-2.5 text-left transition"
                 >
                   <div className="flex items-center justify-between text-xs font-medium">
                     <span>
@@ -560,7 +588,7 @@ export function ProfitLossClient({
                       {formatINR(cat.totalPaise)} ({cat.percentage}%)
                     </span>
                   </div>
-                  <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-surface-muted">
+                  <div className="bg-surface-muted mt-1.5 h-2 w-full overflow-hidden rounded-full">
                     <div
                       className="h-full rounded-full bg-emerald-500"
                       style={{ width: `${Math.min(100, cat.percentage)}%` }}
@@ -585,7 +613,7 @@ export function ProfitLossClient({
             <div className="overflow-x-auto">
               <table className="w-full min-w-[600px] border-collapse text-left text-xs">
                 <thead>
-                  <tr className="border-b border-border text-muted uppercase">
+                  <tr className="border-border text-muted border-b uppercase">
                     <th className="py-2 pr-4">Month</th>
                     <th className="py-2 pr-4">Net Fee Collections</th>
                     <th className="py-2 pr-4">Other Income</th>
@@ -593,7 +621,7 @@ export function ProfitLossClient({
                     <th className="py-2 text-right">Surplus / Deficit</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border/60">
+                <tbody className="divide-border/60 divide-y">
                   {report.monthlyTrend.map((m) => (
                     <tr key={m.month}>
                       <td className="py-2.5 pr-4 font-semibold">{m.month}</td>
@@ -603,7 +631,7 @@ export function ProfitLossClient({
                       <td className="py-2.5 pr-4 tabular-nums">
                         {formatINR(m.otherIncomePaise)}
                       </td>
-                      <td className="py-2.5 pr-4 text-danger tabular-nums">
+                      <td className="text-danger py-2.5 pr-4 tabular-nums">
                         {formatINR(m.operatingExpensesPaise)}
                       </td>
                       <td
@@ -640,7 +668,7 @@ export function ProfitLossClient({
       >
         {drilldown === "surplus" ? (
           <div className="space-y-4 text-sm">
-            <div className="space-y-2 rounded-lg border border-border bg-surface p-4">
+            <div className="border-border bg-surface space-y-2 rounded-lg border p-4">
               <div className="flex justify-between">
                 <span>Total Net Fee Collections</span>
                 <span className="font-semibold tabular-nums">
@@ -653,13 +681,13 @@ export function ProfitLossClient({
                   {formatINR(report.otherIncomePaise)}
                 </span>
               </div>
-              <div className="flex justify-between text-danger">
+              <div className="text-danger flex justify-between">
                 <span>- Operating Expenses</span>
                 <span className="font-semibold tabular-nums">
                   {formatINR(report.totalExpensesPaise)}
                 </span>
               </div>
-              <div className="border-t border-border pt-2 flex justify-between text-base font-bold">
+              <div className="border-border flex justify-between border-t pt-2 text-base font-bold">
                 <span>
                   {report.operationalSurplusPaise >= 0
                     ? "Operational Surplus"
@@ -703,7 +731,7 @@ export function ProfitLossClient({
 
             {drilldown === "fees" && (
               <>
-                <div className="grid grid-cols-3 gap-2 rounded-lg border border-border bg-surface p-3 text-xs">
+                <div className="border-border bg-surface grid grid-cols-3 gap-2 rounded-lg border p-3 text-xs">
                   <div>
                     <span className="text-muted">Posted Payments:</span>{" "}
                     <strong>{formatINR(report.postedFeePaymentsPaise)}</strong>
@@ -721,9 +749,9 @@ export function ProfitLossClient({
                     </strong>
                   </div>
                 </div>
-                <div className="max-h-80 overflow-auto rounded-lg border border-border">
+                <div className="border-border max-h-80 overflow-auto rounded-lg border">
                   <table className="w-full min-w-[640px] border-collapse text-left text-xs">
-                    <thead className="bg-surface/80 sticky top-0 border-b border-border text-muted uppercase">
+                    <thead className="bg-surface/80 border-border text-muted sticky top-0 border-b uppercase">
                       <tr>
                         <th className="px-3 py-2">Date</th>
                         <th className="px-3 py-2">Student</th>
@@ -732,7 +760,7 @@ export function ProfitLossClient({
                         <th className="px-3 py-2 text-right">Net Amount</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-border/60">
+                    <tbody className="divide-border/60 divide-y">
                       {filteredFeeRows
                         .slice((modalPage - 1) * pageSize, modalPage * pageSize)
                         .map((r) => (
@@ -759,9 +787,9 @@ export function ProfitLossClient({
             )}
 
             {(drilldown === "income" || drilldown === "expenses") && (
-              <div className="max-h-80 overflow-auto rounded-lg border border-border">
+              <div className="border-border max-h-80 overflow-auto rounded-lg border">
                 <table className="w-full min-w-[640px] border-collapse text-left text-xs">
-                  <thead className="bg-surface/80 sticky top-0 border-b border-border text-muted uppercase">
+                  <thead className="bg-surface/80 border-border text-muted sticky top-0 border-b uppercase">
                     <tr>
                       <th className="px-3 py-2">Date</th>
                       <th className="px-3 py-2">Category</th>
@@ -770,7 +798,7 @@ export function ProfitLossClient({
                       <th className="px-3 py-2 text-right">Amount</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border/60">
+                  <tbody className="divide-border/60 divide-y">
                     {(drilldown === "income" ? filteredIncomeRows : filteredExpenseRows)
                       .slice((modalPage - 1) * pageSize, modalPage * pageSize)
                       .map((r) => (

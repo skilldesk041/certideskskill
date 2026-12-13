@@ -396,8 +396,12 @@ export function CoursesClient({
                       <Badge variant="outline">{course.code}</Badge>
                     </td>
                     <td className="text-muted px-4 py-3 text-xs">{course.duration}</td>
-                    <td className="px-4 py-3 text-xs">₹{monthlyRupees.toLocaleString("en-IN")}</td>
-                    <td className="px-4 py-3 text-xs">₹{admRupees.toLocaleString("en-IN")}</td>
+                    <td className="px-4 py-3 text-xs">
+                      ₹{monthlyRupees.toLocaleString("en-IN")}
+                    </td>
+                    <td className="px-4 py-3 text-xs">
+                      ₹{admRupees.toLocaleString("en-IN")}
+                    </td>
                     <td className="px-4 py-3 text-xs font-semibold">
                       ₹{totalRupees.toLocaleString("en-IN")}
                     </td>

@@ -1,11 +1,7 @@
 import { NextRequest } from "next/server";
 import { requireSessionUser } from "@/lib/security/session";
 import { deleteBatchSchema, updateBatchSchema } from "@/lib/validation/academic";
-import {
-  deleteBatch,
-  getBatchById,
-  updateBatch,
-} from "@/services/academic.service";
+import { deleteBatch, getBatchById, updateBatch } from "@/services/academic.service";
 import { handleApiError, jsonError, jsonOk } from "@/lib/utils/api-response";
 
 export async function GET(

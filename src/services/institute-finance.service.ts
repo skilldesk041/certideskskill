@@ -1645,7 +1645,10 @@ export async function getInstituteProfitLossReport(
   const [paymentsSnap, refundsSnap, ledgerSnap] = await Promise.all([
     feePaymentsCol().where("instituteId", "==", institute.id).get(),
     db.collection("feeRefunds").where("instituteId", "==", institute.id).get(),
-    db.collection("instituteLedgerEntries").where("instituteId", "==", institute.id).get(),
+    db
+      .collection("instituteLedgerEntries")
+      .where("instituteId", "==", institute.id)
+      .get(),
   ]);
 
   // Map refunds by originalPaymentId for partial refund display
@@ -1726,7 +1729,12 @@ export async function getInstituteProfitLossReport(
       method?: string;
       amountPaise?: number;
     };
-    if (p.isDeleted || p.status === "deleted" || p.status === "failed" || p.status === "reversed") {
+    if (
+      p.isDeleted ||
+      p.status === "deleted" ||
+      p.status === "failed" ||
+      p.status === "reversed"
+    ) {
       continue;
     }
     const pDate = toKolkataDateStr(p.paidAt || p.createdAt);
@@ -1808,7 +1816,10 @@ export async function getInstituteProfitLossReport(
       totalExpensesPaise += amt;
       expenseRecords.push(row);
       const prev = expenseCatMap.get(cat) ?? { totalPaise: 0, count: 0 };
-      expenseCatMap.set(cat, { totalPaise: prev.totalPaise + amt, count: prev.count + 1 });
+      expenseCatMap.set(cat, {
+        totalPaise: prev.totalPaise + amt,
+        count: prev.count + 1,
+      });
       if (eDate) ensureMonth(eDate.slice(0, 7)).operatingExpensesPaise += amt;
     }
   }

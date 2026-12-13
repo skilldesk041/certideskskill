@@ -49,13 +49,13 @@ export function ConfirmChangesModal({
           </span>
         </div>
 
-        <div className="max-h-64 space-y-2 overflow-y-auto rounded-lg border border-border bg-surface-muted/40 p-3">
+        <div className="border-border bg-surface-muted/40 max-h-64 space-y-2 overflow-y-auto rounded-lg border p-3">
           {changes.map((item) => (
             <div
               key={item.label}
-              className="rounded-md border border-border bg-surface p-2.5 text-xs"
+              className="border-border bg-surface rounded-md border p-2.5 text-xs"
             >
-              <p className="font-semibold text-foreground">{item.label}</p>
+              <p className="text-foreground font-semibold">{item.label}</p>
               <div className="mt-1 grid grid-cols-1 gap-1 sm:grid-cols-2">
                 <div className="text-muted">
                   <span className="font-medium">Previous:</span>{" "}
@@ -74,11 +74,7 @@ export function ConfirmChangesModal({
           <Button type="button" variant="outline" onClick={onClose} disabled={loading}>
             Cancel
           </Button>
-          <Button
-            type="button"
-            onClick={() => void onConfirm()}
-            disabled={loading}
-          >
+          <Button type="button" onClick={() => void onConfirm()} disabled={loading}>
             <Check className="mr-1.5 h-4 w-4" />
             {loading ? "Saving..." : confirmLabel}
           </Button>

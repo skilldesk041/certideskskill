@@ -376,7 +376,8 @@ export async function admitStudent(
           const s = d.data();
           const st = (s.status ?? "active").toLowerCase();
           if (st === "active") return true;
-          if (st === "suspended") return (s as { seatRetained?: boolean }).seatRetained !== false;
+          if (st === "suspended")
+            return (s as { seatRetained?: boolean }).seatRetained !== false;
           return false;
         }).length;
 
@@ -753,10 +754,7 @@ export async function setStudentStatus(
   return { ...student, status: nextStatus as StudentRecord["status"], updatedAt: now };
 }
 
-export async function listStudentStatusHistory(
-  actor: SessionUser,
-  studentId: string
-) {
+export async function listStudentStatusHistory(actor: SessionUser, studentId: string) {
   if (!hasStaffPermission(actor, "students:read")) {
     throw new AuthError(403, "FORBIDDEN", "Missing students:read permission.");
   }

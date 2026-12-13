@@ -427,9 +427,7 @@ function isStudentOccupyingSeat(student: {
 async function computeOccupiedSeatsByBatch(
   instituteId: string
 ): Promise<Map<string, number>> {
-  const snap = await studentsCollection()
-    .where("instituteId", "==", instituteId)
-    .get();
+  const snap = await studentsCollection().where("instituteId", "==", instituteId).get();
   const counts = new Map<string, number>();
   for (const doc of snap.docs) {
     const stu = doc.data();
@@ -483,7 +481,12 @@ export async function createBatch(
       throw new AuthError(404, "TEACHER_NOT_FOUND", "Assigned teacher not found.");
     }
     const teacherStatus = (teacher as { status?: string }).status ?? "active";
-    if (teacher.disabled || teacherStatus === "suspended" || teacherStatus === "inactive" || teacherStatus === "archived") {
+    if (
+      teacher.disabled ||
+      teacherStatus === "suspended" ||
+      teacherStatus === "inactive" ||
+      teacherStatus === "archived"
+    ) {
       throw new AuthError(
         400,
         "TEACHER_INACTIVE",

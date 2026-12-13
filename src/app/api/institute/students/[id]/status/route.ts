@@ -1,10 +1,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { requireSessionUser } from "@/lib/security/session";
-import {
-  listStudentStatusHistory,
-  setStudentStatus,
-} from "@/services/student.service";
+import { listStudentStatusHistory, setStudentStatus } from "@/services/student.service";
 import { handleApiError, jsonError, jsonOk } from "@/lib/utils/api-response";
 
 const statusChangeSchema = z.object({
