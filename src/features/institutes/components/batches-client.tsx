@@ -508,7 +508,7 @@ export function BatchesClient({
         open={Boolean(editingBatch)}
         onClose={() => setEditingBatch(null)}
         title={`Edit Batch${editingBatch ? `: ${editingBatch.name}` : ""}`}
-        description="Update batch details, teacher, capacity, or status."
+        subtitle="Update batch details, teacher, capacity, or status."
       >
         {error && (
           <div
@@ -603,7 +603,7 @@ export function BatchesClient({
             ? "Archive Batch"
             : "Delete or Archive Batch"
         }
-        description={
+        subtitle={
           deletingBatch
             ? `${deletingBatch.name} • ${deletingBatch.enrolledCount} assigned student(s)`
             : ""
@@ -666,7 +666,7 @@ export function BatchesClient({
             </Button>
             <Button
               type="button"
-              variant={deleteAction === "delete" ? "danger" : "primary"}
+              variant="primary"
               size="sm"
               loading={loading}
               onClick={() => void handleConfirmDelete()}

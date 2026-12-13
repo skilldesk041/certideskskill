@@ -9,7 +9,10 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const startDate = searchParams.get("startDate") ?? undefined;
     const endDate = searchParams.get("endDate") ?? undefined;
-    const report = await getInstituteProfitLossReport(actor, { startDate, endDate });
+    const report = await getInstituteProfitLossReport(actor, {
+      ...(startDate ? { startDate } : {}),
+      ...(endDate ? { endDate } : {}),
+    });
     return jsonOk(report);
   } catch (error) {
     return handleApiError(error);

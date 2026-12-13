@@ -1,6 +1,5 @@
 "use client";
 
-import * as React from "react";
 import { AlertTriangle, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ResponsiveFormModal } from "@/components/ui/responsive-form-modal";
@@ -37,8 +36,8 @@ export function ConfirmChangesModal({
       open={open}
       onClose={onClose}
       title={title}
-      description={`Review changes to ${recordLabel} before saving.`}
-      maxWidthClassName="max-w-lg"
+      subtitle={`Review changes to ${recordLabel} before saving.`}
+      maxWidthClass="max-w-lg"
     >
       <div className="space-y-4">
         <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">

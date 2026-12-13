@@ -7,7 +7,7 @@ import { resolveAuthorizedInstitute } from "@/lib/security/tenant";
 import { generateTemporaryPassword } from "@/lib/utils/password";
 import { recordAuditLog } from "./audit.service";
 import type { CreateStaffInput } from "@/lib/validation/student";
-import type { SessionUser } from "@/types/auth";
+import type { SessionUser, StaffPermission } from "@/types/auth";
 import type { UserProfileRecord } from "@/types/domain";
 
 export async function listInstituteStaff(
@@ -189,7 +189,7 @@ export async function updateInstituteStaffMember(
       staffUpdated: true,
       displayName: patch.displayName ?? existing.displayName,
       email: patch.email ?? existing.email,
-      permissions: patch.permissions ?? existing.permissions,
+      permissions: (patch.permissions ?? existing.permissions ?? []).join(","),
     },
   });
 

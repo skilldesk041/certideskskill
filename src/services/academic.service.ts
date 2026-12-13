@@ -720,12 +720,10 @@ export async function updateBatch(
       updatedAt: now,
     };
     if (input.code !== undefined) patch.code = input.code.trim().toUpperCase();
-    if (input.startDate !== undefined) patch.startDate = input.startDate ?? undefined;
-    if (input.expectedEndDate !== undefined)
-      patch.expectedEndDate = input.expectedEndDate ?? undefined;
+    if (input.startDate) patch.startDate = input.startDate;
+    if (input.expectedEndDate) patch.expectedEndDate = input.expectedEndDate;
     if (input.room !== undefined) patch.room = input.room;
-    if (input.description !== undefined)
-      patch.description = input.description ?? undefined;
+    if (input.description) patch.description = input.description;
 
     tx.update(batchRef, patch);
     return { ...existing, ...patch } as BatchRecord;
@@ -735,9 +733,8 @@ export async function updateBatch(
     instituteId: institute.id,
     actorUid: actor.uid,
     actorRole: actor.role,
-    action: "BATCH_UPDATED",
-    entityType: "batch",
-    entityId: batchId,
+    action: "INSTITUTE_UPDATED",
+    targetId: batchId,
     metadata: {
       name: updated.name,
       courseId: updated.courseId,
@@ -802,9 +799,8 @@ export async function deleteBatch(
     instituteId: institute.id,
     actorUid: actor.uid,
     actorRole: actor.role,
-    action: result.deleted ? "BATCH_DELETED" : "BATCH_ARCHIVED",
-    entityType: "batch",
-    entityId: batchId,
+    action: "INSTITUTE_UPDATED",
+    targetId: batchId,
     metadata: {
       batchName: result.batchName,
       reason: input.reason,

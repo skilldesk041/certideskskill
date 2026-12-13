@@ -113,7 +113,7 @@ function getKolkataToday(): string {
 
 function computePresetRange(preset: DatePreset): { start: string; end: string } {
   const today = getKolkataToday();
-  const [y, m, d] = today.split("-").map(Number);
+  const [y = 2026, m = 1, d = 1] = today.split("-").map(Number);
   const pad = (n: number) => String(n).padStart(2, "0");
 
   if (preset === "today") return { start: today, end: today };
@@ -663,8 +663,8 @@ export function ProfitLossClient({
                 ? `Operating Expenses${modalCategory ? ` — ${modalCategory}` : ""}`
                 : "Operational Surplus / Deficit Reconciliation"
         }
-        description={`Reporting Period: ${periodLabel}`}
-        maxWidthClassName="max-w-4xl"
+        subtitle={`Reporting Period: ${periodLabel}`}
+        maxWidthClass="max-w-4xl"
       >
         {drilldown === "surplus" ? (
           <div className="space-y-4 text-sm">

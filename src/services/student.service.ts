@@ -615,10 +615,10 @@ export async function updateStudentProfile(
 
 export interface StudentStatusChangeInput {
   status: "active" | "inactive" | "suspended" | "dropped" | "disabled";
-  effectiveDate?: string;
-  effectiveTime?: string;
-  reason?: string;
-  seatRetained?: boolean;
+  effectiveDate?: string | undefined;
+  effectiveTime?: string | undefined;
+  reason?: string | undefined;
+  seatRetained?: boolean | undefined;
 }
 
 export async function setStudentStatus(
@@ -680,7 +680,7 @@ export async function setStudentStatus(
     reason: normalized.reason?.trim() || "Status updated",
     seatRetained,
     changedByUid: actor.uid,
-    changedByName: actor.displayName || actor.email || actor.uid,
+    changedByName: actor.email || actor.uid,
     changedAt: now,
   };
 

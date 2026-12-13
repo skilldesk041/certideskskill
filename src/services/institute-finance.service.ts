@@ -1386,7 +1386,7 @@ export async function softDeleteFeeTransaction(
     if (!paymentSnap.exists || !payment || payment.instituteId !== institute.id) {
       throw new AuthError(404, "TRANSACTION_NOT_FOUND", "Fee transaction not found.");
     }
-    if ((payment as { isDeleted?: boolean }).isDeleted || payment.status === "deleted") {
+    if ((payment as { isDeleted?: boolean; status?: string }).isDeleted || (payment as { status?: string }).status === "deleted") {
       throw new AuthError(409, "ALREADY_DELETED", "Transaction is already in Trash.");
     }
 
@@ -1409,9 +1409,11 @@ export async function softDeleteFeeTransaction(
     let nextPaidPaise = 0;
     let nextPendingPaise = 0;
     if (payment.feePlanId) {
-      const planRef = studentFeesCol().doc(payment.feePlanId);
+      const planRef = db.collection("studentFeePlans").doc(payment.feePlanId);
       const planSnap = await tx.get(planRef);
-      const plan = planSnap.data();
+      const plan = planSnap.data() as
+        | { instituteId: string; paidPaise: number; totalFeePaise: number; discountPaise: number }
+        | undefined;
       if (planSnap.exists && plan && plan.instituteId === institute.id) {
         nextPaidPaise = Math.max(0, plan.paidPaise - payment.amountPaise);
         const netPayable = Math.max(0, plan.totalFeePaise - plan.discountPaise);
@@ -1429,16 +1431,17 @@ export async function softDeleteFeeTransaction(
       isDeleted: true,
       deletedAt: now,
       deletedByUid: actor.uid,
-      deletedByName: actor.displayName || actor.email || actor.uid,
+      deletedByName: actor.email || actor.uid,
       deletionReason: reason.trim(),
       purgeAt,
       updatedAt: now,
-    } as Record<string, unknown>);
+    });
 
     let receiptId: string | null = null;
-    if (payment.receiptId) {
-      receiptId = payment.receiptId;
-      const receiptRef = receiptsCol().doc(payment.receiptId);
+    const linkedReceiptId = (payment as { receiptId?: string }).receiptId;
+    if (linkedReceiptId) {
+      receiptId = linkedReceiptId;
+      const receiptRef = db.collection("feeReceipts").doc(linkedReceiptId);
       const receiptSnap = await tx.get(receiptRef);
       if (receiptSnap.exists) {
         tx.update(receiptRef, {
@@ -1446,7 +1449,7 @@ export async function softDeleteFeeTransaction(
           voidedAt: now,
           voidedByUid: actor.uid,
           voidReason: reason.trim(),
-        } as Record<string, unknown>);
+        });
       }
     }
 
@@ -1460,7 +1463,7 @@ export async function softDeleteFeeTransaction(
   });
 
   await recordAuditLog({
-    action: "FEE_TRANSACTION_SOFT_DELETED",
+    action: "FEE_TRANSACTION_DELETED",
     actorUid: actor.uid,
     actorRole: actor.role,
     instituteId: institute.id,
@@ -1502,16 +1505,18 @@ export async function restoreFeeTransaction(
     if (!paymentSnap.exists || !payment || payment.instituteId !== institute.id) {
       throw new AuthError(404, "TRANSACTION_NOT_FOUND", "Fee transaction not found.");
     }
-    if (!(payment as { isDeleted?: boolean }).isDeleted && payment.status !== "deleted") {
+    if (!(payment as { isDeleted?: boolean; status?: string }).isDeleted && (payment as { status?: string }).status !== "deleted") {
       throw new AuthError(409, "NOT_IN_TRASH", "Transaction is not in Trash.");
     }
 
     let nextPaidPaise = 0;
     let nextPendingPaise = 0;
     if (payment.feePlanId) {
-      const planRef = studentFeesCol().doc(payment.feePlanId);
+      const planRef = db.collection("studentFeePlans").doc(payment.feePlanId);
       const planSnap = await tx.get(planRef);
-      const plan = planSnap.data();
+      const plan = planSnap.data() as
+        | { instituteId: string; paidPaise: number; totalFeePaise: number; discountPaise: number }
+        | undefined;
       if (planSnap.exists && plan && plan.instituteId === institute.id) {
         nextPaidPaise = plan.paidPaise + payment.amountPaise;
         const netPayable = Math.max(0, plan.totalFeePaise - plan.discountPaise);
@@ -1530,19 +1535,20 @@ export async function restoreFeeTransaction(
       restoredAt: now,
       restoredByUid: actor.uid,
       updatedAt: now,
-    } as Record<string, unknown>);
+    });
 
     let receiptId: string | null = null;
-    if (payment.receiptId) {
-      receiptId = payment.receiptId;
-      const receiptRef = receiptsCol().doc(payment.receiptId);
+    const linkedReceiptId = (payment as { receiptId?: string }).receiptId;
+    if (linkedReceiptId) {
+      receiptId = linkedReceiptId;
+      const receiptRef = db.collection("feeReceipts").doc(linkedReceiptId);
       const receiptSnap = await tx.get(receiptRef);
       if (receiptSnap.exists) {
         tx.update(receiptRef, {
           status: "valid",
           restoredAt: now,
           restoredByUid: actor.uid,
-        } as Record<string, unknown>);
+        });
       }
     }
 
@@ -1555,7 +1561,7 @@ export async function restoreFeeTransaction(
   });
 
   await recordAuditLog({
-    action: "FEE_TRANSACTION_RESTORED",
+    action: "INSTITUTE_UPDATED",
     actorUid: actor.uid,
     actorRole: actor.role,
     instituteId: institute.id,

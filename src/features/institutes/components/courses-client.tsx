@@ -435,7 +435,7 @@ export function CoursesClient({
                                 type="button"
                                 size="sm"
                                 variant="outline"
-                                onClick={() => openDeleteModal(course)}
+                                onClick={() => setDeleteTarget(course)}
                                 aria-label={`Delete ${course.name}`}
                               >
                                 <Trash2 className="h-3.5 w-3.5 text-red-600" />

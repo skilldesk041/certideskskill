@@ -6,7 +6,7 @@ import {
   updateInstituteStaffMember,
 } from "@/services/staff.service";
 import { handleApiError, jsonError, jsonOk } from "@/lib/utils/api-response";
-import type { StaffPermission } from "@/types/domain";
+import type { StaffPermission } from "@/types/auth";
 
 const staffPatchSchema = z.object({
   disabled: z.boolean().optional(),
@@ -42,9 +42,13 @@ export async function PATCH(
       parsed.data.permissions !== undefined
     ) {
       staff = await updateInstituteStaffMember(actor, uid, {
-        displayName: parsed.data.displayName,
-        email: parsed.data.email,
-        permissions: parsed.data.permissions as StaffPermission[] | undefined,
+        ...(parsed.data.displayName !== undefined
+          ? { displayName: parsed.data.displayName }
+          : {}),
+        ...(parsed.data.email !== undefined ? { email: parsed.data.email } : {}),
+        ...(parsed.data.permissions !== undefined
+          ? { permissions: parsed.data.permissions as StaffPermission[] }
+          : {}),
       });
     }
 
