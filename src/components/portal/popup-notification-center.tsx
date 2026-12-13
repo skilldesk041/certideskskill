@@ -197,103 +197,110 @@ export function PopupNotificationCenter({
         )}
 
         {open && (
-          <div className="border-border bg-background absolute right-0 z-50 mt-2 w-80 rounded-2xl border p-3.5 shadow-xl sm:w-96">
-            <div className="border-border flex items-center justify-between border-b pb-2.5">
-              <div>
-                <p className="text-foreground text-xs font-semibold">
-                  Notifications &amp; Alerts
-                </p>
-                <p className="text-muted text-[11px]">
-                  {unreadMessages.length} unread message(s)
-                </p>
-              </div>
-              {unreadMessages.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => markIdsRead(unreadMessages.map((m) => m.id))}
-                  className="text-primary inline-flex cursor-pointer items-center gap-1 text-[11px] font-medium hover:underline"
-                >
-                  <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                  Mark all read
-                </button>
-              )}
-            </div>
-
-            <div className="sidebar-scroll mt-2.5 max-h-80 space-y-2 overflow-y-auto pr-1 text-xs">
-              {extraAlert && (
-                <Link
-                  href={extraAlert.href}
-                  onClick={() => setOpen(false)}
-                  className="bg-warning-soft text-warning block rounded-xl border border-amber-200/80 p-2.5"
-                >
-                  <p className="font-semibold">{extraAlert.title}</p>
-                  <p className="mt-0.5 text-[11px] opacity-90">
-                    {extraAlert.description}
+          <>
+            <div
+              className="fixed inset-0 z-40 bg-black/25 backdrop-blur-xs"
+              onClick={() => setOpen(false)}
+              aria-hidden="true"
+            />
+            <div className="border-border bg-background fixed inset-x-3 top-16 z-50 rounded-2xl border p-3.5 shadow-xl sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-96">
+              <div className="border-border flex items-center justify-between border-b pb-2.5">
+                <div>
+                  <p className="text-foreground text-xs font-semibold">
+                    Notifications &amp; Alerts
                   </p>
-                </Link>
-              )}
-
-              {messages.length === 0 && !extraAlert ? (
-                <p className="text-muted py-6 text-center text-xs">
-                  No notifications received yet.
-                </p>
-              ) : (
-                messages.map((m) => (
-                  <div
-                    key={m.id}
-                    className={`rounded-xl border p-2.5 transition ${
-                      m.isRead
-                        ? "border-border bg-background"
-                        : "border-primary/30 bg-primary-soft/50"
-                    }`}
+                  <p className="text-muted text-[11px]">
+                    {unreadMessages.length} unread message(s)
+                  </p>
+                </div>
+                {unreadMessages.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => markIdsRead(unreadMessages.map((m) => m.id))}
+                    className="text-primary inline-flex cursor-pointer items-center gap-1 text-[11px] font-medium hover:underline"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <Badge variant={CATEGORY_VARIANT[m.category]}>
-                        {CATEGORY_LABEL[m.category]}
-                      </Badge>
-                      <span className="text-muted text-[10px]">
-                        {new Date(m.createdAt).toLocaleDateString("en-IN", {
-                          day: "2-digit",
-                          month: "short",
-                        })}
-                      </span>
-                    </div>
-                    <p className="text-foreground mt-1.5 font-semibold">{m.title}</p>
-                    <p className="text-muted mt-0.5 text-[11px] leading-relaxed">
-                      {m.message}
+                    <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                    Mark all read
+                  </button>
+                )}
+              </div>
+
+              <div className="sidebar-scroll mt-2.5 max-h-80 space-y-2 overflow-y-auto pr-1 text-xs">
+                {extraAlert && (
+                  <Link
+                    href={extraAlert.href}
+                    onClick={() => setOpen(false)}
+                    className="bg-warning-soft text-warning block rounded-xl border border-amber-200/80 p-2.5"
+                  >
+                    <p className="font-semibold">{extraAlert.title}</p>
+                    <p className="mt-0.5 text-[11px] opacity-90">
+                      {extraAlert.description}
                     </p>
-                    <div className="mt-1.5 flex items-center justify-between text-[10px]">
-                      <span className="text-muted">From: {m.senderName}</span>
-                      {m.ctaHref && (
-                        <Link
-                          href={m.ctaHref}
-                          onClick={() => {
-                            setOpen(false);
-                            if (!m.isRead) markIdsRead([m.id]);
-                          }}
-                          className="text-primary font-semibold hover:underline"
-                        >
-                          {m.ctaLabel || "Open"} &rarr;
-                        </Link>
-                      )}
+                  </Link>
+                )}
+
+                {messages.length === 0 && !extraAlert ? (
+                  <p className="text-muted py-6 text-center text-xs">
+                    No notifications received yet.
+                  </p>
+                ) : (
+                  messages.map((m) => (
+                    <div
+                      key={m.id}
+                      className={`rounded-xl border p-2.5 transition ${
+                        m.isRead
+                          ? "border-border bg-background"
+                          : "border-primary/30 bg-primary-soft/50"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <Badge variant={CATEGORY_VARIANT[m.category]}>
+                          {CATEGORY_LABEL[m.category]}
+                        </Badge>
+                        <span className="text-muted text-[10px]">
+                          {new Date(m.createdAt).toLocaleDateString("en-IN", {
+                            day: "2-digit",
+                            month: "short",
+                          })}
+                        </span>
+                      </div>
+                      <p className="text-foreground mt-1.5 font-semibold">{m.title}</p>
+                      <p className="text-muted mt-0.5 text-[11px] leading-relaxed">
+                        {m.message}
+                      </p>
+                      <div className="mt-1.5 flex items-center justify-between text-[10px]">
+                        <span className="text-muted">From: {m.senderName}</span>
+                        {m.ctaHref && (
+                          <Link
+                            href={m.ctaHref}
+                            onClick={() => {
+                              setOpen(false);
+                              if (!m.isRead) markIdsRead([m.id]);
+                            }}
+                            className="text-primary font-semibold hover:underline"
+                          >
+                            {m.ctaLabel || "Open"} &rarr;
+                          </Link>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))
+                  ))
+                )}
+              </div>
+
+              {viewAllHref && (
+                <div className="border-border mt-2.5 border-t pt-2 text-center">
+                  <Link
+                    href={viewAllHref}
+                    onClick={() => setOpen(false)}
+                    className="text-primary text-xs font-semibold hover:underline"
+                  >
+                    Open Full Notifications Page &rarr;
+                  </Link>
+                </div>
               )}
             </div>
-
-            {viewAllHref && (
-              <div className="border-border mt-2.5 border-t pt-2 text-center">
-                <Link
-                  href={viewAllHref}
-                  onClick={() => setOpen(false)}
-                  className="text-primary text-xs font-semibold hover:underline"
-                >
-                  Open Full Notifications Page &rarr;
-                </Link>
-              </div>
-            )}
-          </div>
+          </>
         )}
       </div>
 

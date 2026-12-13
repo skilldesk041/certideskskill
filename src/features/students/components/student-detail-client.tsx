@@ -33,6 +33,31 @@ export function StudentDetailClient({
   const [phone, setPhone] = React.useState(initialStudent.phone);
   const [courseName, setCourseName] = React.useState(initialStudent.courseName);
   const [batchName, setBatchName] = React.useState(initialStudent.batchName);
+  const [guardianName, setGuardianName] = React.useState(
+    initialStudent.guardianName ?? ""
+  );
+  const [motherName, setMotherName] = React.useState(initialStudent.motherName ?? "");
+  const [guardianPhone, setGuardianPhone] = React.useState(
+    initialStudent.guardianPhone ?? ""
+  );
+  const [dob, setDob] = React.useState(initialStudent.dob ?? "");
+  const [gender, setGender] = React.useState<"male" | "female" | "other">(
+    initialStudent.gender ?? "male"
+  );
+  const [sessionFromDate, setSessionFromDate] = React.useState(
+    initialStudent.sessionFromDate ?? ""
+  );
+  const [sessionToDate, setSessionToDate] = React.useState(
+    initialStudent.sessionToDate ?? ""
+  );
+  const [qualification, setQualification] = React.useState(
+    initialStudent.qualification ?? ""
+  );
+  const [idProofType, setIdProofType] = React.useState(initialStudent.idProofType ?? "");
+  const [idProofNumber, setIdProofNumber] = React.useState(
+    initialStudent.idProofNumber ?? ""
+  );
+  const [address, setAddress] = React.useState(initialStudent.address ?? "");
 
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -55,7 +80,23 @@ export function StudentDetailClient({
       const res = await fetch(`/api/institute/students/${student.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fullName, phone, courseName, batchName }),
+        body: JSON.stringify({
+          fullName,
+          phone,
+          courseName,
+          batchName,
+          guardianName: guardianName || undefined,
+          motherName: motherName || undefined,
+          guardianPhone: guardianPhone || undefined,
+          dob: dob || undefined,
+          gender,
+          sessionFromDate: sessionFromDate || undefined,
+          sessionToDate: sessionToDate || undefined,
+          qualification: qualification || undefined,
+          idProofType: idProofType || undefined,
+          idProofNumber: idProofNumber || undefined,
+          address: address || undefined,
+        }),
       });
       const json = (await res.json()) as {
         ok: boolean;
@@ -204,6 +245,86 @@ export function StudentDetailClient({
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 required
+              />
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Input
+                  label="Father / Guardian Name"
+                  value={guardianName}
+                  onChange={(e) => setGuardianName(e.target.value)}
+                />
+                <Input
+                  label="Mother Name"
+                  value={motherName}
+                  onChange={(e) => setMotherName(e.target.value)}
+                />
+              </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Input
+                  label="Guardian Phone"
+                  value={guardianPhone}
+                  onChange={(e) => setGuardianPhone(e.target.value)}
+                />
+                <Input
+                  label="Date of Birth"
+                  type="date"
+                  value={dob}
+                  onChange={(e) => setDob(e.target.value)}
+                />
+              </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="text-foreground mb-1 block text-xs font-medium">
+                    Gender
+                  </label>
+                  <select
+                    value={gender}
+                    onChange={(e) =>
+                      setGender(e.target.value as "male" | "female" | "other")
+                    }
+                    className="border-border bg-surface text-foreground focus:border-primary w-full rounded-lg border px-3 py-2 text-xs focus:outline-none"
+                  >
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                    <option value="other">Other</option>
+                  </select>
+                </div>
+                <Input
+                  label="Qualification"
+                  value={qualification}
+                  onChange={(e) => setQualification(e.target.value)}
+                />
+              </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Input
+                  label="Session From"
+                  type="date"
+                  value={sessionFromDate}
+                  onChange={(e) => setSessionFromDate(e.target.value)}
+                />
+                <Input
+                  label="Session To"
+                  type="date"
+                  value={sessionToDate}
+                  onChange={(e) => setSessionToDate(e.target.value)}
+                />
+              </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Input
+                  label="ID Proof Type"
+                  value={idProofType}
+                  onChange={(e) => setIdProofType(e.target.value)}
+                  placeholder="e.g. Aadhaar, PAN"
+                />
+                <Input
+                  label="ID Proof Number"
+                  value={idProofNumber}
+                  onChange={(e) => setIdProofNumber(e.target.value)}
+                />
+              </div>
+              <Input
+                label="Address"
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
               />
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Input label="Email (Read-Only)" value={student.email} disabled />
