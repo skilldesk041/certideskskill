@@ -722,7 +722,13 @@ export async function refundInstituteFee(
     }
 
     const planRef = feePlansCol().doc(payment.feePlanId);
-    const planSnap = await tx.get(planRef);
+    const accRef = targetAccount
+      ? instituteAccountsCollection().doc(targetAccount.id)
+      : null;
+    const [planSnap, accSnap] = await Promise.all([
+      tx.get(planRef),
+      accRef ? tx.get(accRef) : Promise.resolve(null),
+    ]);
     const plan = planSnap.data();
     if (!planSnap.exists || !plan) {
       throw new AuthError(404, "FEE_PLAN_NOT_FOUND", "Linked fee plan not found.");
@@ -759,11 +765,9 @@ export async function refundInstituteFee(
     });
     tx.set(feeRefundsCollection().doc(refundId), refund);
 
-    if (targetAccount) {
-      const accRef = instituteAccountsCollection().doc(targetAccount.id);
-      const accSnap = await tx.get(accRef);
+    if (targetAccount && accRef) {
       const currentBal =
-        accSnap.data()?.ledgerBalancePaise ?? targetAccount.ledgerBalancePaise;
+        accSnap?.data()?.ledgerBalancePaise ?? targetAccount.ledgerBalancePaise;
       tx.update(accRef, {
         ledgerBalancePaise: currentBal - amountPaise,
         updatedAt: now,
