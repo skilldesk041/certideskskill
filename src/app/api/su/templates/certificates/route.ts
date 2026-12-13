@@ -23,6 +23,11 @@ const saveSchema = z.object({
   showCornerDecorations: z.boolean().optional(),
   showGuillocheBg: z.boolean().optional(),
   watermarkText: z.string().max(60).default(""),
+  marginTopMm: z.number().min(0).max(50).optional(),
+  marginRightMm: z.number().min(0).max(50).optional(),
+  marginBottomMm: z.number().min(0).max(50).optional(),
+  marginLeftMm: z.number().min(0).max(50).optional(),
+  paddingMm: z.number().min(0).max(50).optional(),
   status: z.enum(["draft", "published", "archived"]).default("draft"),
   elements: z.array(
     z.object({

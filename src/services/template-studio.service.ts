@@ -54,12 +54,29 @@ export function buildDefaultMarksheetTemplate(
   };
 }
 
+function toIsoSafe(val: unknown): string {
+  if (typeof val === "string") return val;
+  if (val && typeof (val as { toDate?: () => Date }).toDate === "function") {
+    return (val as { toDate: () => Date }).toDate().toISOString();
+  }
+  return new Date().toISOString();
+}
+
 export async function listCertificateTemplates(): Promise<CertificateTemplateRecord[]> {
   const snap = await certTemplatesCol().get();
   if (snap.empty) {
     return [buildDefaultCertificateTemplate()];
   }
-  return snap.docs.map((d) => d.data());
+  return snap.docs.map((d) => {
+    const data = d.data();
+    return {
+      ...data,
+      id: data.id || d.id,
+      elements: Array.isArray(data.elements) ? data.elements : [],
+      createdAt: toIsoSafe(data.createdAt),
+      updatedAt: toIsoSafe(data.updatedAt),
+    };
+  });
 }
 
 export async function getCertificateTemplateById(
