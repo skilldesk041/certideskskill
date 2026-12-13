@@ -2,7 +2,17 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Edit3, Plus, RotateCcw, Search, Trash2, Users } from "lucide-react";
+import {
+  AlertCircle,
+  Edit3,
+  LayoutGrid,
+  List,
+  Plus,
+  RotateCcw,
+  Search,
+  Trash2,
+  Users,
+} from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -24,6 +34,27 @@ export function CoursesClient({
   const [courses, setCourses] = React.useState(initialCourses);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [showDeleted, setShowDeleted] = React.useState(false);
+  const [viewMode, setViewMode] = React.useState<"list" | "grid">("list");
+
+  React.useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("certidesk_courses_view");
+      if (saved === "grid" || saved === "list") {
+        setViewMode(saved);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const handleViewChange = (mode: "list" | "grid") => {
+    setViewMode(mode);
+    try {
+      window.localStorage.setItem("certidesk_courses_view", mode);
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   // Modal state (Add / Edit)
   const [modalOpen, setModalOpen] = React.useState(false);
@@ -283,17 +314,49 @@ export function CoursesClient({
         </div>
       </div>
 
-      {/* Search */}
-      <div className="max-w-sm">
-        <Input
-          placeholder="Search course name or code..."
-          leftAddon={<Search className="h-4 w-4" aria-hidden="true" />}
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-        />
+      {/* Search & View Toggle */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="max-w-sm flex-1">
+          <Input
+            placeholder="Search course name or code..."
+            leftAddon={<Search className="h-4 w-4" aria-hidden="true" />}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+        </div>
+        <div
+          role="group"
+          aria-label="Course view mode"
+          className="border-border bg-surface inline-flex items-center rounded-lg border p-1"
+        >
+          <button
+            type="button"
+            onClick={() => handleViewChange("list")}
+            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
+              viewMode === "list"
+                ? "bg-primary text-primary-foreground shadow-xs"
+                : "text-muted hover:text-foreground"
+            }`}
+          >
+            <List className="h-3.5 w-3.5" aria-hidden="true" />
+            List
+          </button>
+          <button
+            type="button"
+            onClick={() => handleViewChange("grid")}
+            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
+              viewMode === "grid"
+                ? "bg-primary text-primary-foreground shadow-xs"
+                : "text-muted hover:text-foreground"
+            }`}
+          >
+            <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+            Grid
+          </button>
+        </div>
       </div>
 
-      {/* Course Cards Grid */}
+      {/* Course List or Grid */}
       {filteredCourses.length === 0 ? (
         <Card>
           <CardContent className="text-muted py-12 text-center text-sm">
@@ -301,6 +364,100 @@ export function CoursesClient({
             course.
           </CardContent>
         </Card>
+      ) : viewMode === "list" ? (
+        <div className="border-border bg-background overflow-x-auto rounded-xl border">
+          <table className="w-full min-w-[720px] border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-border bg-surface/60 text-muted border-b text-xs font-semibold uppercase">
+                <th className="px-4 py-3">Course</th>
+                <th className="px-4 py-3">Code</th>
+                <th className="px-4 py-3">Duration</th>
+                <th className="px-4 py-3">Monthly Fee</th>
+                <th className="px-4 py-3">Admission Fee</th>
+                <th className="px-4 py-3">Total Fee</th>
+                <th className="px-4 py-3">Status</th>
+                {canWrite && <th className="px-4 py-3 text-right">Actions</th>}
+              </tr>
+            </thead>
+            <tbody className="divide-border/70 divide-y">
+              {filteredCourses.map((course) => {
+                const admRupees = Math.round((course.admissionFeePaise ?? 0) / 100);
+                const monthlyRupees = Math.round((course.monthlyFeePaise ?? 0) / 100);
+                const totalRupees = Math.round((course.feePaise ?? 0) / 100);
+                return (
+                  <tr key={course.id}>
+                    <td className="px-4 py-3 font-medium">
+                      <div>{course.name}</div>
+                      <div className="text-muted text-xs">
+                        {course.subjects.length} subject(s)
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <Badge variant="outline">{course.code}</Badge>
+                    </td>
+                    <td className="text-muted px-4 py-3 text-xs">{course.duration}</td>
+                    <td className="px-4 py-3 text-xs">₹{monthlyRupees.toLocaleString("en-IN")}</td>
+                    <td className="px-4 py-3 text-xs">₹{admRupees.toLocaleString("en-IN")}</td>
+                    <td className="px-4 py-3 text-xs font-semibold">
+                      ₹{totalRupees.toLocaleString("en-IN")}
+                    </td>
+                    <td className="px-4 py-3">
+                      <Badge
+                        variant={
+                          course.status === "active"
+                            ? "success"
+                            : course.status === "deleted"
+                              ? "danger"
+                              : "default"
+                        }
+                      >
+                        {course.status}
+                      </Badge>
+                    </td>
+                    {canWrite && (
+                      <td className="px-4 py-3 text-right">
+                        <div className="inline-flex items-center gap-1">
+                          {course.status === "deleted" ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => void handleRestore(course)}
+                            >
+                              <RotateCcw className="mr-1 h-3.5 w-3.5" />
+                              Restore
+                            </Button>
+                          ) : (
+                            <>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => openEditModal(course)}
+                                aria-label={`Edit ${course.name}`}
+                              >
+                                <Edit3 className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => openDeleteModal(course)}
+                                aria-label={`Delete ${course.name}`}
+                              >
+                                <Trash2 className="h-3.5 w-3.5 text-red-600" />
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {filteredCourses.map((course) => (

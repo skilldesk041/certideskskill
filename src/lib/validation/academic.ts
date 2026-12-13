@@ -43,5 +43,26 @@ export const createBatchSchema = z.object({
   status: z.enum(["active", "completed", "inactive", "archived"]).default("active"),
 });
 
+export const updateBatchSchema = z.object({
+  name: z.string().trim().min(2, "Batch name is required.").max(80).optional(),
+  code: z.string().trim().max(30).optional(),
+  courseId: z.string().trim().min(1, "Select a course.").optional(),
+  timing: z.string().trim().min(2, "Batch timing is required.").max(80).optional(),
+  startDate: z.string().trim().optional().nullable(),
+  expectedEndDate: z.string().trim().optional().nullable(),
+  room: z.string().trim().max(60).optional().nullable(),
+  description: z.string().trim().max(400).optional().nullable(),
+  teacherUid: z.string().trim().optional().nullable(),
+  capacity: z.coerce.number().int().min(1).max(500).optional(),
+  status: z.enum(["active", "completed", "inactive", "archived"]).optional(),
+});
+
+export const deleteBatchSchema = z.object({
+  reason: z.string().trim().min(4, "Deletion/archive reason is required (min 4 characters).").max(500),
+  action: z.enum(["archive", "delete"]).default("archive"),
+});
+
 export type CreateCourseInput = z.infer<typeof createCourseSchema>;
 export type CreateBatchInput = z.infer<typeof createBatchSchema>;
+export type UpdateBatchInput = z.infer<typeof updateBatchSchema>;
+export type DeleteBatchInput = z.infer<typeof deleteBatchSchema>;
