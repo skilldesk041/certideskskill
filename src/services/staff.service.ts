@@ -7,7 +7,7 @@ import { resolveAuthorizedInstitute } from "@/lib/security/tenant";
 import { generateTemporaryPassword } from "@/lib/utils/password";
 import { recordAuditLog } from "./audit.service";
 import type { CreateStaffInput } from "@/lib/validation/student";
-import type { SessionUser } from "@/types/auth";
+import type { SessionUser, StaffPermission } from "@/types/auth";
 import type { UserProfileRecord } from "@/types/domain";
 
 export async function listInstituteStaff(
@@ -126,4 +126,72 @@ export async function toggleStaffAccountStatus(
   });
 
   return { ...existing, disabled, updatedAt: now };
+}
+
+export async function updateInstituteStaffMember(
+  actor: SessionUser,
+  staffUid: string,
+  input: {
+    displayName?: string;
+    email?: string;
+    permissions?: StaffPermission[];
+  }
+): Promise<UserProfileRecord> {
+  if (actor.role !== "institute_admin") {
+    throw new AuthError(403, "FORBIDDEN", "Only Institute Admin can update staff.");
+  }
+
+  const institute = await resolveAuthorizedInstitute(actor);
+  const ref = usersCollection().doc(staffUid);
+  const snap = await ref.get();
+  const existing = snap.data();
+
+  if (
+    !snap.exists ||
+    !existing ||
+    existing.instituteId !== institute.id ||
+    existing.role !== "staff"
+  ) {
+    throw new AuthError(404, "STAFF_NOT_FOUND", "Staff member not found.");
+  }
+
+  const auth = getAdminAuth();
+  const authUpdate: { displayName?: string; email?: string } = {};
+  if (input.displayName && input.displayName.trim() !== existing.displayName) {
+    authUpdate.displayName = input.displayName.trim();
+  }
+  if (input.email && input.email.trim().toLowerCase() !== existing.email) {
+    authUpdate.email = input.email.trim().toLowerCase();
+  }
+  if (Object.keys(authUpdate).length > 0) {
+    await auth.updateUser(staffUid, authUpdate);
+  }
+
+  const now = new Date().toISOString();
+  const patch: Partial<UserProfileRecord> = {
+    updatedAt: now,
+  };
+  if (authUpdate.displayName) patch.displayName = authUpdate.displayName;
+  if (authUpdate.email) patch.email = authUpdate.email;
+  if (input.permissions !== undefined) {
+    patch.permissions = input.permissions;
+  }
+
+  await ref.update(patch);
+
+  await recordAuditLog({
+    action: "INSTITUTE_UPDATED",
+    actorUid: actor.uid,
+    actorRole: actor.role,
+    instituteId: institute.id,
+    targetId: staffUid,
+    metadata: {
+      staffUpdated: true,
+      displayName: patch.displayName ?? existing.displayName,
+      email: patch.email ?? existing.email,
+      permissions: (patch.permissions ?? existing.permissions ?? []).join(","),
+    },
+  });
+
+  return { ...existing, ...patch };
 }

@@ -366,8 +366,31 @@ export async function admitStudent(
         });
         admittedCourse = validated.course;
         admittedBatch = validated.batch;
+
+        const batchStudentsSnap = await tx.get(
+          studentsCollection()
+            .where("instituteId", "==", institute.id)
+            .where("batchId", "==", input.batchId)
+        );
+        const occupiedSeats = batchStudentsSnap.docs.filter((d) => {
+          const s = d.data();
+          const st = (s.status ?? "active").toLowerCase();
+          if (st === "active") return true;
+          if (st === "suspended")
+            return (s as { seatRetained?: boolean }).seatRetained !== false;
+          return false;
+        }).length;
+
+        if (occupiedSeats >= validated.batch.capacity) {
+          throw new AuthError(
+            409,
+            "BATCH_FULL",
+            `Batch "${validated.batch.name}" is full (${occupiedSeats}/${validated.batch.capacity} seats occupied).`
+          );
+        }
+
         tx.update(batchRef, {
-          enrolledCount: (validated.batch.enrolledCount ?? 0) + 1,
+          enrolledCount: occupiedSeats + 1,
           updatedAt: now,
         });
       }
@@ -590,38 +613,126 @@ export async function updateStudentProfile(
   return updated;
 }
 
+export interface StudentStatusChangeInput {
+  status: "active" | "inactive" | "suspended" | "dropped" | "disabled";
+  effectiveDate?: string | undefined;
+  effectiveTime?: string | undefined;
+  reason?: string | undefined;
+  seatRetained?: boolean | undefined;
+}
+
 export async function setStudentStatus(
   actor: SessionUser,
   studentId: string,
-  nextStatus: "active" | "disabled"
+  input: "active" | "disabled" | StudentStatusChangeInput
 ): Promise<StudentRecord> {
   if (!hasStaffPermission(actor, "students:write")) {
     throw new AuthError(403, "FORBIDDEN", "Missing students:write permission.");
+  }
+
+  const normalized: StudentStatusChangeInput =
+    typeof input === "string" ? { status: input } : input;
+  const nextStatus = normalized.status;
+  const isNonActive = nextStatus !== "active";
+
+  if (
+    isNonActive &&
+    typeof input !== "string" &&
+    (!normalized.reason || normalized.reason.trim().length < 3)
+  ) {
+    throw new AuthError(
+      400,
+      "REASON_REQUIRED",
+      "A reason (at least 3 characters) is required for status change."
+    );
   }
 
   const student = await getInstituteStudentById(actor, studentId);
   const auth = getAdminAuth();
   const db = getAdminFirestore();
   const now = new Date().toISOString();
+  const effectiveDate = normalized.effectiveDate || now.slice(0, 10);
+  const effectiveTime = normalized.effectiveTime || now.slice(11, 16);
+  const effectiveDateTime = `${effectiveDate}T${effectiveTime}:00`;
+  const seatRetained =
+    nextStatus === "active"
+      ? true
+      : nextStatus === "suspended"
+        ? normalized.seatRetained !== false
+        : false;
 
-  await auth.updateUser(student.uid, { disabled: nextStatus === "disabled" });
-  if (nextStatus === "disabled") {
+  await auth.updateUser(student.uid, { disabled: isNonActive });
+  if (isNonActive) {
     await auth.revokeRefreshTokens(student.uid);
   }
 
+  const historyId = generateId("SSH");
+  const historyRecord = {
+    id: historyId,
+    instituteId: student.instituteId,
+    studentId,
+    studentCode: student.studentCode,
+    studentName: student.fullName,
+    previousStatus: student.status,
+    newStatus: nextStatus,
+    effectiveDate,
+    effectiveTime,
+    reason: normalized.reason?.trim() || "Status updated",
+    seatRetained,
+    changedByUid: actor.uid,
+    changedByName: actor.email || actor.uid,
+    changedAt: now,
+  };
+
   const batch = db.batch();
   batch.update(studentsCollection().doc(studentId), {
-    status: nextStatus,
+    status: nextStatus as StudentRecord["status"],
+    feePaused: isNonActive,
+    feePausedAt: isNonActive ? effectiveDateTime : null,
+    seatRetained,
+    statusReason: historyRecord.reason,
+    statusEffectiveDate: effectiveDate,
     updatedAt: now,
-  });
+  } as Partial<StudentRecord>);
   batch.update(usersCollection().doc(student.uid), {
-    disabled: nextStatus === "disabled",
+    disabled: isNonActive,
     updatedAt: now,
   });
   batch.update(loginMappingsCollection().doc(`student_${student.studentCode}`), {
-    active: nextStatus === "active",
+    active: !isNonActive,
     updatedAt: now,
   });
+  batch.set(db.collection("studentStatusHistory").doc(historyId), historyRecord);
+
+  // Recalculate batch enrolledCount if student has a batchId
+  if (student.batchId) {
+    const batchStudentsSnap = await studentsCollection()
+      .where("instituteId", "==", student.instituteId)
+      .where("batchId", "==", student.batchId)
+      .get();
+    let occupied = 0;
+    for (const doc of batchStudentsSnap.docs) {
+      if (doc.id === studentId) {
+        if (nextStatus === "active" || (nextStatus === "suspended" && seatRetained)) {
+          occupied += 1;
+        }
+      } else {
+        const s = doc.data();
+        const st = (s.status ?? "active").toLowerCase();
+        if (
+          st === "active" ||
+          (st === "suspended" && (s as { seatRetained?: boolean }).seatRetained !== false)
+        ) {
+          occupied += 1;
+        }
+      }
+    }
+    batch.update(db.collection("batches").doc(student.batchId), {
+      enrolledCount: occupied,
+      updatedAt: now,
+    });
+  }
+
   await batch.commit();
 
   await recordAuditLog({
@@ -630,10 +741,32 @@ export async function setStudentStatus(
     actorRole: actor.role,
     instituteId: student.instituteId,
     targetId: studentId,
-    metadata: { status: nextStatus },
+    metadata: {
+      previousStatus: student.status,
+      newStatus: nextStatus,
+      effectiveDate,
+      effectiveTime,
+      reason: historyRecord.reason,
+      seatRetained,
+    },
   });
 
-  return { ...student, status: nextStatus, updatedAt: now };
+  return { ...student, status: nextStatus as StudentRecord["status"], updatedAt: now };
+}
+
+export async function listStudentStatusHistory(actor: SessionUser, studentId: string) {
+  if (!hasStaffPermission(actor, "students:read")) {
+    throw new AuthError(403, "FORBIDDEN", "Missing students:read permission.");
+  }
+  const student = await getInstituteStudentById(actor, studentId);
+  const snap = await getAdminFirestore()
+    .collection("studentStatusHistory")
+    .where("instituteId", "==", student.instituteId)
+    .where("studentId", "==", studentId)
+    .get();
+  return snap.docs
+    .map((d) => d.data())
+    .sort((a, b) => String(b.changedAt ?? "").localeCompare(String(a.changedAt ?? "")));
 }
 
 export async function resetStudentPassword(

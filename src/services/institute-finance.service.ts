@@ -1346,3 +1346,563 @@ export async function cancelInstituteReceipt(
 
   return result;
 }
+
+const TRASH_RETENTION_DAYS = 365;
+
+export async function softDeleteFeeTransaction(
+  actor: SessionUser,
+  paymentId: string,
+  reason: string
+): Promise<{
+  paymentId: string;
+  receiptId: string | null;
+  purgeAt: string;
+  nextPaidPaise: number;
+  nextPendingPaise: number;
+}> {
+  if (!hasStaffPermission(actor, "fees:write")) {
+    throw new AuthError(403, "FORBIDDEN", "Missing fees:write permission.");
+  }
+  if (!reason || reason.trim().length < 4) {
+    throw new AuthError(
+      400,
+      "REASON_REQUIRED",
+      "A deletion reason (at least 4 characters) is required."
+    );
+  }
+
+  const institute = await resolveAuthorizedInstitute(actor);
+  const db = getAdminFirestore();
+  const now = new Date().toISOString();
+  const purgeAt = new Date(
+    Date.now() + TRASH_RETENTION_DAYS * 24 * 60 * 60 * 1000
+  ).toISOString();
+
+  const result = await db.runTransaction(async (tx) => {
+    const paymentRef = feePaymentsCol().doc(paymentId);
+    const paymentSnap = await tx.get(paymentRef);
+    const payment = paymentSnap.data();
+
+    if (!paymentSnap.exists || !payment || payment.instituteId !== institute.id) {
+      throw new AuthError(404, "TRANSACTION_NOT_FOUND", "Fee transaction not found.");
+    }
+    if (
+      (payment as { isDeleted?: boolean; status?: string }).isDeleted ||
+      (payment as { status?: string }).status === "deleted"
+    ) {
+      throw new AuthError(409, "ALREADY_DELETED", "Transaction is already in Trash.");
+    }
+
+    // Prevent deleting a transaction that has already been refunded
+    const refundSnap = await tx.get(
+      db
+        .collection("feeRefunds")
+        .where("instituteId", "==", institute.id)
+        .where("originalPaymentId", "==", paymentId)
+        .limit(1)
+    );
+    if (!refundSnap.empty) {
+      throw new AuthError(
+        409,
+        "CANNOT_DELETE_REFUNDED_TRANSACTION",
+        "Cannot delete a transaction that has already been refunded. Reverse/reconcile the refund first."
+      );
+    }
+
+    let nextPaidPaise = 0;
+    let nextPendingPaise = 0;
+    if (payment.feePlanId) {
+      const planRef = db.collection("studentFeePlans").doc(payment.feePlanId);
+      const planSnap = await tx.get(planRef);
+      const plan = planSnap.data() as
+        | {
+            instituteId: string;
+            paidPaise: number;
+            totalFeePaise: number;
+            discountPaise: number;
+          }
+        | undefined;
+      if (planSnap.exists && plan && plan.instituteId === institute.id) {
+        nextPaidPaise = Math.max(0, plan.paidPaise - payment.amountPaise);
+        const netPayable = Math.max(0, plan.totalFeePaise - plan.discountPaise);
+        nextPendingPaise = Math.max(0, netPayable - nextPaidPaise);
+        tx.update(planRef, {
+          paidPaise: nextPaidPaise,
+          pendingPaise: nextPendingPaise,
+          updatedAt: now,
+        });
+      }
+    }
+
+    tx.update(paymentRef, {
+      status: "deleted",
+      isDeleted: true,
+      deletedAt: now,
+      deletedByUid: actor.uid,
+      deletedByName: actor.email || actor.uid,
+      deletionReason: reason.trim(),
+      purgeAt,
+      updatedAt: now,
+    });
+
+    let receiptId: string | null = null;
+    const linkedReceiptId = (payment as { receiptId?: string }).receiptId;
+    if (linkedReceiptId) {
+      receiptId = linkedReceiptId;
+      const receiptRef = db.collection("feeReceipts").doc(linkedReceiptId);
+      const receiptSnap = await tx.get(receiptRef);
+      if (receiptSnap.exists) {
+        tx.update(receiptRef, {
+          status: "voided",
+          voidedAt: now,
+          voidedByUid: actor.uid,
+          voidReason: reason.trim(),
+        });
+      }
+    }
+
+    return {
+      paymentId,
+      receiptId,
+      purgeAt,
+      nextPaidPaise,
+      nextPendingPaise,
+    };
+  });
+
+  await recordAuditLog({
+    action: "FEE_TRANSACTION_DELETED",
+    actorUid: actor.uid,
+    actorRole: actor.role,
+    instituteId: institute.id,
+    targetId: paymentId,
+    metadata: {
+      reason: reason.trim(),
+      purgeAt,
+      receiptId: result.receiptId,
+      nextPaidPaise: result.nextPaidPaise,
+      nextPendingPaise: result.nextPendingPaise,
+    },
+  });
+
+  return result;
+}
+
+export async function restoreFeeTransaction(
+  actor: SessionUser,
+  paymentId: string
+): Promise<{
+  paymentId: string;
+  receiptId: string | null;
+  nextPaidPaise: number;
+  nextPendingPaise: number;
+}> {
+  if (!hasStaffPermission(actor, "fees:write")) {
+    throw new AuthError(403, "FORBIDDEN", "Missing fees:write permission.");
+  }
+
+  const institute = await resolveAuthorizedInstitute(actor);
+  const db = getAdminFirestore();
+  const now = new Date().toISOString();
+
+  const result = await db.runTransaction(async (tx) => {
+    const paymentRef = feePaymentsCol().doc(paymentId);
+    const paymentSnap = await tx.get(paymentRef);
+    const payment = paymentSnap.data();
+
+    if (!paymentSnap.exists || !payment || payment.instituteId !== institute.id) {
+      throw new AuthError(404, "TRANSACTION_NOT_FOUND", "Fee transaction not found.");
+    }
+    if (
+      !(payment as { isDeleted?: boolean; status?: string }).isDeleted &&
+      (payment as { status?: string }).status !== "deleted"
+    ) {
+      throw new AuthError(409, "NOT_IN_TRASH", "Transaction is not in Trash.");
+    }
+
+    let nextPaidPaise = 0;
+    let nextPendingPaise = 0;
+    if (payment.feePlanId) {
+      const planRef = db.collection("studentFeePlans").doc(payment.feePlanId);
+      const planSnap = await tx.get(planRef);
+      const plan = planSnap.data() as
+        | {
+            instituteId: string;
+            paidPaise: number;
+            totalFeePaise: number;
+            discountPaise: number;
+          }
+        | undefined;
+      if (planSnap.exists && plan && plan.instituteId === institute.id) {
+        nextPaidPaise = plan.paidPaise + payment.amountPaise;
+        const netPayable = Math.max(0, plan.totalFeePaise - plan.discountPaise);
+        nextPendingPaise = Math.max(0, netPayable - nextPaidPaise);
+        tx.update(planRef, {
+          paidPaise: nextPaidPaise,
+          pendingPaise: nextPendingPaise,
+          updatedAt: now,
+        });
+      }
+    }
+
+    tx.update(paymentRef, {
+      status: "completed",
+      isDeleted: false,
+      restoredAt: now,
+      restoredByUid: actor.uid,
+      updatedAt: now,
+    });
+
+    let receiptId: string | null = null;
+    const linkedReceiptId = (payment as { receiptId?: string }).receiptId;
+    if (linkedReceiptId) {
+      receiptId = linkedReceiptId;
+      const receiptRef = db.collection("feeReceipts").doc(linkedReceiptId);
+      const receiptSnap = await tx.get(receiptRef);
+      if (receiptSnap.exists) {
+        tx.update(receiptRef, {
+          status: "valid",
+          restoredAt: now,
+          restoredByUid: actor.uid,
+        });
+      }
+    }
+
+    return {
+      paymentId,
+      receiptId,
+      nextPaidPaise,
+      nextPendingPaise,
+    };
+  });
+
+  await recordAuditLog({
+    action: "INSTITUTE_UPDATED",
+    actorUid: actor.uid,
+    actorRole: actor.role,
+    instituteId: institute.id,
+    targetId: paymentId,
+    metadata: {
+      receiptId: result.receiptId,
+      nextPaidPaise: result.nextPaidPaise,
+      nextPendingPaise: result.nextPendingPaise,
+    },
+  });
+
+  return result;
+}
+
+export async function purgeExpiredTrashTransactions(
+  instituteId?: string
+): Promise<{ purgedCount: number; skippedLegalHold: number }> {
+  const db = getAdminFirestore();
+  const now = new Date().toISOString();
+
+  let query = feePaymentsCol().where("isDeleted", "==", true);
+  if (instituteId) {
+    query = query.where("instituteId", "==", instituteId);
+  }
+  const snap = await query.get();
+
+  let purgedCount = 0;
+  let skippedLegalHold = 0;
+  const batch = db.batch();
+
+  for (const doc of snap.docs) {
+    const data = doc.data() as {
+      purgeAt?: string;
+      legalHold?: boolean;
+      instituteId: string;
+    };
+    if (!data.purgeAt || data.purgeAt > now) continue;
+    if (data.legalHold) {
+      skippedLegalHold += 1;
+      continue;
+    }
+    batch.delete(doc.ref);
+    purgedCount += 1;
+  }
+
+  if (purgedCount > 0) {
+    await batch.commit();
+  }
+
+  return { purgedCount, skippedLegalHold };
+}
+
+function toKolkataDateStr(isoOrDate: string | undefined | null): string {
+  if (!isoOrDate) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(isoOrDate)) return isoOrDate;
+  const d = new Date(isoOrDate);
+  if (Number.isNaN(d.getTime())) return isoOrDate.slice(0, 10);
+  // Format in Asia/Kolkata (UTC+5:30)
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(d);
+  return parts;
+}
+
+export async function getInstituteProfitLossReport(
+  actor: SessionUser,
+  options?: { startDate?: string; endDate?: string }
+) {
+  if (!hasStaffPermission(actor, "fees:read")) {
+    throw new AuthError(403, "FORBIDDEN", "Missing fees:read permission.");
+  }
+  const institute = await resolveAuthorizedInstitute(actor);
+  const db = getAdminFirestore();
+
+  const startDate = options?.startDate?.trim() || "";
+  const endDate = options?.endDate?.trim() || "";
+  const inRange = (dateStr: string) => {
+    if (!dateStr) return false;
+    if (startDate && dateStr < startDate) return false;
+    if (endDate && dateStr > endDate) return false;
+    return true;
+  };
+
+  const [paymentsSnap, refundsSnap, ledgerSnap] = await Promise.all([
+    feePaymentsCol().where("instituteId", "==", institute.id).get(),
+    db.collection("feeRefunds").where("instituteId", "==", institute.id).get(),
+    db
+      .collection("instituteLedgerEntries")
+      .where("instituteId", "==", institute.id)
+      .get(),
+  ]);
+
+  // Map refunds by originalPaymentId for partial refund display
+  const refundByPaymentId = new Map<string, number>();
+  let postedRefundsPaise = 0;
+  const monthlyMap = new Map<
+    string,
+    {
+      month: string;
+      postedPaymentsPaise: number;
+      refundsPaise: number;
+      otherIncomePaise: number;
+      operatingExpensesPaise: number;
+    }
+  >();
+
+  const ensureMonth = (m: string) => {
+    if (!monthlyMap.has(m)) {
+      monthlyMap.set(m, {
+        month: m,
+        postedPaymentsPaise: 0,
+        refundsPaise: 0,
+        otherIncomePaise: 0,
+        operatingExpensesPaise: 0,
+      });
+    }
+    return monthlyMap.get(m)!;
+  };
+
+  for (const doc of refundsSnap.docs) {
+    const r = doc.data() as {
+      status?: string;
+      refundAmountPaise?: number;
+      amountPaise?: number;
+      originalPaymentId?: string;
+      refundDate?: string;
+      createdAt?: string;
+    };
+    const st = (r.status ?? "").toLowerCase();
+    if (st !== "processed" && st !== "completed" && st !== "posted") continue;
+    const rDate = toKolkataDateStr(r.refundDate || r.createdAt);
+    if (!inRange(rDate)) continue;
+    const amt = r.refundAmountPaise ?? r.amountPaise ?? 0;
+    postedRefundsPaise += amt;
+    if (r.originalPaymentId) {
+      refundByPaymentId.set(
+        r.originalPaymentId,
+        (refundByPaymentId.get(r.originalPaymentId) ?? 0) + amt
+      );
+    }
+    if (rDate) ensureMonth(rDate.slice(0, 7)).refundsPaise += amt;
+  }
+
+  let postedFeePaymentsPaise = 0;
+  const feePayments: Array<{
+    id: string;
+    studentName: string;
+    studentCode: string;
+    receiptNumber: string;
+    paymentDate: string;
+    paymentMethod: string;
+    originalAmountPaise: number;
+    refundAmountPaise: number;
+    netAmountPaise: number;
+    status: string;
+  }> = [];
+
+  for (const doc of paymentsSnap.docs) {
+    const p = doc.data() as {
+      id: string;
+      isDeleted?: boolean;
+      status?: string;
+      paidAt?: string;
+      createdAt?: string;
+      studentName?: string;
+      studentCode?: string;
+      receiptNumber?: string;
+      method?: string;
+      amountPaise?: number;
+    };
+    if (
+      p.isDeleted ||
+      p.status === "deleted" ||
+      p.status === "failed" ||
+      p.status === "reversed"
+    ) {
+      continue;
+    }
+    const pDate = toKolkataDateStr(p.paidAt || p.createdAt);
+    if (!inRange(pDate)) continue;
+    const amt = p.amountPaise ?? 0;
+    postedFeePaymentsPaise += amt;
+    const refAmt = refundByPaymentId.get(p.id) ?? 0;
+    feePayments.push({
+      id: p.id,
+      studentName: p.studentName ?? "Student",
+      studentCode: p.studentCode ?? "—",
+      receiptNumber: p.receiptNumber ?? "—",
+      paymentDate: pDate,
+      paymentMethod: p.method ?? "cash",
+      originalAmountPaise: amt,
+      refundAmountPaise: refAmt,
+      netAmountPaise: Math.max(0, amt - refAmt),
+      status: p.status ?? "completed",
+    });
+    if (pDate) ensureMonth(pDate.slice(0, 7)).postedPaymentsPaise += amt;
+  }
+
+  let otherIncomePaise = 0;
+  let totalExpensesPaise = 0;
+  const incomeRecords: Array<{
+    id: string;
+    date: string;
+    categoryName: string;
+    description: string;
+    partyName: string;
+    paymentMethod: string;
+    accountName: string;
+    amountPaise: number;
+    status: string;
+  }> = [];
+  const expenseRecords: typeof incomeRecords = [];
+  const expenseCatMap = new Map<string, { totalPaise: number; count: number }>();
+  const incomeCatMap = new Map<string, { totalPaise: number; count: number }>();
+
+  for (const doc of ledgerSnap.docs) {
+    const e = doc.data() as {
+      id: string;
+      entryType?: string;
+      status?: string;
+      entryDate?: string;
+      createdAt?: string;
+      categoryName?: string;
+      description?: string;
+      partyName?: string;
+      paymentMethod?: string;
+      accountName?: string;
+      amountPaise?: number;
+    };
+    if (e.status !== "posted") continue;
+    if (e.entryType !== "income" && e.entryType !== "expense") continue;
+    const eDate = toKolkataDateStr(e.entryDate || e.createdAt);
+    if (!inRange(eDate)) continue;
+    const amt = e.amountPaise ?? 0;
+    const cat = e.categoryName ?? "Uncategorized";
+    const row = {
+      id: e.id,
+      date: eDate,
+      categoryName: cat,
+      description: e.description ?? "—",
+      partyName: e.partyName ?? "—",
+      paymentMethod: e.paymentMethod ?? "cash",
+      accountName: e.accountName ?? "Cash",
+      amountPaise: amt,
+      status: e.status ?? "posted",
+    };
+
+    if (e.entryType === "income") {
+      otherIncomePaise += amt;
+      incomeRecords.push(row);
+      const prev = incomeCatMap.get(cat) ?? { totalPaise: 0, count: 0 };
+      incomeCatMap.set(cat, { totalPaise: prev.totalPaise + amt, count: prev.count + 1 });
+      if (eDate) ensureMonth(eDate.slice(0, 7)).otherIncomePaise += amt;
+    } else {
+      totalExpensesPaise += amt;
+      expenseRecords.push(row);
+      const prev = expenseCatMap.get(cat) ?? { totalPaise: 0, count: 0 };
+      expenseCatMap.set(cat, {
+        totalPaise: prev.totalPaise + amt,
+        count: prev.count + 1,
+      });
+      if (eDate) ensureMonth(eDate.slice(0, 7)).operatingExpensesPaise += amt;
+    }
+  }
+
+  const netFeeCollectionsPaise = postedFeePaymentsPaise - postedRefundsPaise;
+  const operationalSurplusPaise =
+    netFeeCollectionsPaise + otherIncomePaise - totalExpensesPaise;
+
+  const expenseCategories = Array.from(expenseCatMap.entries())
+    .map(([categoryName, v]) => ({
+      categoryName,
+      totalPaise: v.totalPaise,
+      count: v.count,
+      percentage:
+        totalExpensesPaise > 0
+          ? Math.round((v.totalPaise / totalExpensesPaise) * 1000) / 10
+          : 0,
+    }))
+    .sort((a, b) => b.totalPaise - a.totalPaise);
+
+  const incomeCategories = Array.from(incomeCatMap.entries())
+    .map(([categoryName, v]) => ({
+      categoryName,
+      totalPaise: v.totalPaise,
+      count: v.count,
+      percentage:
+        otherIncomePaise > 0
+          ? Math.round((v.totalPaise / otherIncomePaise) * 1000) / 10
+          : 0,
+    }))
+    .sort((a, b) => b.totalPaise - a.totalPaise);
+
+  const monthlyTrend = Array.from(monthlyMap.values())
+    .sort((a, b) => a.month.localeCompare(b.month))
+    .map((m) => {
+      const netFee = m.postedPaymentsPaise - m.refundsPaise;
+      const surplus = netFee + m.otherIncomePaise - m.operatingExpensesPaise;
+      return {
+        month: m.month,
+        netFeeCollectionsPaise: netFee,
+        otherIncomePaise: m.otherIncomePaise,
+        operatingExpensesPaise: m.operatingExpensesPaise,
+        surplusPaise: surplus,
+      };
+    });
+
+  return {
+    instituteName: institute.name,
+    startDate,
+    endDate,
+    postedFeePaymentsPaise,
+    postedRefundsPaise,
+    netFeeCollectionsPaise,
+    otherIncomePaise,
+    totalExpensesPaise,
+    operationalSurplusPaise,
+    feePayments: feePayments.sort((a, b) => b.paymentDate.localeCompare(a.paymentDate)),
+    incomeRecords: incomeRecords.sort((a, b) => b.date.localeCompare(a.date)),
+    expenseRecords: expenseRecords.sort((a, b) => b.date.localeCompare(a.date)),
+    expenseCategories,
+    incomeCategories,
+    monthlyTrend,
+  };
+}
