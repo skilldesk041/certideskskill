@@ -38,9 +38,11 @@ export function FeeRefundClient({
   const searchContainerRef = React.useRef<HTMLDivElement>(null);
 
   // Payment list & selection state
-  const [availablePayments, setAvailablePayments] = React.useState<FeePaymentRecord[]>(payments);
+  const [studentPayments, setStudentPayments] = React.useState<FeePaymentRecord[]>([]);
   const [loadingPayments, setLoadingPayments] = React.useState(false);
   const [paymentId, setPaymentId] = React.useState(payments[0]?.id ?? "");
+
+  const availablePayments = selectedStudent ? studentPayments : payments;
 
   // Refund form state
   const [amountRupees, setAmountRupees] = React.useState("");
@@ -49,16 +51,6 @@ export function FeeRefundClient({
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [message, setMessage] = React.useState<string | null>(null);
-
-  // Sync initial payments if props update after router.refresh() and no student filter is active
-  React.useEffect(() => {
-    if (!selectedStudent) {
-      setAvailablePayments(payments);
-      if (!paymentId && payments[0]?.id) {
-        setPaymentId(payments[0].id);
-      }
-    }
-  }, [payments, selectedStudent, paymentId]);
 
   // Close suggestions dropdown on outside click
   React.useEffect(() => {
@@ -78,8 +70,6 @@ export function FeeRefundClient({
   React.useEffect(() => {
     const q = searchQuery.trim();
     if (!q || selectedStudent) {
-      setSuggestions([]);
-      setShowSuggestions(false);
       return;
     }
 
@@ -126,15 +116,15 @@ export function FeeRefundClient({
         error?: { message?: string };
       };
       if (res.ok && json.data?.payments) {
-        setAvailablePayments(json.data.payments);
+        setStudentPayments(json.data.payments);
         setPaymentId(json.data.payments[0]?.id ?? "");
       } else {
-        setAvailablePayments([]);
+        setStudentPayments([]);
         setPaymentId("");
         setError(json.error?.message ?? "Failed to fetch student payments.");
       }
     } catch {
-      setAvailablePayments([]);
+      setStudentPayments([]);
       setPaymentId("");
       setError("Network error while fetching student payments.");
     } finally {
@@ -147,7 +137,7 @@ export function FeeRefundClient({
     setSearchQuery("");
     setSuggestions([]);
     setShowSuggestions(false);
-    setAvailablePayments(payments);
+    setStudentPayments([]);
     setPaymentId(payments[0]?.id ?? "");
     setError(null);
   }
@@ -258,8 +248,13 @@ export function FeeRefundClient({
                   type="text"
                   value={searchQuery}
                   onChange={(e) => {
-                    setSearchQuery(e.target.value);
+                    const val = e.target.value;
+                    setSearchQuery(val);
                     if (selectedStudent) setSelectedStudent(null);
+                    if (!val.trim()) {
+                      setSuggestions([]);
+                      setShowSuggestions(false);
+                    }
                   }}
                   onKeyDown={handleSearchKeyDown}
                   onFocus={() => {
@@ -269,6 +264,7 @@ export function FeeRefundClient({
                   }}
                   placeholder="Type student name, code, or mobile..."
                   className="border-border bg-surface text-foreground placeholder:text-muted focus:border-primary w-full rounded-lg border py-2 pr-8 pl-8 text-xs focus:outline-none"
+                  role="combobox"
                   aria-autocomplete="list"
                   aria-expanded={showSuggestions}
                 />
