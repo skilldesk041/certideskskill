@@ -212,7 +212,7 @@ export function StudentsDirectoryClient({
                       )}
                       {(stu as { certificateId?: string | null }).certificateId ? (
                         <Link
-                          href={`/api/institute/certificates/${(stu as { certificateId?: string }).certificateId}/pdf`}
+                          href={`/api/institute/certificates/${(stu as { certificateId?: string }).certificateId}/pdf?format=html`}
                           target="_blank"
                           className="inline-flex h-8 items-center justify-center rounded-lg bg-emerald-600 px-3 text-xs font-medium text-white transition hover:bg-emerald-700"
                         >
