@@ -31,6 +31,7 @@ const updateInquirySchema = z.object({
   followUpDate: z.string().trim().max(20).optional(),
   followUpNote: z.string().trim().max(500).optional(),
   archived: z.boolean().optional(),
+  deleted: z.boolean().optional(),
 });
 
 export async function GET() {

@@ -107,6 +107,7 @@ export async function updateInquiry(
     followUpDate?: string | undefined;
     followUpNote?: string | undefined;
     archived?: boolean | undefined;
+    deleted?: boolean | undefined;
   }
 ): Promise<InquiryRecord> {
   if (!hasStaffPermission(actor, "students:write")) {
@@ -163,7 +164,11 @@ export async function updateInquiry(
   return updated;
 }
 
-export async function deleteInquiry(actor: SessionUser, id: string): Promise<void> {
+export async function deleteInquiry(
+  actor: SessionUser,
+  id: string,
+  permanent = false
+): Promise<void> {
   if (!hasStaffPermission(actor, "students:write")) {
     throw new AuthError(403, "FORBIDDEN", "Missing students:write permission.");
   }
@@ -177,5 +182,10 @@ export async function deleteInquiry(actor: SessionUser, id: string): Promise<voi
   if (existing.instituteId !== institute.id) {
     throw new AuthError(403, "FORBIDDEN", "Access denied to this inquiry.");
   }
-  await ref.delete();
+  if (permanent && actor.role === "super_admin") {
+    await ref.delete();
+    return;
+  }
+  const now = new Date().toISOString();
+  await ref.set({ deleted: true, deletedAt: now, updatedAt: now }, { merge: true });
 }

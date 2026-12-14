@@ -194,22 +194,36 @@ export function StudentsDirectoryClient({
                       >
                         View
                       </Link>
-                      {(stu as { marksheetId?: string | null }).marksheetId && (
+                      {(stu as { marksheetId?: string | null }).marksheetId ? (
                         <Link
                           href={`/api/institute/marksheets/${(stu as { marksheetId?: string }).marksheetId}/pdf`}
                           target="_blank"
                           className="inline-flex h-8 items-center justify-center rounded-lg bg-emerald-600 px-3 text-xs font-medium text-white transition hover:bg-emerald-700"
                         >
-                          View Marksheet
+                          Marksheet
+                        </Link>
+                      ) : (
+                        <Link
+                          href={`/institute/marksheets?studentId=${encodeURIComponent(stu.id)}`}
+                          className="bg-primary text-primary-foreground inline-flex h-8 items-center justify-center rounded-lg px-3 text-xs font-medium transition hover:opacity-90"
+                        >
+                          Marksheet
                         </Link>
                       )}
-                      {(stu as { certificateId?: string | null }).certificateId && (
+                      {(stu as { certificateId?: string | null }).certificateId ? (
                         <Link
                           href={`/api/institute/certificates/${(stu as { certificateId?: string }).certificateId}/pdf`}
                           target="_blank"
                           className="inline-flex h-8 items-center justify-center rounded-lg bg-emerald-600 px-3 text-xs font-medium text-white transition hover:bg-emerald-700"
                         >
-                          View Certificate
+                          Certificate
+                        </Link>
+                      ) : (
+                        <Link
+                          href={`/institute/certificates?studentId=${encodeURIComponent(stu.id)}`}
+                          className="bg-primary text-primary-foreground inline-flex h-8 items-center justify-center rounded-lg px-3 text-xs font-medium transition hover:opacity-90"
+                        >
+                          Certificate
                         </Link>
                       )}
                     </div>
