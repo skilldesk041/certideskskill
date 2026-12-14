@@ -124,12 +124,68 @@ export async function saveCertificateTemplate(
   return record;
 }
 
+export function buildDefaultMarksheetPresets(
+  actorUid = "system"
+): MarksheetTemplateRecord[] {
+  const base = buildDefaultMarksheetTemplate(actorUid);
+  const now = new Date().toISOString();
+  return [
+    base,
+    {
+      ...base,
+      id: "TPL_MKS_ROYAL_BORDER",
+      name: "Royal Heritage Marksheet",
+      status: "draft",
+      updatedAt: now,
+    },
+    {
+      ...base,
+      id: "TPL_MKS_MODERN_MINIMAL",
+      name: "Modern Minimalist Transcript",
+      status: "draft",
+      updatedAt: now,
+    },
+    {
+      ...base,
+      id: "TPL_MKS_TECH_GRADE",
+      name: "Technical & Skill Grade Card",
+      status: "draft",
+      updatedAt: now,
+    },
+    {
+      ...base,
+      id: "TPL_MKS_UNIVERSITY_SEAL",
+      name: "University Formal Ledger",
+      status: "draft",
+      updatedAt: now,
+    },
+  ];
+}
+
 export async function listMarksheetTemplates(): Promise<MarksheetTemplateRecord[]> {
   const snap = await marksheetTemplatesCol().get();
   if (snap.empty) {
-    return [buildDefaultMarksheetTemplate()];
+    return buildDefaultMarksheetPresets();
   }
-  return snap.docs.map((d) => d.data());
+  const existing = snap.docs.map((d) => d.data());
+  const existingIds = new Set(existing.map((t) => t.id));
+  const missingPresets = buildDefaultMarksheetPresets().filter(
+    (p) => !existingIds.has(p.id)
+  );
+  return [...existing, ...missingPresets].sort((a, b) =>
+    b.updatedAt.localeCompare(a.updatedAt)
+  );
+}
+
+export async function getActiveMarksheetTemplate(): Promise<MarksheetTemplateRecord> {
+  const snap = await marksheetTemplatesCol().where("status", "==", "published").get();
+  if (!snap.empty) {
+    const published = snap.docs
+      .map((d) => d.data())
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    if (published[0]) return published[0];
+  }
+  return buildDefaultMarksheetTemplate();
 }
 
 export async function getMarksheetTemplateById(
@@ -139,8 +195,9 @@ export async function getMarksheetTemplateById(
   if (snap.exists && snap.data()) {
     return snap.data()!;
   }
-  if (templateId === "TPL_MKS_STANDARD_A4") {
-    return buildDefaultMarksheetTemplate();
+  const preset = buildDefaultMarksheetPresets().find((p) => p.id === templateId);
+  if (preset) {
+    return preset;
   }
   throw new AuthError(404, "TEMPLATE_NOT_FOUND", "Marksheet template not found.");
 }
