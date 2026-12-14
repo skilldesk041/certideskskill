@@ -12,6 +12,7 @@ import {
   renderBulkCertificatesPdfBuffer,
   renderCertificatePdfBuffer,
 } from "@/lib/pdf/renderer";
+import { renderCertificateChromiumPdfBuffer } from "@/lib/pdf/chromium-certificate-pdf";
 import {
   buildCertificateDownloadFilename,
   type CertificatePlaceholderValues,
@@ -170,11 +171,19 @@ export async function GET(
       return jsonError(400, "CERTIFICATE_VALIDATION_FAILED", validation.errors.join(" "));
     }
 
-    const pdfBytes = await renderCertificatePdfBuffer({
+    const chromiumPdf = await renderCertificateChromiumPdfBuffer({
       template,
       placeholders,
       verifyUrl,
-    });
+    }).catch(() => null);
+
+    const pdfBytes =
+      chromiumPdf ??
+      (await renderCertificatePdfBuffer({
+        template,
+        placeholders,
+        verifyUrl,
+      }));
 
     const filename = buildCertificateDownloadFilename({
       instituteName: placeholders.institute_name || cert.instituteName,
