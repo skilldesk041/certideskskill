@@ -79,6 +79,17 @@ export async function listCertificateTemplates(): Promise<CertificateTemplateRec
   });
 }
 
+export async function getActiveCertificateTemplate(): Promise<CertificateTemplateRecord> {
+  const snap = await certTemplatesCol().where("status", "==", "published").get();
+  if (!snap.empty) {
+    const published = snap.docs
+      .map((d) => d.data())
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    if (published[0]) return published[0];
+  }
+  return buildDefaultCertificateTemplate();
+}
+
 export async function getCertificateTemplateById(
   templateId: string
 ): Promise<CertificateTemplateRecord> {

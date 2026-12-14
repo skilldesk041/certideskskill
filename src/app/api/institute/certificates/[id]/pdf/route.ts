@@ -4,7 +4,10 @@ import { institutesCollection, studentsCollection } from "@/lib/firebase/firesto
 import { getServerEnv } from "@/config/env.server";
 import { requireSessionUser } from "@/lib/security/session";
 import { resolveAuthorizedInstitute } from "@/lib/security/tenant";
-import { getCertificateTemplateById } from "@/services/template-studio.service";
+import {
+  getActiveCertificateTemplate,
+  getCertificateTemplateById,
+} from "@/services/template-studio.service";
 import {
   renderBulkCertificatesPdfBuffer,
   renderCertificatePdfBuffer,
@@ -154,9 +157,7 @@ export async function GET(
       }
     }
 
-    const template = await getCertificateTemplateById(
-      cert.templateId || "TPL_CERT_SBCI_NAVY_GOLD"
-    );
+    const template = await getActiveCertificateTemplate();
     const placeholders = await buildPlaceholdersForCert(cert, db);
     const verifyUrl = `${baseUrl}/verify/${cert.verificationId}`;
 
