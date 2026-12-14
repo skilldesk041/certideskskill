@@ -251,7 +251,13 @@ export function renderCertificateElementHtml(params: {
       imgUrl &&
       (imgUrl.startsWith("http") || imgUrl.startsWith("data:") || imgUrl.startsWith("/"))
     ) {
-      return `<div style="${baseBoxStyle}display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:4px;border:1.5px solid ${escapeHtml(goldHex)};"><img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(el.label)}" style="width:100%;height:100%;object-fit:cover;" /></div>`;
+      const isStudentPhoto =
+        el.content.includes("student_photo") || el.label.toLowerCase().includes("photo");
+      const borderCss = el.borderColorHex
+        ? `border:1.5px solid ${escapeHtml(el.borderColorHex)};`
+        : "";
+      const fitCss = isStudentPhoto ? "object-fit:cover;" : "object-fit:contain;";
+      return `<div style="${baseBoxStyle}display:flex;align-items:center;justify-content:center;overflow:hidden;background:transparent;${borderCss}"><img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(el.label)}" style="width:100%;height:100%;${fitCss}" /></div>`;
     }
     if (el.content.includes("institute_logo")) {
       return `<div style="${baseBoxStyle}">${renderDefaultLogoSvg(navyHex, goldHex)}</div>`;
