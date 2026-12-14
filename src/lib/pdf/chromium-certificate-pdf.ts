@@ -1,6 +1,5 @@
 import fs from "node:fs";
 import QRCode from "qrcode";
-import { chromium } from "playwright-core";
 import { buildCertificateDocumentHtml } from "@/lib/pdf/certificate-html";
 import type { CertificatePlaceholderValues } from "@/lib/pdf/certificate-placeholders";
 import type { CertificateTemplateRecord } from "@/types/templates";
@@ -57,6 +56,7 @@ export async function renderCertificateChromiumPdfBuffer(params: {
     qrDataUrl,
   });
 
+  const { chromium } = await import("playwright-core");
   const browser = await chromium.launch({
     executablePath,
     headless: true,
