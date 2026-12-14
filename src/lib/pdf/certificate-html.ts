@@ -182,11 +182,11 @@ function computeResponsiveFontPt(
 ): number {
   const base = el.fontSizePt;
   if (el.content.includes("{{student_name}}")) {
-    if (resolvedText.length > 30) return Math.max(18, base * 0.68);
-    if (resolvedText.length > 22) return Math.max(22, base * 0.82);
+    if (resolvedText.length > 30) return Math.min(base, Math.max(10, base * 0.68));
+    if (resolvedText.length > 22) return Math.min(base, Math.max(10, base * 0.82));
   }
   if (el.content.includes("{{course_full_name}}") && resolvedText.length > 52) {
-    return Math.max(9.5, base * 0.85);
+    return Math.min(base, Math.max(8, base * 0.85));
   }
   return base;
 }

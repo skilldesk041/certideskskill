@@ -1470,7 +1470,7 @@ export function CertificateStudioClient({
 
         {/* Right Studio Control & Inspector Tabs (Cols 4) */}
         <div className="space-y-3 lg:col-span-4">
-          <Card className="overflow-hidden">
+          <Card className="overflow-visible">
             {/* Tab Navigation Header */}
             <div className="border-border bg-surface/50 grid grid-cols-4 border-b p-1 text-xs">
               <button
