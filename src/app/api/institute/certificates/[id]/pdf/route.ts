@@ -21,6 +21,9 @@ import { validateCertificateBeforeExport } from "@/lib/pdf/certificate-validatio
 import { handleApiError, jsonError } from "@/lib/utils/api-response";
 import type { CertificateRecord, CourseRecord } from "@/types/academic";
 
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
 async function buildPlaceholdersForCert(
   cert: CertificateRecord,
   db: FirebaseFirestore.Firestore

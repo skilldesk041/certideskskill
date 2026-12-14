@@ -26,7 +26,23 @@ export async function renderCertificateChromiumPdfBuffer(params: {
   placeholders: CertificatePlaceholderValues;
   verifyUrl: string;
 }): Promise<Uint8Array | null> {
-  const executablePath = findChromiumExecutable();
+  let executablePath = findChromiumExecutable();
+  let launchArgs = [
+    "--no-sandbox",
+    "--disable-setuid-sandbox",
+    "--disable-dev-shm-usage",
+  ];
+
+  if (!executablePath) {
+    try {
+      const sparticuz = (await import("@sparticuz/chromium")).default;
+      executablePath = await sparticuz.executablePath();
+      launchArgs = [...sparticuz.args, "--no-sandbox", "--disable-setuid-sandbox"];
+    } catch {
+      return null;
+    }
+  }
+
   if (!executablePath) {
     return null;
   }
@@ -44,7 +60,7 @@ export async function renderCertificateChromiumPdfBuffer(params: {
   const browser = await chromium.launch({
     executablePath,
     headless: true,
-    args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage"],
+    args: launchArgs,
   });
 
   try {
