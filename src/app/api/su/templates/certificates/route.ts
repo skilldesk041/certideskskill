@@ -62,6 +62,9 @@ const saveSchema = z.object({
       zIndex: z.number().optional(),
       locked: z.boolean().optional(),
       visible: z.boolean().optional(),
+      rotationDeg: z.number().min(-360).max(360).optional(),
+      opacity: z.number().min(0).max(1).optional(),
+      borderRadiusPx: z.number().min(0).max(500).optional(),
     })
   ),
 });

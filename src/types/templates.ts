@@ -57,6 +57,9 @@ export interface CertificateTemplateElement {
   zIndex?: number | undefined;
   locked?: boolean | undefined;
   visible?: boolean | undefined;
+  rotationDeg?: number | undefined;
+  opacity?: number | undefined;
+  borderRadiusPx?: number | undefined;
 }
 
 export type CertificatePresetKey =
