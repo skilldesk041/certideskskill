@@ -162,11 +162,30 @@ export async function revokeCertificate(
 export async function getCertificateByVerificationId(
   verificationId: string
 ): Promise<CertificateRecord | null> {
-  const snap = await certificatesCol()
-    .where("verificationId", "==", verificationId.trim().toUpperCase())
+  const trimmed = verificationId.trim();
+  if (!trimmed) return null;
+
+  const exactSnap = await certificatesCol()
+    .where("verificationId", "==", trimmed)
     .limit(1)
     .get();
-  return snap.docs[0]?.data() ?? null;
+  if (exactSnap.docs[0]?.data()) {
+    return exactSnap.docs[0].data();
+  }
+
+  const upper = trimmed.toUpperCase();
+  if (upper !== trimmed) {
+    const upperSnap = await certificatesCol()
+      .where("verificationId", "==", upper)
+      .limit(1)
+      .get();
+    if (upperSnap.docs[0]?.data()) {
+      return upperSnap.docs[0].data();
+    }
+  }
+
+  const docSnap = await certificatesCol().doc(trimmed).get();
+  return docSnap.exists ? (docSnap.data() ?? null) : null;
 }
 
 export async function listStudentOwnCertificates(
