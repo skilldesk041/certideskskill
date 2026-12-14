@@ -84,7 +84,7 @@ export async function getActiveCertificateTemplate(): Promise<CertificateTemplat
   if (!snap.empty) {
     const published = snap.docs
       .map((d) => d.data())
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      .sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
     if (published[0]) return published[0];
   }
   return buildDefaultCertificateTemplate();
@@ -193,7 +193,7 @@ export async function getActiveMarksheetTemplate(): Promise<MarksheetTemplateRec
   if (!snap.empty) {
     const published = snap.docs
       .map((d) => d.data())
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      .sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
     if (published[0]) return published[0];
   }
   return buildDefaultMarksheetTemplate();
