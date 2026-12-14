@@ -1662,6 +1662,45 @@ export function CertificateStudioClient({
                           })
                         }
                       />
+                      <Input
+                        label="Rotation (°)"
+                        type="number"
+                        min={-360}
+                        max={360}
+                        step="1"
+                        value={String(selectedEl.rotationDeg ?? 0)}
+                        onChange={(e) =>
+                          updateElement(selectedEl.id, {
+                            rotationDeg: Number(e.target.value),
+                          })
+                        }
+                      />
+                      <Input
+                        label="Opacity (0-1)"
+                        type="number"
+                        min={0}
+                        max={1}
+                        step="0.05"
+                        value={String(selectedEl.opacity ?? 1)}
+                        onChange={(e) =>
+                          updateElement(selectedEl.id, {
+                            opacity: Number(e.target.value),
+                          })
+                        }
+                      />
+                      <Input
+                        label="Radius (px)"
+                        type="number"
+                        min={0}
+                        max={500}
+                        step="1"
+                        value={String(selectedEl.borderRadiusPx ?? 0)}
+                        onChange={(e) =>
+                          updateElement(selectedEl.id, {
+                            borderRadiusPx: Number(e.target.value),
+                          })
+                        }
+                      />
                     </div>
 
                     {/* Typography Grid */}
