@@ -60,3 +60,17 @@ export async function PATCH(
     return handleApiError(error);
   }
 }
+
+export async function DELETE(
+  _request: NextRequest,
+  context: { params: Promise<{ uid: string }> }
+) {
+  try {
+    const actor = await requireSessionUser("institute");
+    const { uid } = await context.params;
+    const staff = await toggleStaffAccountStatus(actor, uid, true);
+    return jsonOk({ staff, archived: true });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
