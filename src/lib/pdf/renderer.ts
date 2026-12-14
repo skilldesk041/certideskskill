@@ -307,7 +307,42 @@ export async function renderCertificatePdfBuffer(params: {
     }
 
     if (el.type === "image") {
-      if (!el.content.includes("institute_logo")) {
+      const rawSrc = resolveApprovedPlaceholders(el.content, placeholders).trim();
+      let embedded = false;
+      try {
+        let imgBytes: Uint8Array | null = null;
+        let isPng = false;
+        if (rawSrc.startsWith("data:image/")) {
+          const commaIdx = rawSrc.indexOf(",");
+          if (commaIdx !== -1) {
+            const header = rawSrc.slice(0, commaIdx).toLowerCase();
+            isPng = header.includes("image/png");
+            imgBytes = Buffer.from(rawSrc.slice(commaIdx + 1), "base64");
+          }
+        } else if (rawSrc.startsWith("https://") || rawSrc.startsWith("http://")) {
+          const res = await fetch(rawSrc);
+          if (res.ok) {
+            const ct = (res.headers.get("content-type") ?? "").toLowerCase();
+            isPng = ct.includes("png") || rawSrc.toLowerCase().endsWith(".png");
+            imgBytes = new Uint8Array(await res.arrayBuffer());
+          }
+        }
+        if (imgBytes && imgBytes.byteLength > 0) {
+          const pdfImg = isPng
+            ? await pdfDoc.embedPng(imgBytes).catch(() => pdfDoc.embedJpg(imgBytes!))
+            : await pdfDoc.embedJpg(imgBytes).catch(() => pdfDoc.embedPng(imgBytes!));
+          page.drawImage(pdfImg, {
+            x: xPt,
+            y: pageHeightPt - yPtTop - heightPt,
+            width: widthPt,
+            height: heightPt,
+          });
+          embedded = true;
+        }
+      } catch {
+        // Fallback below if image cannot be embedded
+      }
+      if (!embedded && !el.content.includes("institute_logo")) {
         page.drawLine({
           start: { x: xPt, y: pageHeightPt - yPtTop - heightPt + 2 },
           end: { x: xPt + widthPt, y: pageHeightPt - yPtTop - heightPt + 2 },

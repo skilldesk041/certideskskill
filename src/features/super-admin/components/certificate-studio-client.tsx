@@ -726,7 +726,10 @@ export function CertificateStudioClient({
           return;
         }
         ctx.drawImage(img, 0, 0, width, height);
-        const compressed = canvas.toDataURL("image/webp", 0.82);
+        const compressed =
+          file.type === "image/png"
+            ? canvas.toDataURL("image/png")
+            : canvas.toDataURL("image/jpeg", 0.85);
         addElement("image", compressed, file.name.replace(/\.[^.]+$/, ""));
         setMessage(`Added image "${file.name}" to canvas.`);
       };
