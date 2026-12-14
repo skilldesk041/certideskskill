@@ -209,7 +209,10 @@ export function renderCertificateElementHtml(params: {
   const fontCss = mapFontFamilyCss(el.fontFamily);
   const resolved = resolveApprovedPlaceholders(el.content, placeholders);
 
-  const baseBoxStyle = `position:absolute;left:${left};top:${top};width:${width};height:${height};z-index:${zIndex};box-sizing:border-box;`;
+  const rotation = el.rotationDeg ?? 0;
+  const opacity = el.opacity ?? 1;
+  const radius = el.borderRadiusPx ?? 0;
+  const baseBoxStyle = `position:absolute;left:${left};top:${top};width:${width};height:${height};z-index:${zIndex};box-sizing:border-box;${rotation ? `transform:rotate(${rotation}deg);` : ""}${opacity !== 1 ? `opacity:${opacity};` : ""}${radius ? `border-radius:${radius}px;overflow:hidden;` : ""}`;
 
   if (el.type === "divider") {
     return `
