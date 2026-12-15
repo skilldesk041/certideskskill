@@ -1,7 +1,10 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { requireSessionUser } from "@/lib/security/session";
-import { refundInstituteFee } from "@/services/institute-finance.service";
+import {
+  getInstituteFinanceOverview,
+  refundInstituteFee,
+} from "@/services/institute-finance.service";
 import { handleApiError, jsonError, jsonOk } from "@/lib/utils/api-response";
 
 const refundSchema = z.object({
@@ -10,6 +13,20 @@ const refundSchema = z.object({
   reason: z.string().trim().min(5).max(200),
   method: z.enum(["cash", "upi", "bank_transfer", "card", "razorpay", "other"]),
 });
+
+export async function GET(request: NextRequest) {
+  try {
+    const actor = await requireSessionUser();
+    const studentId = request.nextUrl.searchParams.get("studentId")?.trim();
+    const overview = await getInstituteFinanceOverview(actor);
+    const payments = studentId
+      ? overview.payments.filter((p) => p.studentId === studentId)
+      : overview.payments;
+    return jsonOk({ payments });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
 
 export async function POST(request: NextRequest) {
   try {

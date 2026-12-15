@@ -2,20 +2,64 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, CheckCircle2, Trash2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Search, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDeleteModal } from "@/components/ui/confirm-delete-modal";
-import type { FeePaymentRecord } from "@/types/academic";
+import type { FeePaymentRecord, StudentFeePlanRecord } from "@/types/academic";
 
 export function FeeTransactionsClient({
   initialPayments,
+  plans = [],
 }: {
   initialPayments: FeePaymentRecord[];
+  plans?: StudentFeePlanRecord[];
 }) {
   const router = useRouter();
   const [payments, setPayments] = React.useState(initialPayments);
+  const [search, setSearch] = React.useState("");
+  const [methodFilter, setMethodFilter] = React.useState("all");
+  const [statusFilter, setStatusFilter] = React.useState("all");
+  const [dateFrom, setDateFrom] = React.useState("");
+  const [dateTo, setDateTo] = React.useState("");
+  const [page, setPage] = React.useState(1);
+  const pageSize = 15;
+
+  const planById = React.useMemo(() => {
+    const map = new Map<string, StudentFeePlanRecord>();
+    for (const plan of plans) map.set(plan.id, plan);
+    return map;
+  }, [plans]);
+
+  const filteredPayments = React.useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return payments.filter((p) => {
+      const plan = planById.get(p.feePlanId);
+      const st = p.status ?? "posted";
+      if (methodFilter !== "all" && p.paymentMode !== methodFilter) return false;
+      if (statusFilter !== "all" && st !== statusFilter) return false;
+      const pDate = (p.paidAt || p.createdAt || "").slice(0, 10);
+      if (dateFrom && pDate < dateFrom) return false;
+      if (dateTo && pDate > dateTo) return false;
+      if (!q) return true;
+      return (
+        p.id.toLowerCase().includes(q) ||
+        p.studentName.toLowerCase().includes(q) ||
+        p.studentId.toLowerCase().includes(q) ||
+        (plan?.studentCode ?? "").toLowerCase().includes(q) ||
+        (plan?.courseName ?? "").toLowerCase().includes(q) ||
+        (p.receiptNo ?? "").toLowerCase().includes(q)
+      );
+    });
+  }, [payments, planById, search, methodFilter, statusFilter, dateFrom, dateTo]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredPayments.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const pagedPayments = filteredPayments.slice(
+    (safePage - 1) * pageSize,
+    safePage * pageSize
+  );
   const [deleteTarget, setDeleteTarget] = React.useState<FeePaymentRecord | null>(null);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -87,6 +131,75 @@ export function FeeTransactionsClient({
           <CardTitle>Fee Transactions ({payments.length})</CardTitle>
         </CardHeader>
         <CardContent>
+          <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="relative lg:col-span-2">
+              <Search
+                className="text-muted pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2"
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="Search student name, ID, code, course, or TXN ID..."
+                className="border-border bg-surface text-foreground placeholder:text-muted focus:border-primary w-full rounded-lg border py-2 pr-3 pl-8 text-xs focus:outline-none"
+              />
+            </div>
+            <select
+              value={methodFilter}
+              onChange={(e) => {
+                setMethodFilter(e.target.value);
+                setPage(1);
+              }}
+              aria-label="Filter by payment method"
+              className="border-border bg-surface text-foreground focus:border-primary rounded-lg border px-3 py-2 text-xs focus:outline-none"
+            >
+              <option value="all">All Methods</option>
+              <option value="cash">Cash</option>
+              <option value="upi">UPI</option>
+              <option value="bank_transfer">Bank Transfer</option>
+              <option value="card">Card</option>
+            </select>
+            <select
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
+                setPage(1);
+              }}
+              aria-label="Filter by status"
+              className="border-border bg-surface text-foreground focus:border-primary rounded-lg border px-3 py-2 text-xs focus:outline-none"
+            >
+              <option value="all">All Statuses</option>
+              <option value="posted">Posted</option>
+              <option value="reversed">Reversed</option>
+            </select>
+            <div className="flex gap-2">
+              <input
+                type="date"
+                value={dateFrom}
+                onChange={(e) => {
+                  setDateFrom(e.target.value);
+                  setPage(1);
+                }}
+                aria-label="From date"
+                className="border-border bg-surface text-foreground w-full rounded-lg border px-2 py-2 text-xs focus:outline-none"
+              />
+              <input
+                type="date"
+                value={dateTo}
+                onChange={(e) => {
+                  setDateTo(e.target.value);
+                  setPage(1);
+                }}
+                aria-label="To date"
+                className="border-border bg-surface text-foreground w-full rounded-lg border px-2 py-2 text-xs focus:outline-none"
+              />
+            </div>
+          </div>
+
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="border-border bg-surface text-muted border-b">
@@ -102,19 +215,28 @@ export function FeeTransactionsClient({
                 </tr>
               </thead>
               <tbody className="divide-border divide-y">
-                {payments.length === 0 ? (
+                {pagedPayments.length === 0 ? (
                   <tr>
                     <td colSpan={8} className="text-muted px-3 py-6 text-center">
-                      No fee transactions recorded yet.
+                      No matching fee transactions found.
                     </td>
                   </tr>
                 ) : (
-                  payments.map((p) => {
+                  pagedPayments.map((p) => {
                     const isReversed = p.status === "reversed";
+                    const plan = planById.get(p.feePlanId);
                     return (
                       <tr key={p.id}>
                         <td className="px-3 py-2.5 font-mono">{p.id}</td>
-                        <td className="px-3 py-2.5 font-medium">{p.studentName}</td>
+                        <td className="px-3 py-2.5">
+                          <p className="font-medium">{p.studentName}</p>
+                          {(plan?.studentCode || plan?.courseName) && (
+                            <p className="text-muted text-[11px]">
+                              {plan?.studentCode}
+                              {plan?.courseName ? ` · ${plan.courseName}` : ""}
+                            </p>
+                          )}
+                        </td>
                         <td className="px-3 py-2.5">
                           <Badge variant="outline">{p.paymentMode.toUpperCase()}</Badge>
                         </td>

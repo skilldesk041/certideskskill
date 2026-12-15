@@ -9,7 +9,7 @@ import {
 } from "./certificate-placeholders";
 
 export const CERTIFICATE_GOOGLE_FONTS_CSS =
-  "https://fonts.googleapis.com/css2?family=Allura&family=Cinzel+Decorative:wght@700;900&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600;1,700&family=Great+Vibes&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Montserrat:wght@500;600;700;800&display=swap";
+  "https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@600;700;800&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600;1,700&family=Crimson+Text:ital,wght@0,600;0,700;1,600&family=Dancing+Script:wght@600;700&family=EB+Garamond:ital,wght@0,600;0,700;1,600&family=Great+Vibes&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Lora:ital,wght@0,500;0,700;1,500&family=Merriweather:ital,wght@0,400;0,700;1,400&family=Montserrat:wght@500;600;700;800&family=Open+Sans:wght@400;600;700&family=PT+Serif:ital,wght@0,400;0,700;1,400&family=Pinyon+Script&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Poppins:wght@500;600;700&family=Roboto:wght@400;500;700&family=Tangerine:wght@700&display=swap";
 
 function escapeHtml(raw: string): string {
   return raw
@@ -20,16 +20,49 @@ function escapeHtml(raw: string): string {
     .replace(/'/g, "&#39;");
 }
 
-export function mapFontFamilyCss(family: TemplateFontFamily): string {
+export function mapFontFamilyCss(
+  family: TemplateFontFamily,
+  customFontName?: string
+): string {
   switch (family) {
+    case "Custom":
+      return customFontName ? `'${customFontName}', Georgia, serif` : "Georgia, serif";
     case "Cinzel Decorative":
       return "'Cinzel Decorative', 'Cormorant Garamond', Georgia, serif";
+    case "Cinzel":
+      return "'Cinzel', Georgia, serif";
     case "Cormorant Garamond":
       return "'Cormorant Garamond', Georgia, serif";
+    case "Playfair Display":
+      return "'Playfair Display', Georgia, serif";
+    case "Merriweather":
+      return "'Merriweather', Georgia, serif";
+    case "Lora":
+      return "'Lora', Georgia, serif";
+    case "EB Garamond":
+      return "'EB Garamond', Georgia, serif";
+    case "PT Serif":
+      return "'PT Serif', Georgia, serif";
+    case "Crimson Text":
+      return "'Crimson Text', Georgia, serif";
     case "Great Vibes":
       return "'Great Vibes', 'Allura', cursive";
     case "Allura":
       return "'Allura', 'Great Vibes', cursive";
+    case "Pinyon Script":
+      return "'Pinyon Script', 'Great Vibes', cursive";
+    case "Alex Brush":
+      return "'Alex Brush', 'Great Vibes', cursive";
+    case "Tangerine":
+      return "'Tangerine', cursive";
+    case "Dancing Script":
+      return "'Dancing Script', cursive";
+    case "Poppins":
+      return "'Poppins', 'Montserrat', sans-serif";
+    case "Roboto":
+      return "'Roboto', Arial, sans-serif";
+    case "Open Sans":
+      return "'Open Sans', Arial, sans-serif";
     case "Montserrat":
       return "'Montserrat', 'Helvetica Neue', Arial, sans-serif";
     case "Libre Baskerville":
@@ -76,15 +109,16 @@ function renderSvgCornerDecorations(navyHex: string, goldHex: string): string {
   </svg>`;
 }
 
-function renderSvgGuillocheBg(): string {
+function renderSvgGuillocheBg(isDark = false): string {
+  const stroke = isDark ? "rgba(245, 222, 131, 0.14)" : "#E8EDF5";
   return `
   <svg viewBox="0 0 297 210" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;opacity:0.42;">
-    <path d="M 0 55 Q 75 25, 150 55 T 297 55" fill="none" stroke="#E8EDF5" stroke-width="0.6"/>
-    <path d="M 0 62 Q 75 32, 150 62 T 297 62" fill="none" stroke="#E8EDF5" stroke-width="0.6"/>
-    <path d="M 0 69 Q 75 39, 150 69 T 297 69" fill="none" stroke="#E8EDF5" stroke-width="0.6"/>
-    <path d="M 0 142 Q 75 172, 150 142 T 297 142" fill="none" stroke="#E8EDF5" stroke-width="0.6"/>
-    <path d="M 0 149 Q 75 179, 150 149 T 297 149" fill="none" stroke="#E8EDF5" stroke-width="0.6"/>
-    <path d="M 0 156 Q 75 186, 150 156 T 297 156" fill="none" stroke="#E8EDF5" stroke-width="0.6"/>
+    <path d="M 0 55 Q 75 25, 150 55 T 297 55" fill="none" stroke="${stroke}" stroke-width="0.6"/>
+    <path d="M 0 62 Q 75 32, 150 62 T 297 62" fill="none" stroke="${stroke}" stroke-width="0.6"/>
+    <path d="M 0 69 Q 75 39, 150 69 T 297 69" fill="none" stroke="${stroke}" stroke-width="0.6"/>
+    <path d="M 0 142 Q 75 172, 150 142 T 297 142" fill="none" stroke="${stroke}" stroke-width="0.6"/>
+    <path d="M 0 149 Q 75 179, 150 149 T 297 149" fill="none" stroke="${stroke}" stroke-width="0.6"/>
+    <path d="M 0 156 Q 75 186, 150 156 T 297 156" fill="none" stroke="${stroke}" stroke-width="0.6"/>
   </svg>`;
 }
 
@@ -148,11 +182,11 @@ function computeResponsiveFontPt(
 ): number {
   const base = el.fontSizePt;
   if (el.content.includes("{{student_name}}")) {
-    if (resolvedText.length > 30) return Math.max(18, base * 0.68);
-    if (resolvedText.length > 22) return Math.max(22, base * 0.82);
+    if (resolvedText.length > 30) return Math.min(base, Math.max(10, base * 0.68));
+    if (resolvedText.length > 22) return Math.min(base, Math.max(10, base * 0.82));
   }
   if (el.content.includes("{{course_full_name}}") && resolvedText.length > 52) {
-    return Math.max(9.5, base * 0.85);
+    return Math.min(base, Math.max(8, base * 0.85));
   }
   return base;
 }
@@ -175,7 +209,10 @@ export function renderCertificateElementHtml(params: {
   const fontCss = mapFontFamilyCss(el.fontFamily);
   const resolved = resolveApprovedPlaceholders(el.content, placeholders);
 
-  const baseBoxStyle = `position:absolute;left:${left};top:${top};width:${width};height:${height};z-index:${zIndex};box-sizing:border-box;`;
+  const rotation = el.rotationDeg ?? 0;
+  const opacity = el.opacity ?? 1;
+  const radius = el.borderRadiusPx ?? 0;
+  const baseBoxStyle = `position:absolute;left:${left};top:${top};width:${width};height:${height};z-index:${zIndex};box-sizing:border-box;${rotation ? `transform:rotate(${rotation}deg);` : ""}${opacity !== 1 ? `opacity:${opacity};` : ""}${radius ? `border-radius:${radius}px;overflow:hidden;` : ""}`;
 
   if (el.type === "divider") {
     return `
@@ -214,10 +251,28 @@ export function renderCertificateElementHtml(params: {
       imgUrl &&
       (imgUrl.startsWith("http") || imgUrl.startsWith("data:") || imgUrl.startsWith("/"))
     ) {
-      return `<div style="${baseBoxStyle}display:flex;align-items:center;justify-content:center;"><img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(el.label)}" style="max-width:100%;max-height:100%;object-fit:contain;" /></div>`;
+      const isStudentPhoto =
+        el.content.includes("student_photo") || el.label.toLowerCase().includes("photo");
+      const borderCss = el.borderColorHex
+        ? `border:1.5px solid ${escapeHtml(el.borderColorHex)};`
+        : "";
+      const fitCss = isStudentPhoto ? "object-fit:cover;" : "object-fit:contain;";
+      return `<div style="${baseBoxStyle}display:flex;align-items:center;justify-content:center;overflow:hidden;background:transparent;${borderCss}"><img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(el.label)}" style="width:100%;height:100%;${fitCss}" /></div>`;
     }
     if (el.content.includes("institute_logo")) {
       return `<div style="${baseBoxStyle}">${renderDefaultLogoSvg(navyHex, goldHex)}</div>`;
+    }
+    if (
+      el.content.includes("student_photo") ||
+      el.label.toLowerCase().includes("photo")
+    ) {
+      return `<div style="${baseBoxStyle}display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(241,245,249,0.9);border:1.5px solid ${escapeHtml(goldHex)};border-radius:4px;box-shadow:inset 0 0 4px rgba(0,0,0,0.06);">
+        <svg viewBox="0 0 24 24" style="width:45%;height:45%;fill:none;stroke:${escapeHtml(navyHex)};stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+          <circle cx="12" cy="7" r="4"></circle>
+        </svg>
+        <span style="font-size:5.5pt;font-family:'Montserrat',sans-serif;font-weight:700;color:${escapeHtml(navyHex)};margin-top:1mm;letter-spacing:0.4px;">PHOTO</span>
+      </div>`;
     }
     return `<div style="${baseBoxStyle}border-bottom:1px solid #334155;"></div>`;
   }
@@ -256,6 +311,41 @@ export function renderCertificateElementHtml(params: {
     </div>`;
   }
 
+  if (el.type === "marks_table") {
+    return `
+    <div style="${baseBoxStyle}overflow:hidden;">
+      <table style="width:100%;border-collapse:collapse;font-family:${fontCss};font-size:${Math.max(7, el.fontSizePt - 2)}pt;color:${escapeHtml(el.colorHex)};">
+        <thead>
+          <tr style="background:${escapeHtml(el.backgroundColorHex || "#f1f5f9")};">
+            <th style="border:1px solid ${escapeHtml(el.borderColorHex || "#475569")};padding:1.2mm 2mm;text-align:left;">SUBJECTS OFFERED</th>
+            <th colspan="3" style="border:1px solid ${escapeHtml(el.borderColorHex || "#475569")};padding:1.2mm 1mm;text-align:center;">FULL MARKS</th>
+            <th colspan="3" style="border:1px solid ${escapeHtml(el.borderColorHex || "#475569")};padding:1.2mm 1mm;text-align:center;">MARKS OBTAINED</th>
+          </tr>
+          <tr style="background:#f8fafc;font-size:${Math.max(6.5, el.fontSizePt - 3)}pt;">
+            <th style="border:1px solid ${escapeHtml(el.borderColorHex || "#475569")};padding:0.8mm 2mm;"></th>
+            <th style="border:1px solid ${escapeHtml(el.borderColorHex || "#475569")};padding:0.8mm 1mm;text-align:center;">TH</th>
+            <th style="border:1px solid ${escapeHtml(el.borderColorHex || "#475569")};padding:0.8mm 1mm;text-align:center;">LAB</th>
+            <th style="border:1px solid ${escapeHtml(el.borderColorHex || "#475569")};padding:0.8mm 1mm;text-align:center;">TOT</th>
+            <th style="border:1px solid ${escapeHtml(el.borderColorHex || "#475569")};padding:0.8mm 1mm;text-align:center;">TH</th>
+            <th style="border:1px solid ${escapeHtml(el.borderColorHex || "#475569")};padding:0.8mm 1mm;text-align:center;">LAB</th>
+            <th style="border:1px solid ${escapeHtml(el.borderColorHex || "#475569")};padding:0.8mm 1mm;text-align:center;">TOT</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="border:1px solid ${escapeHtml(el.borderColorHex || "#475569")};padding:1.2mm 2mm;">{{marks_table_rows}}</td>
+            <td style="border:1px solid ${escapeHtml(el.borderColorHex || "#475569")};padding:1.2mm 1mm;text-align:center;">60</td>
+            <td style="border:1px solid ${escapeHtml(el.borderColorHex || "#475569")};padding:1.2mm 1mm;text-align:center;">40</td>
+            <td style="border:1px solid ${escapeHtml(el.borderColorHex || "#475569")};padding:1.2mm 1mm;text-align:center;">100</td>
+            <td style="border:1px solid ${escapeHtml(el.borderColorHex || "#475569")};padding:1.2mm 1mm;text-align:center;">52</td>
+            <td style="border:1px solid ${escapeHtml(el.borderColorHex || "#475569")};padding:1.2mm 1mm;text-align:center;">33</td>
+            <td style="border:1px solid ${escapeHtml(el.borderColorHex || "#475569")};padding:1.2mm 1mm;text-align:center;">85</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>`;
+  }
+
   const effectiveFontPt = computeResponsiveFontPt(el, resolved);
   return `
   <div style="${baseBoxStyle}display:flex;align-items:center;justify-content:${el.align === "left" ? "flex-start" : el.align === "right" ? "flex-end" : "center"};text-align:${el.align};color:${escapeHtml(el.colorHex)};font-family:${fontCss};font-size:${effectiveFontPt}pt;font-weight:${el.fontWeight === "bold" ? 700 : 400};font-style:${el.fontStyle ?? "normal"};line-height:1.28;overflow:hidden;word-break:break-word;">
@@ -272,7 +362,31 @@ export function buildCertificateCanvasInnerHtml(params: {
   const navyHex = template.secondaryColorHex || "#0C2340";
   const goldHex = template.accentColorHex || "#D4AF37";
 
-  const guilloche = template.showGuillocheBg !== false ? renderSvgGuillocheBg() : "";
+  const isDarkBg =
+    template.backgroundColorHex?.toLowerCase().startsWith("#0") ||
+    template.backgroundColorHex?.toLowerCase().startsWith("#1");
+  const guilloche =
+    template.showGuillocheBg !== false ? renderSvgGuillocheBg(isDarkBg) : "";
+
+  const resolvedWatermarkText = (template.watermarkText ?? "")
+    .replace(
+      /\{\{\s*(institute_name|instituteName)\s*\}\}/gi,
+      params.placeholders.institute_name || ""
+    )
+    .trim();
+
+  const watermarkHtml = resolvedWatermarkText
+    ? `
+    <div style="position:absolute;inset:-40mm;display:grid;grid-template-columns:repeat(3,1fr);gap:18mm 14mm;align-items:center;justify-items:center;transform:rotate(-26deg);pointer-events:none;z-index:1;overflow:hidden;">
+      ${Array.from({ length: 18 })
+        .map(
+          () =>
+            `<div style="font-family:'Montserrat',sans-serif;font-size:13pt;font-weight:800;letter-spacing:3px;text-transform:uppercase;color:${isDarkBg ? "#FFFFFF" : navyHex};opacity:${template.watermarkOpacity ?? 0.055};white-space:nowrap;user-select:none;">${escapeHtml(resolvedWatermarkText)}</div>`
+        )
+        .join("")}
+    </div>`
+    : "";
+
   const corners =
     template.showCornerDecorations !== false
       ? renderSvgCornerDecorations(navyHex, goldHex)
@@ -300,6 +414,7 @@ export function buildCertificateCanvasInnerHtml(params: {
   return `
   <div class="certidesk-a4-canvas" style="position:relative;width:${template.widthMm}mm;height:${template.heightMm}mm;background:${escapeHtml(template.backgroundColorHex)};overflow:hidden;box-sizing:border-box;">
     ${guilloche}
+    ${watermarkHtml}
     ${doubleGoldBorder}
     ${corners}
     ${elementsHtml}

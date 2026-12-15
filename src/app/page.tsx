@@ -20,6 +20,7 @@ import { WorkflowSection } from "@/components/marketing/workflow-section";
 import { ModuleSpotlightSection } from "@/components/marketing/module-spotlight-section";
 import { ProductPreviewSection } from "@/components/marketing/product-preview-section";
 import { SolutionsSection } from "@/components/marketing/solutions-section";
+import { ComparisonSection } from "@/components/marketing/comparison-section";
 import { PricingSection } from "@/components/marketing/pricing-section";
 import { FaqSection } from "@/components/marketing/faq-section";
 import { FinalCtaSection } from "@/components/marketing/final-cta-section";
@@ -81,6 +82,9 @@ export default async function HomePage() {
 
       {/* 13. Solutions for different institutes */}
       <SolutionsSection />
+
+      {/* 13.5 Why Institutes Switch (Comparison) */}
+      <ComparisonSection />
 
       {/* 14. Pricing */}
       <PricingSection plans={publicPlans} />

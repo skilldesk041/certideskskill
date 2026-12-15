@@ -4,11 +4,15 @@ import { institutesCollection, studentsCollection } from "@/lib/firebase/firesto
 import { getServerEnv } from "@/config/env.server";
 import { requireSessionUser } from "@/lib/security/session";
 import { resolveAuthorizedInstitute } from "@/lib/security/tenant";
-import { getCertificateTemplateById } from "@/services/template-studio.service";
+import {
+  getActiveCertificateTemplate,
+  getCertificateTemplateById,
+} from "@/services/template-studio.service";
 import {
   renderBulkCertificatesPdfBuffer,
   renderCertificatePdfBuffer,
 } from "@/lib/pdf/renderer";
+import { renderCertificateChromiumPdfBuffer } from "@/lib/pdf/chromium-certificate-pdf";
 import {
   buildCertificateDownloadFilename,
   type CertificatePlaceholderValues,
@@ -16,6 +20,9 @@ import {
 import { validateCertificateBeforeExport } from "@/lib/pdf/certificate-validation";
 import { handleApiError, jsonError } from "@/lib/utils/api-response";
 import type { CertificateRecord, CourseRecord } from "@/types/academic";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 async function buildPlaceholdersForCert(
   cert: CertificateRecord,
@@ -154,9 +161,7 @@ export async function GET(
       }
     }
 
-    const template = await getCertificateTemplateById(
-      cert.templateId || "TPL_CERT_SBCI_NAVY_GOLD"
-    );
+    const template = await getActiveCertificateTemplate();
     const placeholders = await buildPlaceholdersForCert(cert, db);
     const verifyUrl = `${baseUrl}/verify/${cert.verificationId}`;
 
@@ -169,11 +174,19 @@ export async function GET(
       return jsonError(400, "CERTIFICATE_VALIDATION_FAILED", validation.errors.join(" "));
     }
 
-    const pdfBytes = await renderCertificatePdfBuffer({
+    const chromiumPdf = await renderCertificateChromiumPdfBuffer({
       template,
       placeholders,
       verifyUrl,
-    });
+    }).catch(() => null);
+
+    const pdfBytes =
+      chromiumPdf ??
+      (await renderCertificatePdfBuffer({
+        template,
+        placeholders,
+        verifyUrl,
+      }));
 
     const filename = buildCertificateDownloadFilename({
       instituteName: placeholders.institute_name || cert.instituteName,

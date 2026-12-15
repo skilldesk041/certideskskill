@@ -32,10 +32,12 @@ export function FeeCollectClient({
   plans,
   accounts,
   students = [],
+  initialStudentId,
 }: {
   plans: StudentFeePlanRecord[];
   accounts: InstituteAccountRecord[];
   students?: FeeCollectStudentOption[];
+  initialStudentId?: string | undefined;
 }) {
   const router = useRouter();
   const [query, setQuery] = React.useState("");
@@ -96,6 +98,10 @@ export function FeeCollectClient({
   }, [unifiedOptions, query]);
 
   const [selectedKey, setSelectedKey] = React.useState(() => {
+    if (initialStudentId) {
+      const matched = unifiedOptions.find((o) => o.studentId === initialStudentId);
+      if (matched) return matched.key;
+    }
     const withDue = unifiedOptions.find((o) => o.plan && o.plan.pendingPaise > 0);
     return withDue?.key ?? unifiedOptions[0]?.key ?? "";
   });
@@ -151,7 +157,9 @@ export function FeeCollectClient({
   const [method, setMethod] = React.useState<FeePaymentMethod>("cash");
   const [feePeriodCustom, setFeePeriodCustom] = React.useState("Installment");
   const [reference, setReference] = React.useState("");
-  const [accountId, setAccountId] = React.useState(accounts[0]?.id ?? "");
+  const [accountId, setAccountId] = React.useState(
+    () => accounts.find((a) => a.accountType === "cash")?.id ?? accounts[0]?.id ?? ""
+  );
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [receipt, setReceipt] = React.useState<FeeReceiptRecord | null>(null);
@@ -260,6 +268,32 @@ export function FeeCollectClient({
     }
   };
 
+  const buildWhatsAppUrl = (rec: FeeReceiptRecord) => {
+    const rawPhone =
+      (selectedEntry as { phone?: string; studentMeta?: { phone?: string } } | undefined)
+        ?.studentMeta?.phone ||
+      (selectedEntry as { phone?: string } | undefined)?.phone ||
+      "";
+    const digits = rawPhone.replace(/\D/g, "");
+    const phoneWithCountry = digits.length === 10 ? `91${digits}` : digits;
+    const paidRupees = (rec.amountPaise / 100).toFixed(2);
+    const remainingRupees = (rec.remainingDuesPaise / 100).toFixed(2);
+    const msg = [
+      `*Fee Payment Receipt*`,
+      `Student: ${rec.studentName} (${rec.studentCode})`,
+      `Receipt No: ${rec.receiptNumber}`,
+      `Period: ${rec.feePeriod || "Installment"}`,
+      `Amount Paid: Rs. ${paidRupees}`,
+      `Payment Method: ${rec.paymentMethod.toUpperCase()}`,
+      `Remaining Balance: Rs. ${remainingRupees}`,
+      `Date: ${rec.issuedAt ? rec.issuedAt.slice(0, 10) : new Date().toISOString().slice(0, 10)}`,
+    ].join("\n");
+    const base = phoneWithCountry
+      ? `https://wa.me/${phoneWithCountry}`
+      : `https://wa.me/`;
+    return `${base}?text=${encodeURIComponent(msg)}`;
+  };
+
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
       <Card className="lg:col-span-8">
@@ -325,14 +359,19 @@ export function FeeCollectClient({
                     </span>
                   </div>
                 </div>
-                <Button
-                  type="button"
-                  fullWidth
-                  className="mt-5"
-                  onClick={() => setReceipt(null)}
-                >
-                  Done
-                </Button>
+                <div className="mt-5 flex flex-col gap-2">
+                  <a
+                    href={buildWhatsAppUrl(receipt)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex w-full items-center justify-center rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+                  >
+                    Send on WhatsApp
+                  </a>
+                  <Button type="button" fullWidth onClick={() => setReceipt(null)}>
+                    Done
+                  </Button>
+                </div>
               </div>
             </div>
           ) : null}
@@ -471,6 +510,7 @@ export function FeeCollectClient({
                       <tbody className="divide-border divide-y">
                         {unpaidInstallments.map((inst) => {
                           const checked = selectedInstallmentIndices.includes(inst.index);
+
                           return (
                             <tr
                               key={inst.index}

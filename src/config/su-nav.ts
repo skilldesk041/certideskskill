@@ -76,6 +76,7 @@ export const suNavGroups: SuNavGroup[] = [
     items: [
       { label: "Recharge & Promotions", href: "/su/recharge-plans", icon: "tag" },
       { label: "Plan Management", href: "/su/plans", icon: "layers" },
+      { label: "Default Courses", href: "/su/default-courses", icon: "tag" },
       { label: "Subscriptions", href: "/su/subscriptions", icon: "repeat" },
       { label: "Feature Entitlements", href: "/su/entitlements", icon: "sliders" },
       { label: "Pricing & Charges", href: "/su/pricing", icon: "tag" },
@@ -207,6 +208,60 @@ export const suNavGroups: SuNavGroup[] = [
     ],
   },
   {
+    title: "DATA INTEGRITY & CLEANUP",
+    items: [
+      { label: "Ghost Data Overview", href: "/su/data-integrity", icon: "database" },
+      { label: "Deep Scanner", href: "/su/data-integrity/scanner", icon: "activity" },
+      {
+        label: "Orphaned Records",
+        href: "/su/data-integrity/orphans",
+        icon: "alertTriangle",
+      },
+      {
+        label: "User & Auth Reconciliation",
+        href: "/su/data-integrity/auth-reconciliation",
+        icon: "userCheck",
+      },
+      {
+        label: "Institute Data Audit",
+        href: "/su/data-integrity/institute-audit",
+        icon: "building2",
+      },
+      {
+        label: "Duplicate Records",
+        href: "/su/data-integrity/duplicates",
+        icon: "layers",
+      },
+      {
+        label: "Broken References",
+        href: "/su/data-integrity/broken-references",
+        icon: "ban",
+      },
+      { label: "Storage Cleanup", href: "/su/data-integrity/storage", icon: "hardDrive" },
+      {
+        label: "Cleanup Queue",
+        href: "/su/data-integrity/cleanup-queue",
+        icon: "wrench",
+      },
+      {
+        label: "Quarantine & Recovery",
+        href: "/su/data-integrity/quarantine",
+        icon: "lifeBuoy",
+      },
+      { label: "Scan History", href: "/su/data-integrity/scan-history", icon: "clock" },
+      {
+        label: "Cleanup Audit Logs",
+        href: "/su/data-integrity/audit-logs",
+        icon: "fileText",
+      },
+      {
+        label: "Data Integrity Settings",
+        href: "/su/data-integrity/settings",
+        icon: "settings",
+      },
+    ],
+  },
+  {
     title: "SETTINGS",
     items: [
       { label: "General Settings", href: "/su/settings", icon: "settings" },
@@ -227,6 +282,7 @@ export const suRouteTitles: Record<string, string> = {
   "/su/students": "Global Student Directory",
   "/su/staff": "Global Staff Directory",
   "/su/plans": "Plan Management",
+  "/su/default-courses": "Default Courses & Admission Pricing",
   "/su/recharge-plans": "Recharge & Promotions",
   "/su/reconciliation": "Payment Reconciliation",
   "/su/subscriptions": "Subscriptions",
@@ -275,4 +331,17 @@ export const suRouteTitles: Record<string, string> = {
   "/su/settings/notifications": "Notification Rules",
   "/su/settings/retention": "Data Retention Policies",
   "/su/audit-logs": "Audit Logs",
+  "/su/data-integrity": "Ghost Data Overview",
+  "/su/data-integrity/scanner": "Deep Scanner",
+  "/su/data-integrity/orphans": "Orphaned Records",
+  "/su/data-integrity/auth-reconciliation": "User & Auth Reconciliation",
+  "/su/data-integrity/institute-audit": "Institute Data Audit",
+  "/su/data-integrity/duplicates": "Duplicate Records",
+  "/su/data-integrity/broken-references": "Broken References",
+  "/su/data-integrity/storage": "Storage Cleanup",
+  "/su/data-integrity/cleanup-queue": "Cleanup Queue",
+  "/su/data-integrity/quarantine": "Quarantine & Recovery",
+  "/su/data-integrity/scan-history": "Scan History",
+  "/su/data-integrity/audit-logs": "Cleanup Audit Logs",
+  "/su/data-integrity/settings": "Data Integrity Settings",
 };

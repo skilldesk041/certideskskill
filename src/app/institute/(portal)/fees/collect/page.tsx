@@ -7,9 +7,14 @@ import { getInstituteFinanceOverview } from "@/services/institute-finance.servic
 import { FeeCollectClient } from "@/features/finance/components/fee-collect-client";
 import type { CourseRecord } from "@/types/academic";
 
-export default async function InstituteFeeCollectPage() {
+export default async function InstituteFeeCollectPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ studentId?: string }>;
+}) {
   const user = await requireSessionUser().catch(() => null);
   if (!user) redirect("/login/institute");
+  const { studentId: initialStudentId } = await searchParams;
 
   const [data, institute] = await Promise.all([
     getInstituteFinanceOverview(user, { range: "all" }),
@@ -53,10 +58,15 @@ export default async function InstituteFeeCollectPage() {
         admissionFeePaise: matchedCourse?.admissionFeePaise,
       };
     })
-    .filter((s) => s.status === "active")
+    .filter((s) => s.status === "active" || s.id === initialStudentId)
     .sort((a, b) => a.fullName.localeCompare(b.fullName));
 
   return (
-    <FeeCollectClient plans={data.plans} accounts={data.accounts} students={students} />
+    <FeeCollectClient
+      plans={data.plans}
+      accounts={data.accounts}
+      students={students}
+      initialStudentId={initialStudentId}
+    />
   );
 }

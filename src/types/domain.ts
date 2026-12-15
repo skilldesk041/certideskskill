@@ -76,7 +76,16 @@ export interface StudentRecord {
   email: string;
   phone: string;
   guardianName?: string;
+  motherName?: string;
   guardianPhone?: string;
+  dob?: string;
+  gender?: "male" | "female" | "other";
+  sessionFromDate?: string;
+  sessionToDate?: string;
+  qualification?: string;
+  idProofType?: string;
+  idProofNumber?: string;
+  photoDataUrl?: string;
   address?: string;
   admissionDate?: string;
   courseId?: string | null;

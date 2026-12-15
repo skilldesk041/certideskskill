@@ -163,7 +163,6 @@ export function StudentsDirectoryClient({
                 <th className="px-4 py-3">Student ID</th>
                 <th className="px-4 py-3">Student</th>
                 <th className="px-4 py-3">Course &amp; Batch</th>
-                <th className="px-4 py-3">Guardian</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
@@ -176,16 +175,11 @@ export function StudentsDirectoryClient({
                   </td>
                   <td className="px-4 py-3.5">
                     <p className="text-foreground font-medium">{stu.fullName}</p>
-                    <p className="text-muted text-xs">
-                      {stu.email} &bull; {stu.phone}
-                    </p>
+                    <p className="text-muted text-xs">{stu.phone}</p>
                   </td>
                   <td className="px-4 py-3.5">
                     <p className="text-foreground">{stu.courseName}</p>
                     <p className="text-muted text-xs">{stu.batchName}</p>
-                  </td>
-                  <td className="text-muted px-4 py-3.5 text-xs">
-                    {stu.guardianName || "—"}
                   </td>
                   <td className="px-4 py-3.5">
                     <Badge variant={stu.status === "active" ? "success" : "danger"}>
@@ -193,19 +187,45 @@ export function StudentsDirectoryClient({
                     </Badge>
                   </td>
                   <td className="px-4 py-3.5 text-right">
-                    <div className="inline-flex gap-2">
+                    <div className="inline-flex gap-1.5">
                       <Link
                         href={`/institute/students/${stu.id}`}
                         className={buttonVariants({ variant: "outline", size: "sm" })}
                       >
                         View
                       </Link>
-                      <Link
-                        href={`/institute/students/${stu.id}/edit`}
-                        className={buttonVariants({ variant: "ghost", size: "sm" })}
-                      >
-                        Edit
-                      </Link>
+                      {(stu as { marksheetId?: string | null }).marksheetId ? (
+                        <Link
+                          href={`/api/institute/marksheets/${(stu as { marksheetId?: string }).marksheetId}/pdf`}
+                          target="_blank"
+                          className="inline-flex h-8 items-center justify-center rounded-lg bg-emerald-600 px-3 text-xs font-medium text-white transition hover:bg-emerald-700"
+                        >
+                          Marksheet
+                        </Link>
+                      ) : (
+                        <Link
+                          href={`/institute/marksheets?studentId=${encodeURIComponent(stu.id)}`}
+                          className="bg-primary text-primary-foreground inline-flex h-8 items-center justify-center rounded-lg px-3 text-xs font-medium transition hover:opacity-90"
+                        >
+                          Marksheet
+                        </Link>
+                      )}
+                      {(stu as { certificateId?: string | null }).certificateId ? (
+                        <Link
+                          href={`/api/institute/certificates/${(stu as { certificateId?: string }).certificateId}/pdf?format=html`}
+                          target="_blank"
+                          className="inline-flex h-8 items-center justify-center rounded-lg bg-emerald-600 px-3 text-xs font-medium text-white transition hover:bg-emerald-700"
+                        >
+                          Certificate
+                        </Link>
+                      ) : (
+                        <Link
+                          href={`/institute/certificates?studentId=${encodeURIComponent(stu.id)}`}
+                          className="bg-primary text-primary-foreground inline-flex h-8 items-center justify-center rounded-lg px-3 text-xs font-medium transition hover:opacity-90"
+                        >
+                          Certificate
+                        </Link>
+                      )}
                     </div>
                   </td>
                 </tr>

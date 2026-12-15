@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
 import {
   Award,
@@ -75,6 +75,7 @@ export function StudentShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname() ?? "/student/dashboard";
+  const router = useRouter();
   const [collapsed, setCollapsed] = React.useState(false);
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [profileOpen, setProfileOpen] = React.useState(false);
@@ -114,7 +115,7 @@ export function StudentShell({
       if (isFirebaseClientConfigured()) {
         await signOut(getClientAuth()).catch(() => undefined);
       }
-      window.location.assign("/");
+      router.push("/");
     } finally {
       setLoggingOut(false);
     }

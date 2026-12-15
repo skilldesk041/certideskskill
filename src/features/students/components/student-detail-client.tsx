@@ -1,12 +1,15 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   Bell,
   CheckCircle2,
+  IndianRupee,
   KeyRound,
+  MessageCircle,
   Send,
   ShieldAlert,
   Trash2,
@@ -14,7 +17,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { StudentRecord } from "@/types/domain";
@@ -32,6 +35,31 @@ export function StudentDetailClient({
   const [phone, setPhone] = React.useState(initialStudent.phone);
   const [courseName, setCourseName] = React.useState(initialStudent.courseName);
   const [batchName, setBatchName] = React.useState(initialStudent.batchName);
+  const [guardianName, setGuardianName] = React.useState(
+    initialStudent.guardianName ?? ""
+  );
+  const [motherName, setMotherName] = React.useState(initialStudent.motherName ?? "");
+  const [guardianPhone, setGuardianPhone] = React.useState(
+    initialStudent.guardianPhone ?? ""
+  );
+  const [dob, setDob] = React.useState(initialStudent.dob ?? "");
+  const [gender, setGender] = React.useState<"male" | "female" | "other">(
+    initialStudent.gender ?? "male"
+  );
+  const [sessionFromDate, setSessionFromDate] = React.useState(
+    initialStudent.sessionFromDate ?? ""
+  );
+  const [sessionToDate, setSessionToDate] = React.useState(
+    initialStudent.sessionToDate ?? ""
+  );
+  const [qualification, setQualification] = React.useState(
+    initialStudent.qualification ?? ""
+  );
+  const [idProofType, setIdProofType] = React.useState(initialStudent.idProofType ?? "");
+  const [idProofNumber, setIdProofNumber] = React.useState(
+    initialStudent.idProofNumber ?? ""
+  );
+  const [address, setAddress] = React.useState(initialStudent.address ?? "");
 
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -54,7 +82,23 @@ export function StudentDetailClient({
       const res = await fetch(`/api/institute/students/${student.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fullName, phone, courseName, batchName }),
+        body: JSON.stringify({
+          fullName,
+          phone,
+          courseName,
+          batchName,
+          guardianName: guardianName || undefined,
+          motherName: motherName || undefined,
+          guardianPhone: guardianPhone || undefined,
+          dob: dob || undefined,
+          gender,
+          sessionFromDate: sessionFromDate || undefined,
+          sessionToDate: sessionToDate || undefined,
+          qualification: qualification || undefined,
+          idProofType: idProofType || undefined,
+          idProofNumber: idProofNumber || undefined,
+          address: address || undefined,
+        }),
       });
       const json = (await res.json()) as {
         ok: boolean;
@@ -189,6 +233,42 @@ export function StudentDetailClient({
         </div>
       )}
 
+      <div className="border-border bg-surface/60 flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5">
+        <div className="text-xs">
+          <p className="text-foreground font-semibold">Quick Student Actions</p>
+          <p className="text-muted">
+            Direct fee collection or send welcome message via WhatsApp (opens WhatsApp
+            with prefilled text; press Send inside WhatsApp).
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={`/institute/fees/collect?studentId=${encodeURIComponent(student.id)}`}
+            className="bg-primary text-primary-foreground inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold hover:opacity-90"
+          >
+            <IndianRupee className="h-3.5 w-3.5" aria-hidden="true" />
+            Collect Fee
+          </Link>
+          {(() => {
+            const digits = (student.phone ?? "").replace(/\D/g, "");
+            if (digits.length < 10) return null;
+            const normalized = digits.length === 10 ? `91${digits}` : digits;
+            const welcomeText = `Welcome ${student.fullName}!\nYour admission is confirmed.\nStudent ID: ${student.studentCode}\nCourse: ${student.courseName}\nLogin URL: /login/student\nUsername: ${student.studentCode}\nUse your temporary password or reset password from the login page.`;
+            return (
+              <a
+                href={`https://wa.me/${normalized}?text=${encodeURIComponent(welcomeText)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-600 hover:bg-emerald-500/20"
+              >
+                <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                Send Welcome (WhatsApp)
+              </a>
+            );
+          })()}
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <Card className="lg:col-span-7">
           <CardHeader>
@@ -203,6 +283,86 @@ export function StudentDetailClient({
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 required
+              />
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Input
+                  label="Father / Guardian Name"
+                  value={guardianName}
+                  onChange={(e) => setGuardianName(e.target.value)}
+                />
+                <Input
+                  label="Mother Name"
+                  value={motherName}
+                  onChange={(e) => setMotherName(e.target.value)}
+                />
+              </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Input
+                  label="Guardian Phone"
+                  value={guardianPhone}
+                  onChange={(e) => setGuardianPhone(e.target.value)}
+                />
+                <Input
+                  label="Date of Birth"
+                  type="date"
+                  value={dob}
+                  onChange={(e) => setDob(e.target.value)}
+                />
+              </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="text-foreground mb-1 block text-xs font-medium">
+                    Gender
+                  </label>
+                  <select
+                    value={gender}
+                    onChange={(e) =>
+                      setGender(e.target.value as "male" | "female" | "other")
+                    }
+                    className="border-border bg-surface text-foreground focus:border-primary w-full rounded-lg border px-3 py-2 text-xs focus:outline-none"
+                  >
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                    <option value="other">Other</option>
+                  </select>
+                </div>
+                <Input
+                  label="Qualification"
+                  value={qualification}
+                  onChange={(e) => setQualification(e.target.value)}
+                />
+              </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Input
+                  label="Session From"
+                  type="date"
+                  value={sessionFromDate}
+                  onChange={(e) => setSessionFromDate(e.target.value)}
+                />
+                <Input
+                  label="Session To"
+                  type="date"
+                  value={sessionToDate}
+                  onChange={(e) => setSessionToDate(e.target.value)}
+                />
+              </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Input
+                  label="ID Proof Type"
+                  value={idProofType}
+                  onChange={(e) => setIdProofType(e.target.value)}
+                  placeholder="e.g. Aadhaar, PAN"
+                />
+                <Input
+                  label="ID Proof Number"
+                  value={idProofNumber}
+                  onChange={(e) => setIdProofNumber(e.target.value)}
+                />
+              </div>
+              <Input
+                label="Address"
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
               />
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Input label="Email (Read-Only)" value={student.email} disabled />
@@ -307,6 +467,20 @@ export function StudentDetailClient({
                   </div>
                 </div>
               )}
+              <div className="border-border flex flex-wrap gap-2 border-t pt-3">
+                <Link
+                  href="/institute/marksheets"
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  Add / Edit Marksheet
+                </Link>
+                <Link
+                  href="/institute/certificates"
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  Issue / Manage Certificate
+                </Link>
+              </div>
             </div>
           </CardContent>
         </Card>

@@ -4,7 +4,7 @@ import { getServerEnv } from "@/config/env.server";
 import { institutesCollection } from "@/lib/firebase/firestore";
 import { requireSessionUser } from "@/lib/security/session";
 import { resolveAuthorizedInstitute } from "@/lib/security/tenant";
-import { getMarksheetTemplateById } from "@/services/template-studio.service";
+import { getActiveMarksheetTemplate } from "@/services/template-studio.service";
 import { renderMarksheetPdfBuffer } from "@/lib/pdf/renderer";
 import { handleApiError, jsonError } from "@/lib/utils/api-response";
 import type { StudentMarksheetRecord } from "@/types/academic";
@@ -40,7 +40,7 @@ export async function GET(
 
     const instSnap = await institutesCollection().doc(marksheet.instituteId).get();
     const instituteName = instSnap.data()?.name ?? "CertiDesk Institute";
-    const template = await getMarksheetTemplateById("TPL_MKS_STANDARD_A4");
+    const template = await getActiveMarksheetTemplate();
     const baseUrl = getServerEnv().APP_BASE_URL.replace(/\/+$/, "");
 
     const pdfBytes = await renderMarksheetPdfBuffer({

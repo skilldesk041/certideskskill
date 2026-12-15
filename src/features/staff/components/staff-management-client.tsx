@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Pencil, Search, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
@@ -48,6 +48,94 @@ export function StaffManagementClient({
     "attendance:write",
   ]);
   const [loading, setLoading] = React.useState(false);
+  const [search, setSearch] = React.useState("");
+  const [statusFilter, setStatusFilter] = React.useState<"all" | "active" | "suspended">(
+    "all"
+  );
+  const [editingStaff, setEditingStaff] = React.useState<UserProfileRecord | null>(null);
+  const [editName, setEditName] = React.useState("");
+  const [editEmail, setEditEmail] = React.useState("");
+  const [editPermissions, setEditPermissions] = React.useState<StaffPermission[]>([]);
+  const [deleteTarget, setDeleteTarget] = React.useState<UserProfileRecord | null>(null);
+
+  const filteredStaff = React.useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return staffList.filter((m) => {
+      if (statusFilter === "active" && m.disabled) return false;
+      if (statusFilter === "suspended" && !m.disabled) return false;
+      if (!q) return true;
+      return m.displayName.toLowerCase().includes(q) || m.email.toLowerCase().includes(q);
+    });
+  }, [staffList, search, statusFilter]);
+
+  function openEditModal(member: UserProfileRecord) {
+    setEditingStaff(member);
+    setEditName(member.displayName);
+    setEditEmail(member.email);
+    setEditPermissions(member.permissions);
+    setError(null);
+  }
+
+  async function handleSaveEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingStaff) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/institute/staff/${editingStaff.uid}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          displayName: editName,
+          email: editEmail,
+          permissions: editPermissions,
+        }),
+      });
+      const json = (await res.json()) as {
+        ok: boolean;
+        data?: { staff: UserProfileRecord };
+        error?: { message?: string };
+      };
+      if (!res.ok || !json.ok || !json.data) {
+        setError(json.error?.message ?? "Failed to update staff member.");
+        return;
+      }
+      setStaffList((prev) =>
+        prev.map((s) => (s.uid === editingStaff.uid ? json.data!.staff : s))
+      );
+      setEditingStaff(null);
+      router.refresh();
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleConfirmDelete() {
+    if (!deleteTarget) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/institute/staff/${deleteTarget.uid}`, {
+        method: "DELETE",
+      });
+      const json = (await res.json()) as {
+        ok: boolean;
+        data?: { staff: UserProfileRecord };
+        error?: { message?: string };
+      };
+      if (!res.ok || !json.ok || !json.data) {
+        setError(json.error?.message ?? "Failed to archive staff member.");
+        return;
+      }
+      setStaffList((prev) =>
+        prev.map((s) => (s.uid === deleteTarget.uid ? json.data!.staff : s))
+      );
+      setDeleteTarget(null);
+      router.refresh();
+    } finally {
+      setLoading(false);
+    }
+  }
   const [error, setError] = React.useState<string | null>(null);
   const [createdPassword, setCreatedPassword] = React.useState<string | null>(null);
 
@@ -119,11 +207,43 @@ export function StaffManagementClient({
           <CardTitle>Staff &amp; Teachers Directory</CardTitle>
         </CardHeader>
         <CardContent>
-          {staffList.length === 0 ? (
-            <p className="text-muted text-sm">No staff accounts added yet.</p>
+          <div className="mb-4 flex flex-wrap items-center gap-3">
+            <div className="relative min-w-48 flex-1">
+              <Search
+                className="text-muted pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2"
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search staff by name or email..."
+                className="border-border bg-surface text-foreground placeholder:text-muted focus:border-primary w-full rounded-lg border py-2 pr-3 pl-8 text-xs focus:outline-none"
+              />
+            </div>
+            <select
+              value={statusFilter}
+              onChange={(e) =>
+                setStatusFilter(e.target.value as "all" | "active" | "suspended")
+              }
+              aria-label="Filter staff by status"
+              className="border-border bg-surface text-foreground rounded-lg border px-3 py-2 text-xs focus:outline-none"
+            >
+              <option value="all">All ({staffList.length})</option>
+              <option value="active">
+                Active ({staffList.filter((s) => !s.disabled).length})
+              </option>
+              <option value="suspended">
+                Suspended ({staffList.filter((s) => s.disabled).length})
+              </option>
+            </select>
+          </div>
+
+          {filteredStaff.length === 0 ? (
+            <p className="text-muted text-sm">No matching staff accounts found.</p>
           ) : (
             <div className="space-y-3">
-              {staffList.map((member) => (
+              {filteredStaff.map((member) => (
                 <div
                   key={member.uid}
                   className="border-border space-y-2.5 rounded-xl border p-4"
@@ -133,19 +253,40 @@ export function StaffManagementClient({
                       <p className="text-foreground font-medium">{member.displayName}</p>
                       <p className="text-muted text-xs">{member.email}</p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <Badge variant={member.disabled ? "danger" : "success"}>
                         {member.disabled ? "Suspended" : "Active"}
                       </Badge>
                       {canCreate && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          loading={loading}
-                          onClick={() => handleToggleStatus(member.uid, !member.disabled)}
-                        >
-                          {member.disabled ? "Activate" : "Suspend"}
-                        </Button>
+                        <>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => openEditModal(member)}
+                          >
+                            <Pencil className="mr-1 h-3 w-3" aria-hidden="true" />
+                            Edit
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            loading={loading}
+                            onClick={() =>
+                              handleToggleStatus(member.uid, !member.disabled)
+                            }
+                          >
+                            {member.disabled ? "Activate" : "Suspend"}
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setDeleteTarget(member)}
+                            className="text-danger hover:bg-danger/10"
+                          >
+                            <Trash2 className="mr-1 h-3 w-3" aria-hidden="true" />
+                            Delete
+                          </Button>
+                        </>
                       )}
                     </div>
                   </div>
@@ -222,6 +363,133 @@ export function StaffManagementClient({
             </form>
           </CardContent>
         </Card>
+      )}
+
+      {editingStaff && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={() => setEditingStaff(null)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="border-border bg-card w-full max-w-lg rounded-xl border p-5 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-foreground mb-3 text-base font-bold">
+              Edit Staff — {editingStaff.displayName}
+            </h3>
+            <form onSubmit={handleSaveEdit} className="space-y-4">
+              <Input
+                label="Staff / Teacher Name"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                required
+              />
+              <Input
+                label="Email"
+                type="email"
+                value={editEmail}
+                onChange={(e) => setEditEmail(e.target.value)}
+                required
+              />
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <p className="text-foreground text-sm font-medium">
+                    Module Permissions
+                  </p>
+                  <div className="flex gap-2 text-xs">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditPermissions(AVAILABLE_PERMISSIONS.map((p) => p.value))
+                      }
+                      className="text-primary hover:underline"
+                    >
+                      Select All
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditPermissions([])}
+                      className="text-muted hover:underline"
+                    >
+                      Deselect All
+                    </button>
+                  </div>
+                </div>
+                <div className="border-border grid max-h-56 grid-cols-1 gap-1.5 overflow-y-auto rounded-lg border p-3 sm:grid-cols-2">
+                  {AVAILABLE_PERMISSIONS.map((perm) => (
+                    <Checkbox
+                      key={perm.value}
+                      label={perm.label}
+                      checked={editPermissions.includes(perm.value)}
+                      onChange={() =>
+                        setEditPermissions((prev) =>
+                          prev.includes(perm.value)
+                            ? prev.filter((p) => p !== perm.value)
+                            : [...prev, perm.value]
+                        )
+                      }
+                    />
+                  ))}
+                </div>
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setEditingStaff(null)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" loading={loading}>
+                  Save Changes
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={() => setDeleteTarget(null)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="border-border bg-card w-full max-w-md space-y-4 rounded-xl border p-5 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-foreground text-base font-bold">
+              Suspend / Archive Staff Account?
+            </h3>
+            <p className="text-muted text-xs">
+              Are you sure you want to suspend/archive{" "}
+              <strong className="text-foreground">{deleteTarget.displayName}</strong> (
+              {deleteTarget.email})? Historical attendance, certificates, marksheets, and
+              audit logs will be preserved.
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setDeleteTarget(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                className="bg-danger text-white hover:opacity-90"
+                loading={loading}
+                onClick={() => void handleConfirmDelete()}
+              >
+                Confirm Archive
+              </Button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

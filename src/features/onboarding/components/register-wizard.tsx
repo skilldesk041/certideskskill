@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { getClientAuth, isFirebaseClientConfigured } from "@/lib/firebase/client";
 import { Input } from "@/components/ui/input";
+import { CameraPhotoCapture } from "@/components/ui/camera-photo-capture";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -52,6 +53,7 @@ export function RegisterWizard({ plans = [] }: { plans?: SubscriptionPlanRecord[
   const [phone, setPhone] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [address, setAddress] = React.useState("");
+  const [institutePhotoDataUrl, setInstitutePhotoDataUrl] = React.useState("");
 
   // Step 2 — Account Security
   const [password, setPassword] = React.useState("");
@@ -376,6 +378,11 @@ export function RegisterWizard({ plans = [] }: { plans?: SubscriptionPlanRecord[
               placeholder="Full address (optional)"
               value={address}
               onChange={(e) => setAddress(e.target.value)}
+            />
+            <CameraPhotoCapture
+              label="Capture Institute Photo (Under 100 KB)"
+              value={institutePhotoDataUrl}
+              onChange={(dataUrl) => setInstitutePhotoDataUrl(dataUrl)}
             />
             <Button type="submit" fullWidth size="lg">
               Continue to Account Security

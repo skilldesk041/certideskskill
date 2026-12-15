@@ -37,6 +37,12 @@ export const instituteNavGroups: InstituteNavGroup[] = [
         href: "/institute/dashboard",
         icon: "layoutDashboard",
       },
+      {
+        label: "Inquiries",
+        href: "/institute/inquiries",
+        icon: "messageSquare",
+        requiredPermission: "students:read",
+      },
     ],
   },
   {

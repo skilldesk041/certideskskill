@@ -8,5 +8,5 @@ export default async function InstituteFeeTransactionsPage() {
   if (!user) redirect("/login/institute");
 
   const data = await getInstituteFinanceOverview(user, { range: "all" });
-  return <FeeTransactionsClient initialPayments={data.payments} />;
+  return <FeeTransactionsClient initialPayments={data.payments} plans={data.plans} />;
 }

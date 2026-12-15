@@ -6,13 +6,14 @@ import {
   saveCertificateTemplate,
 } from "@/services/template-studio.service";
 import { handleApiError, jsonError, jsonOk } from "@/lib/utils/api-response";
+import type { CertificatePresetKey, TemplateFontFamily } from "@/types/templates";
 
 const saveSchema = z.object({
   id: z.string().optional(),
   name: z.string().trim().min(2).max(120),
-  presetKey: z
-    .enum(["sbci_navy_gold", "classic_academic", "modern_minimal", "custom"])
-    .optional(),
+  presetKey: z.string().trim().min(1).optional() as unknown as z.ZodType<
+    CertificatePresetKey | undefined
+  >,
   orientation: z.enum(["landscape", "portrait"]).default("landscape"),
   backgroundColorHex: z.string().default("#FFFFFF"),
   borderColorHex: z.string().default("#D4AF37"),
@@ -22,6 +23,11 @@ const saveSchema = z.object({
   showCornerDecorations: z.boolean().optional(),
   showGuillocheBg: z.boolean().optional(),
   watermarkText: z.string().max(60).default(""),
+  marginTopMm: z.number().min(0).max(50).optional(),
+  marginRightMm: z.number().min(0).max(50).optional(),
+  marginBottomMm: z.number().min(0).max(50).optional(),
+  marginLeftMm: z.number().min(0).max(50).optional(),
+  paddingMm: z.number().min(0).max(50).optional(),
   status: z.enum(["draft", "published", "archived"]).default("draft"),
   elements: z.array(
     z.object({
@@ -37,6 +43,7 @@ const saveSchema = z.object({
         "ribbon",
         "medal",
         "seal",
+        "marks_table",
       ]),
       label: z.string(),
       content: z.string(),
@@ -44,17 +51,7 @@ const saveSchema = z.object({
       yMm: z.number(),
       widthMm: z.number(),
       heightMm: z.number(),
-      fontFamily: z.enum([
-        "Cinzel Decorative",
-        "Cormorant Garamond",
-        "Great Vibes",
-        "Allura",
-        "Montserrat",
-        "Libre Baskerville",
-        "Helvetica",
-        "TimesRoman",
-        "Courier",
-      ]),
+      fontFamily: z.string().trim().min(1) as unknown as z.ZodType<TemplateFontFamily>,
       fontSizePt: z.number().min(5).max(96),
       fontWeight: z.enum(["normal", "bold"]),
       fontStyle: z.enum(["normal", "italic"]).optional(),
@@ -65,6 +62,9 @@ const saveSchema = z.object({
       zIndex: z.number().optional(),
       locked: z.boolean().optional(),
       visible: z.boolean().optional(),
+      rotationDeg: z.number().min(-360).max(360).optional(),
+      opacity: z.number().min(0).max(1).optional(),
+      borderRadiusPx: z.number().min(0).max(500).optional(),
     })
   ),
 });
@@ -91,7 +91,18 @@ export async function POST(request: NextRequest) {
         parsed.error.issues[0]?.message ?? "Invalid certificate template payload."
       );
     }
-    const { id, ...rest } = parsed.data;
+
+    const serializedSize = Buffer.byteLength(JSON.stringify(parsed.data), "utf8");
+    if (serializedSize > 900_000) {
+      return jsonError(
+        400,
+        "PAYLOAD_TOO_LARGE",
+        "Template payload exceeds 900 KB limit. Please use compressed images or external HTTPS image URLs."
+      );
+    }
+
+    const sanitizedData = JSON.parse(JSON.stringify(parsed.data)) as typeof parsed.data;
+    const { id, ...rest } = sanitizedData;
     const saved = await saveCertificateTemplate(actor, {
       ...(id ? { id } : {}),
       ...rest,

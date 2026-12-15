@@ -172,6 +172,71 @@ export function RecoveryClient({ initialData }: Props) {
     data.activeMaintenances.length +
     data.activeLockdowns.length +
     data.activeRestrictions.length;
+  const [scanning, setScanning] = useState(false);
+  const [ghostFindings, setGhostFindings] = useState<
+    Array<{
+      id: string;
+      collection: string;
+      instituteId: string;
+      category: string;
+      reason: string;
+      riskLevel: string;
+      status: string;
+    }>
+  >([]);
+  const [scanSummary, setScanSummary] = useState<{
+    recordsExamined: number;
+    orphaned: number;
+    duplicate: number;
+    incomplete: number;
+    quarantined: number;
+  } | null>(null);
+
+  const handleRunScan = async () => {
+    setScanning(true);
+    try {
+      const res = await fetch("/api/su/emergency/recovery/scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        data?: {
+          recordsExamined: number;
+          findings: typeof ghostFindings;
+          summary: {
+            orphaned: number;
+            duplicate: number;
+            incomplete: number;
+            quarantined: number;
+          };
+        };
+      };
+      if (res.ok && json.ok && json.data) {
+        setGhostFindings(json.data.findings);
+        setScanSummary({
+          recordsExamined: json.data.recordsExamined,
+          ...json.data.summary,
+        });
+      }
+    } finally {
+      setScanning(false);
+    }
+  };
+
+  const handleQuarantine = async (collection: string, recordId: string) => {
+    const reason = window.prompt("Enter quarantine/cleanup reason (min 4 chars):");
+    if (!reason || reason.trim().length < 4) return;
+    const res = await fetch("/api/su/emergency/recovery/scan", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ collection, recordId, reason: reason.trim() }),
+    });
+    if (res.ok) {
+      setGhostFindings((prev) => prev.filter((f) => f.id !== recordId));
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -421,6 +486,7 @@ export function RecoveryClient({ initialData }: Props) {
                 const opSteps = data.steps
                   .filter((s) => s.recoveryId === op.id)
                   .sort((a, b) => a.stepOrder - b.stepOrder);
+
                 return (
                   <div
                     key={op.id}
@@ -510,6 +576,103 @@ export function RecoveryClient({ initialData }: Props) {
                   </div>
                 );
               })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Ghost Data Scanner & Quarantine */}
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-3">
+          <div>
+            <CardTitle className="text-base">
+              Ghost Data Scanner &amp; Quarantine
+            </CardTitle>
+            <p className="text-muted text-xs">
+              Scan for orphaned, duplicate, or incomplete records and safely quarantine
+              them.
+            </p>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            loading={scanning}
+            onClick={() => void handleRunScan()}
+          >
+            {scanning ? "Scanning..." : "Scan Ghost Data"}
+          </Button>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {scanSummary && (
+            <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-5">
+              <div className="border-border rounded-lg border p-2.5">
+                <span className="text-muted">Examined</span>
+                <p className="text-base font-bold">{scanSummary.recordsExamined}</p>
+              </div>
+              <div className="border-border rounded-lg border p-2.5">
+                <span className="text-muted">Orphaned</span>
+                <p className="text-base font-bold text-red-600">{scanSummary.orphaned}</p>
+              </div>
+              <div className="border-border rounded-lg border p-2.5">
+                <span className="text-muted">Duplicates</span>
+                <p className="text-base font-bold text-amber-600">
+                  {scanSummary.duplicate}
+                </p>
+              </div>
+              <div className="border-border rounded-lg border p-2.5">
+                <span className="text-muted">Incomplete</span>
+                <p className="text-base font-bold">{scanSummary.incomplete}</p>
+              </div>
+              <div className="border-border rounded-lg border p-2.5">
+                <span className="text-muted">Quarantined</span>
+                <p className="text-base font-bold">{scanSummary.quarantined}</p>
+              </div>
+            </div>
+          )}
+
+          {ghostFindings.length === 0 ? (
+            <p className="text-muted text-xs">
+              {scanSummary
+                ? "No ghost data findings detected."
+                : "Click Scan Ghost Data to inspect database records."}
+            </p>
+          ) : (
+            <div className="border-border overflow-x-auto rounded-lg border">
+              <table className="w-full min-w-[640px] border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-border bg-surface/60 text-muted border-b uppercase">
+                    <th className="px-3 py-2">Record ID</th>
+                    <th className="px-3 py-2">Collection</th>
+                    <th className="px-3 py-2">Category</th>
+                    <th className="px-3 py-2">Reason</th>
+                    <th className="px-3 py-2 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-border/60 divide-y">
+                  {ghostFindings.map((f) => (
+                    <tr key={`${f.collection}_${f.id}`}>
+                      <td className="px-3 py-2 font-mono">{f.id}</td>
+                      <td className="px-3 py-2">{f.collection}</td>
+                      <td className="px-3 py-2">
+                        <Badge variant={f.riskLevel === "high" ? "danger" : "default"}>
+                          {f.category}
+                        </Badge>
+                      </td>
+                      <td className="px-3 py-2">{f.reason}</td>
+                      <td className="px-3 py-2 text-right">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => void handleQuarantine(f.collection, f.id)}
+                        >
+                          Quarantine / Delete
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
         </CardContent>

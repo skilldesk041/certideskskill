@@ -23,14 +23,6 @@ export default async function InstituteCoursesPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-foreground text-xl font-bold tracking-tight">
-          Courses &amp; Custom Subjects
-        </h2>
-        <p className="text-muted text-sm">
-          Define institute programs, fee structures, and ordered subject lists.
-        </p>
-      </div>
       <CoursesClient
         initialCourses={courses}
         canWrite={hasStaffPermission(user, "courses:write")}

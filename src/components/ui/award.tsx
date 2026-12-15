@@ -74,8 +74,8 @@ export function Awards({
       for (let i = 0; i < teeth; i++) {
         const angle = (i / teeth) * 2 * Math.PI;
         const r = i % 2 === 0 ? outerRadius : innerRadius;
-        const x = Math.cos(angle) * r + radius;
-        const y = Math.sin(angle) * r + radius;
+        const x = (Math.cos(angle) * r + radius).toFixed(2);
+        const y = (Math.sin(angle) * r + radius).toFixed(2);
 
         if (i === 0) {
           path += `M ${x} ${y}`;

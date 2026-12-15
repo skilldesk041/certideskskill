@@ -240,6 +240,21 @@ export async function updateCentralPricingConfig(
   });
   await batch.commit();
 
+  // Sync updated central pricing to all existing institutes
+  const instSnap = await institutesCollection().get();
+  if (!instSnap.empty) {
+    const syncBatch = db.batch();
+    for (const doc of instSnap.docs) {
+      syncBatch.update(doc.ref, {
+        "pricing.admissionFeePaise": record.admissionFeePaise,
+        "pricing.profileUpdateFeePaise": record.profileUpdateFeePaise,
+        "pricing.certificateFeePaise": record.certificateFeePaise,
+        updatedAt: now,
+      });
+    }
+    await syncBatch.commit();
+  }
+
   await recordAuditLog({
     action: "INSTITUTE_UPDATED",
     actorUid: actor.uid,

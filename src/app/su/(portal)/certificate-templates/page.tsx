@@ -2,6 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/security/session";
 import { listCertificateTemplates } from "@/services/template-studio.service";
+import { getCertificateEligibilitySettings } from "@/services/certificate-eligibility.service";
+import { CertificateEligibilityToggle } from "@/features/super-admin/components/certificate-eligibility-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
@@ -10,7 +12,10 @@ export default async function SuCertificateTemplatesPage() {
   const user = await getSessionUser();
   if (!user || user.role !== "super_admin") redirect("/su/login");
 
-  const templates = await listCertificateTemplates();
+  const [templates, eligibilitySettings] = await Promise.all([
+    listCertificateTemplates(),
+    getCertificateEligibilitySettings(),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -30,6 +35,8 @@ export default async function SuCertificateTemplatesPage() {
           + New Template
         </Link>
       </div>
+
+      <CertificateEligibilityToggle initialSettings={eligibilitySettings} />
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {templates.map((tpl) => (

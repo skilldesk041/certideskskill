@@ -1,13 +1,28 @@
 export type TemplateFontFamily =
   | "Cinzel Decorative"
+  | "Cinzel"
   | "Cormorant Garamond"
+  | "Playfair Display"
+  | "Merriweather"
+  | "Lora"
+  | "EB Garamond"
+  | "PT Serif"
+  | "Crimson Text"
   | "Great Vibes"
   | "Allura"
+  | "Pinyon Script"
+  | "Alex Brush"
+  | "Tangerine"
+  | "Dancing Script"
   | "Montserrat"
+  | "Poppins"
+  | "Roboto"
+  | "Open Sans"
   | "Libre Baskerville"
   | "Helvetica"
   | "TimesRoman"
-  | "Courier";
+  | "Courier"
+  | "Custom";
 
 export type CertificateElementType =
   | "text"
@@ -19,7 +34,8 @@ export type CertificateElementType =
   | "banner"
   | "ribbon"
   | "medal"
-  | "seal";
+  | "seal"
+  | "marks_table";
 
 export interface CertificateTemplateElement {
   id: string;
@@ -41,13 +57,25 @@ export interface CertificateTemplateElement {
   zIndex?: number | undefined;
   locked?: boolean | undefined;
   visible?: boolean | undefined;
+  rotationDeg?: number | undefined;
+  opacity?: number | undefined;
+  borderRadiusPx?: number | undefined;
 }
 
 export type CertificatePresetKey =
-  "sbci_navy_gold" | "classic_academic" | "modern_minimal" | "custom";
+  | "classic_study_centre"
+  | "sbci_navy_gold"
+  | "imperial_burgundy"
+  | "emerald_luxury"
+  | "corporate_slate"
+  | "obsidian_gold"
+  | "classic_academic"
+  | "modern_minimal"
+  | "custom";
 
 export interface CertificateTemplateRecord {
   id: string;
+  documentType?: "certificate" | "marksheet";
   name: string;
   presetKey?: CertificatePresetKey | undefined;
   orientation: "landscape" | "portrait";
@@ -61,6 +89,12 @@ export interface CertificateTemplateRecord {
   showCornerDecorations?: boolean | undefined;
   showGuillocheBg?: boolean | undefined;
   watermarkText: string;
+  watermarkOpacity?: number | undefined;
+  marginTopMm?: number | undefined;
+  marginRightMm?: number | undefined;
+  marginBottomMm?: number | undefined;
+  marginLeftMm?: number | undefined;
+  paddingMm?: number | undefined;
   elements: CertificateTemplateElement[];
   status: "draft" | "published" | "archived";
   version: number;

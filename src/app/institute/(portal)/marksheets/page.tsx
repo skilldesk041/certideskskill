@@ -5,8 +5,10 @@ import { getInstitutePortalSessionUser } from "@/lib/security/session";
 import { hasStaffPermission } from "@/lib/security/permissions";
 import { resolveAuthorizedInstitute } from "@/lib/security/tenant";
 import { listExaminations } from "@/services/exam.service";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { listInstituteStudents } from "@/services/student.service";
+import { DirectMarksheetEntry } from "@/features/exams/components/direct-marksheet-entry";
+import { MarksheetsListClient } from "@/features/exams/components/marksheets-list-client";
+import { Card, CardContent } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 
 export const metadata: Metadata = {
@@ -23,9 +25,10 @@ export default async function InstituteMarksheetsPage() {
     redirect("/institute/dashboard");
   }
 
-  const [institute, examData] = await Promise.all([
+  const [institute, examData, students] = await Promise.all([
     resolveAuthorizedInstitute(user),
     listExaminations(user),
+    listInstituteStudents(user),
   ]);
 
   return (
@@ -47,6 +50,15 @@ export default async function InstituteMarksheetsPage() {
         </Link>
       </div>
 
+      <DirectMarksheetEntry
+        students={students.map((s) => ({
+          id: s.id,
+          fullName: s.fullName,
+          studentCode: s.studentCode,
+          courseName: s.courseName,
+        }))}
+      />
+
       {examData.marksheets.length === 0 ? (
         <Card>
           <CardContent className="text-muted py-10 text-center text-sm">
@@ -54,52 +66,7 @@ export default async function InstituteMarksheetsPage() {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          {examData.marksheets.map((ms) => (
-            <Card key={ms.id}>
-              <CardHeader className="border-border flex flex-row items-start justify-between border-b pb-3">
-                <div>
-                  <p className="text-primary text-xs font-semibold uppercase">
-                    {institute.name} ({institute.code})
-                  </p>
-                  <CardTitle className="mt-1 text-base">{ms.examTitle}</CardTitle>
-                  <p className="text-muted text-xs">
-                    {ms.studentName} &bull; {ms.studentCode} &bull; {ms.batchName}
-                  </p>
-                </div>
-                <Badge variant={ms.result === "PASS" ? "success" : "danger"}>
-                  {ms.result} ({ms.grade})
-                </Badge>
-              </CardHeader>
-              <CardContent className="pt-4">
-                <table className="w-full border-collapse text-left text-xs">
-                  <thead>
-                    <tr className="border-border text-muted border-b uppercase">
-                      <th className="py-1.5 pr-3">Subject</th>
-                      <th className="py-1.5 pr-3">Max</th>
-                      <th className="py-1.5">Obtained</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-border/60 divide-y">
-                    {ms.marks.map((entry) => (
-                      <tr key={entry.subjectId}>
-                        <td className="py-1.5 pr-3 font-medium">{entry.subjectName}</td>
-                        <td className="py-1.5 pr-3">{entry.maxMarks}</td>
-                        <td className="py-1.5 font-mono">{entry.obtainedMarks}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <div className="border-border mt-3 flex items-center justify-between border-t pt-2.5 text-xs font-semibold">
-                  <span>
-                    Total: {ms.totalObtained} / {ms.totalMax}
-                  </span>
-                  <span>Percentage: {ms.percentage}%</span>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+        <MarksheetsListClient marksheets={examData.marksheets} />
       )}
     </div>
   );
