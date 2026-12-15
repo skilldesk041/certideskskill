@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getInstitutePortalSessionUser } from "@/lib/security/session";
 import { hasStaffPermission } from "@/lib/security/permissions";
 import { resolveAuthorizedInstitute } from "@/lib/security/tenant";
+import { listCourses } from "@/services/academic.service";
 import { listExaminations } from "@/services/exam.service";
 import { listInstituteStudents } from "@/services/student.service";
 import { DirectMarksheetEntry } from "@/features/exams/components/direct-marksheet-entry";
@@ -25,10 +26,11 @@ export default async function InstituteMarksheetsPage() {
     redirect("/institute/dashboard");
   }
 
-  const [institute, examData, students] = await Promise.all([
+  const [institute, examData, students, courses] = await Promise.all([
     resolveAuthorizedInstitute(user),
     listExaminations(user),
     listInstituteStudents(user),
+    listCourses(user),
   ]);
 
   return (
@@ -55,8 +57,10 @@ export default async function InstituteMarksheetsPage() {
           id: s.id,
           fullName: s.fullName,
           studentCode: s.studentCode,
+          courseId: s.courseId ?? null,
           courseName: s.courseName,
         }))}
+        courses={courses}
       />
 
       {examData.marksheets.length === 0 ? (

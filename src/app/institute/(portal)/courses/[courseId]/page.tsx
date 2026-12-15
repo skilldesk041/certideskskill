@@ -3,9 +3,10 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { AuthError, getInstitutePortalSessionUser } from "@/lib/security/session";
+import { hasStaffPermission } from "@/lib/security/permissions";
 import { getCourseById } from "@/services/academic.service";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ManageCourseSubjectsClient } from "@/features/institutes/components/manage-course-subjects-client";
 
 export const metadata: Metadata = {
   title: "Course Details",
@@ -55,32 +56,10 @@ export default async function CourseDetailPage({
         </p>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Configured Subjects ({course.subjects.length})</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="divide-border divide-y text-sm">
-            {course.subjects.length === 0 ? (
-              <p className="text-muted py-4 text-xs">No custom subjects added yet.</p>
-            ) : (
-              course.subjects.map((sub) => (
-                <div key={sub.id} className="flex items-center justify-between py-2.5">
-                  <div>
-                    <p className="text-foreground font-medium">{sub.name}</p>
-                    <p className="text-muted text-xs">
-                      {sub.code} · Order #{sub.order}
-                    </p>
-                  </div>
-                  <span className="text-foreground text-xs font-semibold tabular-nums">
-                    Max {sub.maxMarks} marks
-                  </span>
-                </div>
-              ))
-            )}
-          </div>
-        </CardContent>
-      </Card>
+      <ManageCourseSubjectsClient
+        course={course}
+        canWrite={hasStaffPermission(user, "courses:write")}
+      />
     </div>
   );
 }

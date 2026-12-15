@@ -67,6 +67,7 @@ export interface OnlineExamRecord {
   timezone: string;
   allowedAttempts: number;
   questionIds: string[];
+  frozenQuestionsSnapshot?: QuestionBankRecord[] | undefined;
   randomizeQuestions: boolean;
   randomizeOptions: boolean;
   negativeMarkingEnabled: boolean;

@@ -9,20 +9,37 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type {
   BatchRecord,
+  CourseRecord,
   ExamSubject,
   ExaminationRecord,
   StudentMarksheetRecord,
 } from "@/types/academic";
 import type { StudentRecord } from "@/types/domain";
 
+function mapCourseToExamSubjects(course: CourseRecord | undefined): ExamSubject[] {
+  if (!course || course.subjects.length === 0) {
+    return [{ id: "esub_1", name: "Core Theory", maxMarks: 100, passingMarks: 35 }];
+  }
+  return [...course.subjects]
+    .sort((a, b) => a.order - b.order)
+    .map((sub) => ({
+      id: sub.id,
+      name: sub.name,
+      maxMarks: sub.maxMarks,
+      passingMarks: sub.passingMarks ?? Math.ceil(sub.maxMarks * 0.35),
+    }));
+}
+
 export function ExamsClient({
   batches,
+  courses = [],
   students,
   initialExams,
   initialMarksheets,
   canWrite,
 }: {
   batches: BatchRecord[];
+  courses?: CourseRecord[];
   students: StudentRecord[];
   initialExams: ExaminationRecord[];
   initialMarksheets: StudentMarksheetRecord[];
@@ -34,9 +51,24 @@ export function ExamsClient({
   const [title, setTitle] = React.useState("");
   const [batchId, setBatchId] = React.useState(batches[0]?.id ?? "general");
   const [examDate, setExamDate] = React.useState(new Date().toISOString().slice(0, 10));
-  const [subjects, setSubjects] = React.useState<ExamSubject[]>([
-    { id: "esub_1", name: "Core Theory", maxMarks: 100, passingMarks: 35 },
-  ]);
+
+  const findCourseForBatch = (targetBatchId: string) => {
+    const b = batches.find((item) => item.id === targetBatchId);
+    if (!b?.courseId) return undefined;
+    return courses.find((c) => c.id === b.courseId);
+  };
+
+  const [subjects, setSubjects] = React.useState<ExamSubject[]>(() =>
+    mapCourseToExamSubjects(findCourseForBatch(batches[0]?.id ?? "general"))
+  );
+
+  const handleBatchChange = (nextBatchId: string) => {
+    setBatchId(nextBatchId);
+    const nextCourse = findCourseForBatch(nextBatchId);
+    if (nextCourse) {
+      setSubjects(mapCourseToExamSubjects(nextCourse));
+    }
+  };
 
   const [selectedExamId, setSelectedExamId] = React.useState(initialExams[0]?.id ?? "");
   const [selectedStudentId, setSelectedStudentId] = React.useState(students[0]?.id ?? "");
@@ -187,7 +219,7 @@ export function ExamsClient({
                   <Select
                     label="Batch"
                     value={batchId}
-                    onChange={(e) => setBatchId(e.target.value)}
+                    onChange={(e) => handleBatchChange(e.target.value)}
                     options={
                       batches.length > 0
                         ? batches.map((b) => ({ label: b.name, value: b.id }))

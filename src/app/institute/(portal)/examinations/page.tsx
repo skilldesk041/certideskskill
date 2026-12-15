@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getInstitutePortalSessionUser } from "@/lib/security/session";
 import { hasStaffPermission } from "@/lib/security/permissions";
-import { listBatches } from "@/services/academic.service";
+import { listBatches, listCourses } from "@/services/academic.service";
 import { listInstituteStudents } from "@/services/student.service";
 import { listExaminations } from "@/services/exam.service";
 import { ExamsClient } from "@/features/institutes/components/exams-client";
@@ -21,8 +21,9 @@ export default async function InstituteExaminationsPage() {
     redirect("/institute/dashboard");
   }
 
-  const [batches, students, examData] = await Promise.all([
+  const [batches, courses, students, examData] = await Promise.all([
     hasStaffPermission(user, "batches:read") ? listBatches(user) : Promise.resolve([]),
+    hasStaffPermission(user, "courses:read") ? listCourses(user) : Promise.resolve([]),
     hasStaffPermission(user, "students:read")
       ? listInstituteStudents(user)
       : Promise.resolve([]),
@@ -42,6 +43,7 @@ export default async function InstituteExaminationsPage() {
       </div>
       <ExamsClient
         batches={batches}
+        courses={courses}
         students={students}
         initialExams={examData.exams}
         initialMarksheets={examData.marksheets}
