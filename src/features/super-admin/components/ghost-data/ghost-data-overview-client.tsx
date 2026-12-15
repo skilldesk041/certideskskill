@@ -53,18 +53,20 @@ export function GhostDataOverviewClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mode: selectedMode }),
       });
-      const data = await res.json();
+      const json = await res.json();
       if (!res.ok) {
-        throw new Error(data?.error?.message ?? "Scan failed.");
+        throw new Error(json?.error?.message ?? "Scan failed.");
       }
-      setLatestScan(data.scan);
+      const scan: ScanJobRecord | undefined = json?.data?.scan ?? json?.scan;
+      if (!scan) {
+        throw new Error("Invalid scan response from server.");
+      }
+      setLatestScan(scan);
 
-      const findingsRes = await fetch(
-        `/api/su/ghost-data/findings?scanId=${data.scan.id}`
-      );
-      const findingsData = await findingsRes.json();
+      const findingsRes = await fetch(`/api/su/ghost-data/findings?scanId=${scan.id}`);
+      const findingsJson = await findingsRes.json();
       if (findingsRes.ok) {
-        setFindings(findingsData.findings ?? []);
+        setFindings(findingsJson?.data?.findings ?? findingsJson?.findings ?? []);
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to run scan.");
