@@ -74,6 +74,7 @@ const superAdmin: SessionUser = {
   instituteId: null,
   studentId: null,
   permissions: [],
+  mustChangePassword: false,
 };
 
 const instituteAdmin: SessionUser = {
@@ -83,6 +84,7 @@ const instituteAdmin: SessionUser = {
   instituteId: "inst_1",
   studentId: null,
   permissions: [],
+  mustChangePassword: false,
 };
 
 describe("Ghost Data Permanent Deletion & Bulk Cleanup Queue", () => {
