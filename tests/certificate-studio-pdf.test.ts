@@ -129,8 +129,8 @@ describe("CertiDesk Pro: Certificate Studio & Pixel-Perfect PDF Engine", () => {
     expect(height).toBeLessThan(602);
   }, 30000);
 
-  it("loads and validates all 5 professional presets from catalog without boundary errors", () => {
-    expect(CERTIFICATE_PRESETS_CATALOG).toHaveLength(5);
+  it("loads and validates all 6 professional presets from catalog without boundary errors", () => {
+    expect(CERTIFICATE_PRESETS_CATALOG).toHaveLength(6);
 
     const presets = [
       buildSbciNavyGoldTemplate(),
