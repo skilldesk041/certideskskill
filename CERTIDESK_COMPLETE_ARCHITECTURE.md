@@ -8,20 +8,20 @@
 
 ## 1. Technology Stack & Framework Versions
 
-| Layer | Technology | Version |
-| :--- | :--- | :--- |
-| Framework | Next.js (App Router, Turbopack) | `^16.0.0` (16.4.6 installed) |
-| UI Library | React / React DOM | `^19.0.0` |
-| Language | TypeScript | `^5.7.3` |
-| Styling | Tailwind CSS v4 (`@tailwindcss/postcss`) | `^4.0.9` |
-| Database & Auth | Firebase Client SDK / Firebase Admin SDK | `^13.4.0` / `^13.10.0` |
-| Secrets | Google Cloud Secret Manager | `^8.0.0` |
-| Payments | Razorpay | `^2.9.8` |
-| PDF Generation | `playwright-core` + `@sparticuz/chromium` + `pdf-lib` | `^1.65.1` / `^158.0.1` / `^1.17.1` |
-| QR / Excel | `qrcode`, `jsqr`, `xlsx` | `^1.5.4`, `^1.4.0`, `^0.18.5` |
-| Validation | `zod`, `react-hook-form`, `@hookform/resolvers` | `^3.24.2`, `^7.54.2`, `^5.0.1` |
-| Testing | Vitest | `^5.1.2` |
-| Linting / Formatting | ESLint (`eslint-config-next`), Prettier | `^9.21.0`, `^3.5.2` |
+| Layer                | Technology                                            | Version                            |
+| :------------------- | :---------------------------------------------------- | :--------------------------------- |
+| Framework            | Next.js (App Router, Turbopack)                       | `^16.0.0` (16.4.6 installed)       |
+| UI Library           | React / React DOM                                     | `^19.0.0`                          |
+| Language             | TypeScript                                            | `^5.7.3`                           |
+| Styling              | Tailwind CSS v4 (`@tailwindcss/postcss`)              | `^4.0.9`                           |
+| Database & Auth      | Firebase Client SDK / Firebase Admin SDK              | `^13.4.0` / `^13.10.0`             |
+| Secrets              | Google Cloud Secret Manager                           | `^8.0.0`                           |
+| Payments             | Razorpay                                              | `^2.9.8`                           |
+| PDF Generation       | `playwright-core` + `@sparticuz/chromium` + `pdf-lib` | `^1.65.1` / `^158.0.1` / `^1.17.1` |
+| QR / Excel           | `qrcode`, `jsqr`, `xlsx`                              | `^1.5.4`, `^1.4.0`, `^0.18.5`      |
+| Validation           | `zod`, `react-hook-form`, `@hookform/resolvers`       | `^3.24.2`, `^7.54.2`, `^5.0.1`     |
+| Testing              | Vitest                                                | `^5.1.2`                           |
+| Linting / Formatting | ESLint (`eslint-config-next`), Prettier               | `^9.21.0`, `^3.5.2`                |
 
 ---
 

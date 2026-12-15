@@ -313,9 +313,7 @@ export async function permanentlyDeleteQuarantinedRecord(params: {
     record.expiresAt &&
     now.getTime() < new Date(record.expiresAt).getTime()
   ) {
-    throw new Error(
-      `Retention period has not expired (expiresAt: ${record.expiresAt}).`
-    );
+    throw new Error(`Retention period has not expired (expiresAt: ${record.expiresAt}).`);
   }
 
   const operationId = params.operationId ?? generateId("OP");

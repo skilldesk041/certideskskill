@@ -91,9 +91,7 @@ export function QuarantineTableClient({
       }
       setRecords((prev) =>
         prev.map((r) =>
-          r.id === deleteTarget.id
-            ? { ...r, recoveryStatus: "permanently_deleted" }
-            : r
+          r.id === deleteTarget.id ? { ...r, recoveryStatus: "permanently_deleted" } : r
         )
       );
       setFeedback({
