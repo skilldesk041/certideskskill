@@ -82,12 +82,19 @@ export async function listFindings(params: {
     query = query.where("scanId", "==", params.scanId);
   }
 
-  const snap = await query
-    .orderBy("detectedAt", "desc")
-    .limit(params.limitCount ?? 100)
-    .get();
+  const hasFilter = Boolean(
+    params.category || params.status || params.instituteId || params.scanId
+  );
+  const snap = hasFilter
+    ? await query.limit(params.limitCount ?? 200).get()
+    : await query
+        .orderBy("detectedAt", "desc")
+        .limit(params.limitCount ?? 100)
+        .get();
 
-  return snap.docs.map((d) => d.data() as GhostDataFinding);
+  return snap.docs
+    .map((d) => d.data() as GhostDataFinding)
+    .sort((a, b) => b.detectedAt.localeCompare(a.detectedAt));
 }
 
 export async function cancelScanJob(scanId: string): Promise<void> {

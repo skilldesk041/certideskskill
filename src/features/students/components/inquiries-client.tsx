@@ -81,7 +81,7 @@ export function InquiriesClient({
         item.courseInterest.toLowerCase().includes(q)
       );
     });
-  }, [inquiries, search, statusFilter]);
+  }, [inquiries, search, statusFilter, showArchived]);
 
   const handleCreate = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();

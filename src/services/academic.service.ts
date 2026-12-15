@@ -291,6 +291,61 @@ export async function updateCourse(
   return updated;
 }
 
+export async function updateCourseSubjects(
+  actor: SessionUser,
+  courseId: string,
+  subjects: CourseRecord["subjects"]
+): Promise<CourseRecord> {
+  if (!hasStaffPermission(actor, "courses:write")) {
+    throw new AuthError(403, "FORBIDDEN", "Missing courses:write permission.");
+  }
+  const institute = await resolveAuthorizedInstitute(actor);
+  const ref = coursesCol().doc(courseId);
+  const snap = await ref.get();
+  const existing = snap.data();
+
+  if (!snap.exists || !existing || existing.instituteId !== institute.id) {
+    throw new AuthError(404, "COURSE_NOT_FOUND", "Course not found.");
+  }
+
+  const normalizedSubjects = [...subjects]
+    .sort((a, b) => a.order - b.order)
+    .map((sub, idx) => ({
+      ...sub,
+      name: sub.name.trim(),
+      code: sub.code.trim().toUpperCase(),
+      order: idx + 1,
+    }));
+
+  const now = new Date().toISOString();
+  const updated: CourseRecord = {
+    ...existing,
+    subjects: normalizedSubjects,
+    updatedAt: now,
+  };
+
+  await ref.update({
+    subjects: normalizedSubjects,
+    updatedAt: now,
+  });
+
+  await recordAuditLog({
+    action: "COURSE_UPDATED",
+    actorUid: actor.uid,
+    actorRole: actor.role,
+    instituteId: institute.id,
+    targetId: courseId,
+    metadata: {
+      code: existing.code,
+      name: existing.name,
+      scope: "subjects",
+      subjectCount: normalizedSubjects.length,
+    },
+  });
+
+  return updated;
+}
+
 export async function deleteCourse(
   actor: SessionUser,
   courseId: string,
@@ -438,6 +493,64 @@ async function computeOccupiedSeatsByBatch(
   return counts;
 }
 
+export const DEFAULT_TIME_BATCHES = [
+  { code: "BATCH-09-10", name: "09:00 AM – 10:00 AM", timing: "09:00 AM – 10:00 AM" },
+  { code: "BATCH-10-11", name: "10:00 AM – 11:00 AM", timing: "10:00 AM – 11:00 AM" },
+  { code: "BATCH-11-12", name: "11:00 AM – 12:00 PM", timing: "11:00 AM – 12:00 PM" },
+  { code: "BATCH-12-13", name: "12:00 PM – 01:00 PM", timing: "12:00 PM – 01:00 PM" },
+  { code: "BATCH-14-15", name: "02:00 PM – 03:00 PM", timing: "02:00 PM – 03:00 PM" },
+  { code: "BATCH-15-16", name: "03:00 PM – 04:00 PM", timing: "03:00 PM – 04:00 PM" },
+  { code: "BATCH-16-17", name: "04:00 PM – 05:00 PM", timing: "04:00 PM – 05:00 PM" },
+] as const;
+
+export async function seedDefaultBatchesForInstitute(
+  instituteId: string
+): Promise<BatchRecord[]> {
+  const existingSnap = await batchesCol()
+    .where("instituteId", "==", instituteId)
+    .limit(1)
+    .get();
+  if (!existingSnap.empty) {
+    return [];
+  }
+
+  const coursesSnap = await coursesCol()
+    .where("instituteId", "==", instituteId)
+    .limit(1)
+    .get();
+  const primaryCourse = coursesSnap.docs[0]?.data();
+  const now = new Date().toISOString();
+  const batch = getAdminFirestore().batch();
+  const created: BatchRecord[] = [];
+
+  for (const slot of DEFAULT_TIME_BATCHES) {
+    const docId = `${instituteId}__${slot.code}`;
+    const ref = batchesCol().doc(docId);
+    const record: BatchRecord = {
+      id: docId,
+      instituteId,
+      name: slot.name,
+      code: slot.code,
+      courseId: primaryCourse?.id ?? "general",
+      courseName: primaryCourse?.name ?? "General Batch",
+      timing: slot.timing,
+      description: "Default time-slot batch",
+      teacherUid: null,
+      teacherName: null,
+      capacity: 40,
+      enrolledCount: 0,
+      status: "active",
+      createdAt: now,
+      updatedAt: now,
+    };
+    batch.set(ref, record, { merge: false });
+    created.push(record);
+  }
+
+  await batch.commit();
+  return created;
+}
+
 export async function listBatches(actor: SessionUser): Promise<BatchRecord[]> {
   if (!hasStaffPermission(actor, "batches:read")) {
     throw new AuthError(403, "FORBIDDEN", "Missing batches:read permission.");
@@ -447,6 +560,15 @@ export async function listBatches(actor: SessionUser): Promise<BatchRecord[]> {
     batchesCol().where("instituteId", "==", institute.id).get(),
     computeOccupiedSeatsByBatch(institute.id),
   ]);
+  if (snap.empty) {
+    const seeded = await seedDefaultBatchesForInstitute(institute.id);
+    if (seeded.length > 0) {
+      return seeded.map((data) => ({
+        ...data,
+        enrolledCount: occupiedMap.get(data.id) ?? 0,
+      }));
+    }
+  }
   return snap.docs
     .map((d) => {
       const data = d.data();

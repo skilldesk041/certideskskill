@@ -212,14 +212,10 @@ export async function listQuestionBank(actor: SessionUser, includeDeleted = fals
     throw new AuthError(403, "FORBIDDEN", "Missing exams:read permission.");
   }
   const institute = await resolveAuthorizedInstitute(actor);
-  const items = await fetchInstituteAndGlobalQuestions(institute.id);
-  return items
-    .filter((q) => {
-      if (q.instituteId === GLOBAL_QUESTION_BANK_ID) {
-        return q.status === "active";
-      }
-      return includeDeleted || q.status !== "deleted";
-    })
+  const snap = await questionBankCol().where("instituteId", "==", institute.id).get();
+  return snap.docs
+    .map((d) => d.data())
+    .filter((q) => includeDeleted || q.status !== "deleted")
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
@@ -612,6 +608,77 @@ function matchesQuestionPool(q: QuestionBankRecord, poolTag: string): boolean {
   );
 }
 
+/**
+ * Resolves exam questions with strict institute priority and subject-wise global fallback.
+ * - If the institute has active questions for a subject, ONLY institute questions are used for that subject.
+ * - If the institute has 0 active questions for a subject, matching global questions are used as fallback.
+ * - Global questions retain their global ownership (`__GLOBAL__`).
+ */
+export function selectQuestionsWithSubjectFallback(params: {
+  instituteQuestions: readonly QuestionBankRecord[];
+  globalQuestions: readonly QuestionBankRecord[];
+  poolTag: string;
+  subjectTags?: readonly string[];
+}): {
+  pool: QuestionBankRecord[];
+  usedGlobalFallbackSubjects: string[];
+} {
+  const instMatching = params.instituteQuestions.filter((q) =>
+    matchesQuestionPool(q, params.poolTag)
+  );
+  const globalMatching = params.globalQuestions.filter((q) =>
+    matchesQuestionPool(q, params.poolTag)
+  );
+
+  const normalize = (s: string) => s.trim().toLowerCase();
+  const subjectSet = new Set<string>();
+  if (params.subjectTags && params.subjectTags.length > 0) {
+    for (const s of params.subjectTags) {
+      if (s.trim()) subjectSet.add(normalize(s));
+    }
+  } else {
+    for (const q of instMatching) subjectSet.add(normalize(q.subject));
+    for (const q of globalMatching) subjectSet.add(normalize(q.subject));
+  }
+
+  const pool: QuestionBankRecord[] = [];
+  const usedGlobalFallbackSubjects: string[] = [];
+
+  for (const subjectKey of subjectSet) {
+    const instForSub = instMatching.filter((q) => normalize(q.subject) === subjectKey);
+    if (instForSub.length > 0) {
+      pool.push(...instForSub);
+    } else {
+      const globalForSub = globalMatching.filter(
+        (q) => normalize(q.subject) === subjectKey
+      );
+      if (globalForSub.length > 0) {
+        pool.push(...globalForSub);
+        usedGlobalFallbackSubjects.push(subjectKey);
+      }
+    }
+  }
+
+  return { pool, usedGlobalFallbackSubjects };
+}
+
+async function fetchResolvedPoolForInstitute(
+  instituteId: string,
+  poolTag: string,
+  subjectTags?: readonly string[]
+) {
+  const [instSnap, globalSnap] = await Promise.all([
+    questionBankCol().where("instituteId", "==", instituteId).get(),
+    questionBankCol().where("instituteId", "==", GLOBAL_QUESTION_BANK_ID).get(),
+  ]);
+  return selectQuestionsWithSubjectFallback({
+    instituteQuestions: instSnap.docs.map((d) => d.data()),
+    globalQuestions: globalSnap.docs.map((d) => d.data()),
+    poolTag,
+    ...(subjectTags ? { subjectTags } : {}),
+  });
+}
+
 export async function createOnlineExam(
   actor: SessionUser,
   input: {
@@ -655,16 +722,30 @@ export async function createOnlineExam(
   const poolTag = (input.questionPoolTag ?? input.courseName).trim();
   const requestedCount = input.questionCount ?? input.questionIds?.length ?? 0;
 
-  if (requestedCount > 0 && (!input.questionIds || input.questionIds.length === 0)) {
-    const allPool = await fetchInstituteAndGlobalQuestions(institute.id);
-    const eligibleCount = allPool.filter((q) => matchesQuestionPool(q, poolTag)).length;
-    if (eligibleCount < requestedCount) {
+  let resolvedQuestionIds = input.questionIds ?? [];
+  let frozenSnapshot: QuestionBankRecord[] | undefined;
+
+  if (requestedCount > 0 && resolvedQuestionIds.length === 0) {
+    const { pool: eligiblePool } = await fetchResolvedPoolForInstitute(
+      institute.id,
+      poolTag
+    );
+    if (eligiblePool.length < requestedCount) {
       throw new AuthError(
         400,
         "INSUFFICIENT_QUESTIONS",
-        `Question bank for "${poolTag}" has only ${eligibleCount} active question(s), but ${requestedCount} were requested.`
+        `Question bank for "${poolTag}" has only ${eligiblePool.length} active question(s), but ${requestedCount} were requested.`
       );
     }
+    const selected = selectUniqueRandomQuestions(eligiblePool, requestedCount);
+    resolvedQuestionIds = selected.map((q) => q.id);
+    frozenSnapshot = selected;
+  } else if (resolvedQuestionIds.length > 0) {
+    const allQuestions = await fetchInstituteAndGlobalQuestions(institute.id);
+    const qMap = new Map(allQuestions.map((q) => [q.id, q]));
+    frozenSnapshot = resolvedQuestionIds
+      .map((qId) => qMap.get(qId))
+      .filter((q): q is QuestionBankRecord => Boolean(q && q.status === "active"));
   }
 
   const now = new Date().toISOString();
@@ -692,7 +773,8 @@ export async function createOnlineExam(
     windowEndAt: input.windowEndAt,
     timezone: "Asia/Kolkata",
     allowedAttempts: input.allowedAttempts ?? 1,
-    questionIds: input.questionIds ?? [],
+    questionIds: resolvedQuestionIds,
+    ...(frozenSnapshot ? { frozenQuestionsSnapshot: frozenSnapshot } : {}),
     randomizeQuestions: input.randomizeQuestions ?? true,
     randomizeOptions: input.randomizeOptions ?? true,
     negativeMarkingEnabled: input.negativeMarkingEnabled ?? false,
@@ -855,15 +937,18 @@ export async function updateOnlineExam(
 
   let resolvedQuestionIds = patch.questionIds ?? existing.questionIds;
   let resolvedMaxMarks = patch.maxMarks ?? existing.maxMarks;
+  let resolvedFrozenSnapshot = existing.frozenQuestionsSnapshot;
 
   // When publishing for the first time with no frozen question snapshot,
-  // automatically select unique random questions ONCE and freeze them forever.
+  // automatically select unique random questions ONCE (with subject-wise fallback) and freeze them forever.
   if (patch.status === "published" && resolvedQuestionIds.length === 0) {
     const poolTag =
       patch.questionPoolTag ?? existing.questionPoolTag ?? existing.courseName;
     const targetCount = patch.questionCount ?? existing.questionCount ?? 20;
-    const allPool = await fetchInstituteAndGlobalQuestions(institute.id);
-    const eligiblePool = allPool.filter((q) => matchesQuestionPool(q, poolTag));
+    const { pool: eligiblePool } = await fetchResolvedPoolForInstitute(
+      institute.id,
+      poolTag
+    );
 
     if (eligiblePool.length < targetCount) {
       throw new AuthError(
@@ -875,6 +960,7 @@ export async function updateOnlineExam(
 
     const selected = selectUniqueRandomQuestions(eligiblePool, targetCount);
     resolvedQuestionIds = selected.map((q) => q.id);
+    resolvedFrozenSnapshot = selected;
     if (resolvedMaxMarks <= 0) {
       resolvedMaxMarks = selected.reduce((sum, q) => sum + q.marks, 0);
     }
@@ -889,6 +975,9 @@ export async function updateOnlineExam(
     ...existing,
     ...cleanPatch,
     questionIds: resolvedQuestionIds,
+    ...(resolvedFrozenSnapshot
+      ? { frozenQuestionsSnapshot: resolvedFrozenSnapshot }
+      : {}),
     maxMarks: resolvedMaxMarks,
     cancelledAt: patch.status === "cancelled" ? now : (existing.cancelledAt ?? null),
     updatedAt: now,
@@ -1044,11 +1133,14 @@ export async function reevaluateOnlineExamResults(
     throw new AuthError(404, "EXAM_NOT_FOUND", "Examination not found.");
   }
 
-  const [allQuestions, attemptsSnap, resultsSnap] = await Promise.all([
-    fetchInstituteAndGlobalQuestions(institute.id),
+  const [attemptsSnap, resultsSnap] = await Promise.all([
     examAttemptsCol().where("examId", "==", exam.id).get(),
     examResultsCol().where("examId", "==", exam.id).get(),
   ]);
+  const allQuestions =
+    exam.frozenQuestionsSnapshot && exam.frozenQuestionsSnapshot.length > 0
+      ? exam.frozenQuestionsSnapshot
+      : await fetchInstituteAndGlobalQuestions(institute.id);
 
   const answerKeys = new Map<string, string[]>();
   for (const q of allQuestions) {
@@ -1166,12 +1258,17 @@ export async function getExamAttemptAnalysis(
     instituteId = institute.id;
   }
 
-  const [examSnap, attemptSnap, resultsSnap, allQuestions] = await Promise.all([
+  const [examSnap, attemptSnap, resultsSnap] = await Promise.all([
     onlineExamsCol().doc(examId).get(),
     examAttemptsCol().doc(attemptId).get(),
     examResultsCol().where("attemptId", "==", attemptId).get(),
-    fetchInstituteAndGlobalQuestions(instituteId),
   ]);
+  const examForQuestions = examSnap.data();
+  const allQuestions =
+    examForQuestions?.frozenQuestionsSnapshot &&
+    examForQuestions.frozenQuestionsSnapshot.length > 0
+      ? examForQuestions.frozenQuestionsSnapshot
+      : await fetchInstituteAndGlobalQuestions(instituteId);
 
   const exam = examSnap.data();
   const attempt = attemptSnap.data();
@@ -1403,14 +1500,19 @@ export async function startStudentExamAttempt(
     );
   }
 
-  const allQuestions = await fetchInstituteAndGlobalQuestions(institute.id);
-  const qMap = new Map(allQuestions.map((q) => [q.id, q]));
-  const selectedQuestions: QuestionBankRecord[] = exam.questionIds
-    .map((qId) => qMap.get(qId))
-    .filter((q): q is QuestionBankRecord => Boolean(q && q.status === "active"));
+  const resolvedSelectedQuestions =
+    exam.frozenQuestionsSnapshot && exam.frozenQuestionsSnapshot.length > 0
+      ? exam.frozenQuestionsSnapshot
+      : await (async () => {
+          const allQuestions = await fetchInstituteAndGlobalQuestions(institute.id);
+          const qMap = new Map(allQuestions.map((q) => [q.id, q]));
+          return exam.questionIds
+            .map((qId) => qMap.get(qId))
+            .filter((q): q is QuestionBankRecord => Boolean(q && q.status === "active"));
+        })();
 
   const snapshot = buildShuffledStudentSnapshot(
-    selectedQuestions,
+    resolvedSelectedQuestions,
     exam.randomizeQuestions ?? true,
     exam.randomizeOptions ?? true
   );
@@ -1507,7 +1609,10 @@ export async function autosaveOrSubmitAttempt(
     throw new AuthError(404, "EXAM_NOT_FOUND", "Examination not found.");
   }
 
-  const allQuestions = await fetchInstituteAndGlobalQuestions(institute.id);
+  const allQuestions =
+    exam.frozenQuestionsSnapshot && exam.frozenQuestionsSnapshot.length > 0
+      ? exam.frozenQuestionsSnapshot
+      : await fetchInstituteAndGlobalQuestions(institute.id);
   const answerKeys = new Map<string, string[]>();
   for (const q of allQuestions) {
     answerKeys.set(q.id, q.correctOptionIds);

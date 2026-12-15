@@ -11,6 +11,7 @@ import { AuthError } from "@/lib/security/session";
 import { generateId, generateInstituteCode } from "@/lib/utils/ids";
 import { generateTemporaryPassword } from "@/lib/utils/password";
 import { recordAuditLog } from "./audit.service";
+import { seedDefaultBatchesForInstitute } from "./academic.service";
 import type {
   CreateInstituteInput,
   UpdateInstituteInput,
@@ -235,6 +236,7 @@ export async function createInstituteWithAdmin(
     }
 
     await batch.commit();
+    await seedDefaultBatchesForInstitute(instituteId).catch(() => undefined);
 
     await recordAuditLog({
       action: "INSTITUTE_CREATED",

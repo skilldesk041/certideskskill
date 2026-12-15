@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/security/session";
 import { buildPrivateNoIndexMetadata } from "@/lib/seo/metadata";
 import { listFindings } from "@/services/ghost-data/scanner.service";
+import { GhostFindingsTableClient } from "@/features/super-admin/components/ghost-findings-table-client";
 
 export const metadata: Metadata = buildPrivateNoIndexMetadata("Duplicate Records");
 
@@ -25,24 +26,11 @@ export default async function DuplicatesPage() {
           Potential duplicate entities detected across Firestore collections.
         </p>
       </div>
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        {findings.length === 0 ? (
-          <p className="text-center text-sm text-slate-500">
-            No duplicate candidates detected.
-          </p>
-        ) : (
-          <ul className="divide-y divide-slate-200">
-            {findings.map((f) => (
-              <li key={f.id} className="py-3 text-sm">
-                <div className="font-mono text-xs font-semibold text-slate-800">
-                  {f.resourcePath}
-                </div>
-                <div className="text-xs text-slate-600">{f.detectionReason}</div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      <GhostFindingsTableClient
+        title="Duplicate Candidates"
+        emptyMessage="No duplicate candidates detected."
+        initialFindings={findings}
+      />
     </div>
   );
 }

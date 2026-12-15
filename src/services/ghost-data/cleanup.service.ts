@@ -260,3 +260,291 @@ export async function updateFindingStatus(params: {
     details: { findingId: params.findingId, newStatus: params.status },
   });
 }
+
+/**
+ * Permanently deletes a quarantined record after verifying Super Admin authorization,
+ * explicit confirmation, retention policy, and protected-collection rules.
+ */
+export async function permanentlyDeleteQuarantinedRecord(params: {
+  actor: SessionUser;
+  quarantineId: string;
+  reason: string;
+  confirmationText: string;
+  operationId?: string;
+  bypassRetentionForApproved?: boolean;
+}): Promise<QuarantineRecord> {
+  if (params.actor.role !== "super_admin") {
+    throw new Error("Only authorized Super Admins can perform permanent deletion.");
+  }
+  if (params.confirmationText.trim() !== "PERMANENTLY DELETE") {
+    throw new Error("Explicit confirmation text 'PERMANENTLY DELETE' is required.");
+  }
+  if (!params.reason.trim()) {
+    throw new Error("A reason is required for permanent deletion.");
+  }
+
+  const db = getAdminFirestore();
+  const qRef = db.collection(GHOST_DATA_COLLECTIONS.QUARANTINE).doc(params.quarantineId);
+  const qSnap = await qRef.get();
+
+  if (!qSnap.exists) {
+    throw new Error(`Quarantine record '${params.quarantineId}' not found.`);
+  }
+
+  const record = qSnap.data() as QuarantineRecord;
+  if (record.recoveryStatus === "permanently_deleted") {
+    throw new Error("Record is already permanently deleted.");
+  }
+  if (record.recoveryStatus !== "quarantined") {
+    throw new Error(
+      `Only quarantined records can be permanently deleted (current status: ${record.recoveryStatus}).`
+    );
+  }
+
+  if (DEFAULT_GHOST_DATA_SETTINGS.protectedCollections.includes(record.collectionName)) {
+    throw new Error(
+      `Collection '${record.collectionName}' is protected and cannot be permanently deleted.`
+    );
+  }
+
+  const now = new Date();
+  if (
+    !params.bypassRetentionForApproved &&
+    record.expiresAt &&
+    now.getTime() < new Date(record.expiresAt).getTime()
+  ) {
+    throw new Error(`Retention period has not expired (expiresAt: ${record.expiresAt}).`);
+  }
+
+  const operationId = params.operationId ?? generateId("OP");
+  const updated: Partial<QuarantineRecord> = {
+    recoveryStatus: "permanently_deleted",
+    originalData: null,
+    subcollectionsBackup: {},
+  };
+
+  await qRef.update(updated);
+  await db
+    .collection(GHOST_DATA_COLLECTIONS.FINDINGS)
+    .doc(record.findingId)
+    .update({ status: "deleted" })
+    .catch(() => undefined);
+
+  await writeCleanupAuditLog({
+    actor: params.actor,
+    action: "ghost_data.permanent_delete",
+    targetPath: record.originalPath,
+    details: {
+      operationId,
+      quarantineId: record.id,
+      findingId: record.findingId,
+      collectionName: record.collectionName,
+      instituteId: record.relationshipMetadata?.relatedInstituteId ?? null,
+      reason: params.reason,
+      deletedAt: now.toISOString(),
+    },
+  });
+
+  return { ...record, ...updated } as QuarantineRecord;
+}
+
+/**
+ * Permanently deletes an eligible finding's Firestore document & subcollections directly
+ * (for Super Admins freeing database space) after verifying authorization and safety rules.
+ */
+export async function permanentlyDeleteFinding(params: {
+  actor: SessionUser;
+  findingId: string;
+  reason: string;
+  confirmationText: string;
+  operationId?: string;
+}): Promise<{ findingId: string; resourcePath: string; deletedAt: string }> {
+  if (params.actor.role !== "super_admin") {
+    throw new Error("Only authorized Super Admins can perform permanent deletion.");
+  }
+  if (params.confirmationText.trim() !== "PERMANENTLY DELETE") {
+    throw new Error("Explicit confirmation text 'PERMANENTLY DELETE' is required.");
+  }
+  if (!params.reason.trim()) {
+    throw new Error("A reason is required for permanent deletion.");
+  }
+
+  const db = getAdminFirestore();
+  const findingRef = db.collection(GHOST_DATA_COLLECTIONS.FINDINGS).doc(params.findingId);
+  const findingSnap = await findingRef.get();
+  if (!findingSnap.exists) {
+    throw new Error(`Finding '${params.findingId}' not found.`);
+  }
+
+  const finding = findingSnap.data() as GhostDataFinding;
+  if (finding.cleanupEligibility === "protected") {
+    throw new Error(
+      `Finding '${params.findingId}' is protected and cannot be permanently deleted.`
+    );
+  }
+
+  const pathCheck = validateResourcePath(finding.resourcePath);
+  if (!pathCheck.valid) {
+    throw new Error(pathCheck.reason ?? "Invalid resource path.");
+  }
+
+  const targetRef = db.collection(pathCheck.collectionName).doc(pathCheck.documentId);
+  const targetSnap = await targetRef.get();
+  if (targetSnap.exists) {
+    await db.recursiveDelete(targetRef);
+  }
+
+  const nowIso = new Date().toISOString();
+  const operationId = params.operationId ?? generateId("OP");
+  await findingRef.update({ status: "deleted" });
+
+  await writeCleanupAuditLog({
+    actor: params.actor,
+    action: "ghost_data.permanent_delete",
+    targetPath: finding.resourcePath,
+    details: {
+      operationId,
+      findingId: finding.id,
+      collectionName: pathCheck.collectionName,
+      instituteId: finding.relatedInstituteId ?? null,
+      reason: params.reason,
+      deletedAt: nowIso,
+    },
+  });
+
+  return {
+    findingId: finding.id,
+    resourcePath: finding.resourcePath,
+    deletedAt: nowIso,
+  };
+}
+
+export interface BulkCleanupTaskResult {
+  taskId: string;
+  idempotencyKey: string;
+  action: "quarantine" | "restore" | "permanent_delete";
+  status: "completed" | "partial_failure" | "failed" | "blocked";
+  eligibleCount: number;
+  skippedProtectedCount: number;
+  succeededIds: string[];
+  failedItems: { id: string; error: string }[];
+  createdAt: string;
+}
+
+/**
+ * Executes an idempotent bulk cleanup operation (quarantine, restore, or permanent_delete)
+ * with batch-size limits and automatic exclusion of protected/manual_review records.
+ */
+export async function executeBulkCleanup(params: {
+  actor: SessionUser;
+  findingIds: string[];
+  action: "quarantine" | "restore" | "permanent_delete";
+  reason: string;
+  idempotencyKey: string;
+}): Promise<BulkCleanupTaskResult> {
+  if (params.actor.role !== "super_admin") {
+    throw new Error("Only Super Admins can execute bulk cleanup.");
+  }
+
+  const db = getAdminFirestore();
+  const queueCol = db.collection("ghostDataCleanupQueue");
+  const existingSnap = await queueCol
+    .where("idempotencyKey", "==", params.idempotencyKey)
+    .limit(1)
+    .get();
+
+  if (!existingSnap.empty) {
+    return existingSnap.docs[0]!.data() as BulkCleanupTaskResult;
+  }
+
+  const MAX_BULK_BATCH = 25;
+  const uniqueIds = Array.from(new Set(params.findingIds)).slice(0, MAX_BULK_BATCH);
+
+  const eligibleIds: string[] = [];
+  let skippedProtectedCount = 0;
+
+  for (const id of uniqueIds) {
+    const snap = await db.collection(GHOST_DATA_COLLECTIONS.FINDINGS).doc(id).get();
+    if (!snap.exists) continue;
+    const f = snap.data() as GhostDataFinding;
+    if (
+      f.cleanupEligibility === "protected" ||
+      f.cleanupEligibility === "manual_review"
+    ) {
+      skippedProtectedCount += 1;
+      continue;
+    }
+    eligibleIds.push(id);
+  }
+
+  const succeededIds: string[] = [];
+  const failedItems: { id: string; error: string }[] = [];
+
+  for (const id of eligibleIds) {
+    try {
+      if (params.action === "quarantine") {
+        await quarantineFinding({
+          actor: params.actor,
+          findingId: id,
+          reason: params.reason,
+        });
+      } else if (params.action === "permanent_delete") {
+        await permanentlyDeleteFinding({
+          actor: params.actor,
+          findingId: id,
+          reason: params.reason,
+          confirmationText: "PERMANENTLY DELETE",
+        });
+      } else {
+        const qSnap = await db
+          .collection(GHOST_DATA_COLLECTIONS.QUARANTINE)
+          .where("findingId", "==", id)
+          .limit(1)
+          .get();
+        if (qSnap.empty) {
+          throw new Error("No quarantine record found for finding.");
+        }
+        await restoreQuarantineRecord({
+          actor: params.actor,
+          quarantineId: qSnap.docs[0]!.id,
+        });
+      }
+      succeededIds.push(id);
+    } catch (err) {
+      failedItems.push({
+        id,
+        error: err instanceof Error ? err.message : "Unknown error",
+      });
+    }
+  }
+
+  const status: BulkCleanupTaskResult["status"] =
+    eligibleIds.length === 0
+      ? "blocked"
+      : failedItems.length === 0
+        ? "completed"
+        : succeededIds.length > 0
+          ? "partial_failure"
+          : "failed";
+
+  const taskId = generateId("GDQ_TASK");
+  const result: BulkCleanupTaskResult = {
+    taskId,
+    idempotencyKey: params.idempotencyKey,
+    action: params.action,
+    status,
+    eligibleCount: eligibleIds.length,
+    skippedProtectedCount,
+    succeededIds,
+    failedItems,
+    createdAt: new Date().toISOString(),
+  };
+
+  await queueCol.doc(taskId).set({
+    ...result,
+    actorUid: params.actor.uid,
+    reason: params.reason,
+  });
+
+  return result;
+}

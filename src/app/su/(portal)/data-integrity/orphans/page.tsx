@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/security/session";
 import { buildPrivateNoIndexMetadata } from "@/lib/seo/metadata";
 import { listFindings } from "@/services/ghost-data/scanner.service";
+import { GhostFindingsTableClient } from "@/features/super-admin/components/ghost-findings-table-client";
 
 export const metadata: Metadata = buildPrivateNoIndexMetadata("Orphaned Records");
 
@@ -27,47 +28,11 @@ export default async function OrphansPage() {
           missing.
         </p>
       </div>
-      <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="border-b border-slate-200 px-5 py-4">
-          <h2 className="text-base font-semibold text-slate-900">
-            Orphaned Findings ({findings.length})
-          </h2>
-        </div>
-        {findings.length === 0 ? (
-          <div className="p-8 text-center text-sm text-slate-500">
-            No orphaned records found. Run a scan from Ghost Data Overview.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
-                <tr>
-                  <th className="px-4 py-3">Category</th>
-                  <th className="px-4 py-3">Resource Path</th>
-                  <th className="px-4 py-3">Reason</th>
-                  <th className="px-4 py-3">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200">
-                {findings.map((f) => (
-                  <tr key={f.id}>
-                    <td className="px-4 py-3 text-xs font-medium text-slate-900">
-                      {f.category}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-xs text-slate-700">
-                      {f.resourcePath}
-                    </td>
-                    <td className="px-4 py-3 text-xs text-slate-600">
-                      {f.detectionReason}
-                    </td>
-                    <td className="px-4 py-3 text-xs text-slate-600">{f.status}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      <GhostFindingsTableClient
+        title="Orphaned Findings"
+        emptyMessage="No orphaned records found. Run a scan from Ghost Data Overview."
+        initialFindings={findings}
+      />
     </div>
   );
 }

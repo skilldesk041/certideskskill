@@ -240,19 +240,23 @@ export async function updateCentralPricingConfig(
   });
   await batch.commit();
 
-  // Sync updated central pricing to all existing institutes
+  // Sync updated central pricing to all existing institutes (chunked <= 450 ops per Firestore batch)
   const instSnap = await institutesCollection().get();
   if (!instSnap.empty) {
-    const syncBatch = db.batch();
-    for (const doc of instSnap.docs) {
-      syncBatch.update(doc.ref, {
-        "pricing.admissionFeePaise": record.admissionFeePaise,
-        "pricing.profileUpdateFeePaise": record.profileUpdateFeePaise,
-        "pricing.certificateFeePaise": record.certificateFeePaise,
-        updatedAt: now,
-      });
+    const BATCH_LIMIT = 450;
+    for (let i = 0; i < instSnap.docs.length; i += BATCH_LIMIT) {
+      const syncBatch = db.batch();
+      const chunk = instSnap.docs.slice(i, i + BATCH_LIMIT);
+      for (const doc of chunk) {
+        syncBatch.update(doc.ref, {
+          "pricing.admissionFeePaise": record.admissionFeePaise,
+          "pricing.profileUpdateFeePaise": record.profileUpdateFeePaise,
+          "pricing.certificateFeePaise": record.certificateFeePaise,
+          updatedAt: now,
+        });
+      }
+      await syncBatch.commit();
     }
-    await syncBatch.commit();
   }
 
   await recordAuditLog({

@@ -10,10 +10,10 @@ import type { StudentMarksheetRecord } from "@/types/academic";
 
 const subjectSchema = z.object({
   subjectName: z.string().trim().min(1).max(120),
-  theoryMax: z.number().min(0).max(500),
-  labMax: z.number().min(0).max(500),
-  theoryObtained: z.number().min(0).max(500),
-  labObtained: z.number().min(0).max(500),
+  theoryMax: z.number().int().min(0).max(500),
+  labMax: z.number().int().min(0).max(500),
+  theoryObtained: z.number().int().min(0).max(500),
+  labObtained: z.number().int().min(0).max(500),
 });
 
 const directMarksheetSchema = z.object({

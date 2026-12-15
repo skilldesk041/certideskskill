@@ -58,6 +58,17 @@ function makeColProxy(colName: string) {
         })),
       }),
     }),
+    get: async () => {
+      const entries = Array.from(getCol(colName).entries());
+      return {
+        empty: entries.length === 0,
+        docs: entries.map(([id, data]) => ({
+          id,
+          ref: makeDocRef(colName, id),
+          data: () => structuredClone(data),
+        })),
+      };
+    },
     where: (field: string, _op: string, value: unknown) => ({
       orderBy: () => ({
         limit: () => ({
@@ -88,6 +99,9 @@ vi.mock("@/lib/firebase/admin", () => ({
       return {
         set: (ref: ReturnType<typeof makeDocRef>, data: Record<string, unknown>) => {
           ops.push(() => ref.set(data));
+        },
+        update: (ref: ReturnType<typeof makeDocRef>, patch: Record<string, unknown>) => {
+          ops.push(() => ref.update(patch));
         },
         commit: async () => {
           for (const op of ops) await op();

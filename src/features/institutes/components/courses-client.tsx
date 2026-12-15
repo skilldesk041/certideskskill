@@ -1,9 +1,11 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  BookOpen,
   Edit3,
   LayoutGrid,
   List,
@@ -16,7 +18,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MobileFab, ResponsiveFormModal } from "@/components/ui/responsive-form-modal";
@@ -422,6 +424,17 @@ export function CoursesClient({
                             </Button>
                           ) : (
                             <>
+                              <Link
+                                href={`/institute/courses/${course.id}`}
+                                className={buttonVariants({
+                                  variant: "outline",
+                                  size: "sm",
+                                })}
+                                title={`Manage Subjects for ${course.name}`}
+                              >
+                                <BookOpen className="mr-1 h-3.5 w-3.5" />
+                                Manage Subjects
+                              </Link>
                               <Button
                                 type="button"
                                 size="sm"
@@ -509,6 +522,17 @@ export function CoursesClient({
                       </Button>
                     ) : (
                       <>
+                        <Link
+                          href={`/institute/courses/${course.id}`}
+                          className={buttonVariants({
+                            variant: "outline",
+                            size: "sm",
+                          })}
+                          title={`Manage Subjects for ${course.name}`}
+                        >
+                          <BookOpen className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                          Manage Subjects
+                        </Link>
                         <Button
                           type="button"
                           variant="outline"
