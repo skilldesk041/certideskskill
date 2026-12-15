@@ -17,9 +17,17 @@ export default async function CleanupAuditLogsPage() {
     .get()
     .catch(() => null);
 
-  const logs = snap
+  const logs: Array<Record<string, unknown> & { id: string }> = snap
     ? snap.docs
-        .map((d) => ({ id: d.id, ...(d.data() as Record<string, unknown>) }))
+        .map(
+          (d) =>
+            ({ id: d.id, ...(d.data() as Record<string, unknown>) }) as Record<
+              string,
+              unknown
+            > & {
+              id: string;
+            }
+        )
         .filter((l) => String(l.action ?? "").startsWith("ghost_data."))
     : [];
 
