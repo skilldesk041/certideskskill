@@ -7,7 +7,7 @@ import { executeBulkCleanup } from "@/services/ghost-data/cleanup.service";
 
 const bulkCleanupSchema = z.object({
   findingIds: z.array(z.string().min(1)).min(1).max(25),
-  action: z.enum(["quarantine", "restore"]),
+  action: z.enum(["quarantine", "restore", "permanent_delete"]),
   reason: z.string().min(3),
   idempotencyKey: z.string().min(6),
 });

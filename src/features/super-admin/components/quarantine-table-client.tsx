@@ -80,6 +80,7 @@ export function QuarantineTableClient({
           quarantineId: deleteTarget.id,
           reason: deleteReason,
           confirmationText: confirmText,
+          bypassRetentionForApproved: true,
         }),
       });
       const json = (await res.json()) as {

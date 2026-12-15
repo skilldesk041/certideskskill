@@ -348,10 +348,81 @@ export async function permanentlyDeleteQuarantinedRecord(params: {
   return { ...record, ...updated } as QuarantineRecord;
 }
 
+/**
+ * Permanently deletes an eligible finding's Firestore document & subcollections directly
+ * (for Super Admins freeing database space) after verifying authorization and safety rules.
+ */
+export async function permanentlyDeleteFinding(params: {
+  actor: SessionUser;
+  findingId: string;
+  reason: string;
+  confirmationText: string;
+  operationId?: string;
+}): Promise<{ findingId: string; resourcePath: string; deletedAt: string }> {
+  if (params.actor.role !== "super_admin") {
+    throw new Error("Only authorized Super Admins can perform permanent deletion.");
+  }
+  if (params.confirmationText.trim() !== "PERMANENTLY DELETE") {
+    throw new Error("Explicit confirmation text 'PERMANENTLY DELETE' is required.");
+  }
+  if (!params.reason.trim()) {
+    throw new Error("A reason is required for permanent deletion.");
+  }
+
+  const db = getAdminFirestore();
+  const findingRef = db.collection(GHOST_DATA_COLLECTIONS.FINDINGS).doc(params.findingId);
+  const findingSnap = await findingRef.get();
+  if (!findingSnap.exists) {
+    throw new Error(`Finding '${params.findingId}' not found.`);
+  }
+
+  const finding = findingSnap.data() as GhostDataFinding;
+  if (finding.cleanupEligibility === "protected") {
+    throw new Error(
+      `Finding '${params.findingId}' is protected and cannot be permanently deleted.`
+    );
+  }
+
+  const pathCheck = validateResourcePath(finding.resourcePath);
+  if (!pathCheck.valid) {
+    throw new Error(pathCheck.reason ?? "Invalid resource path.");
+  }
+
+  const targetRef = db.collection(pathCheck.collectionName).doc(pathCheck.documentId);
+  const targetSnap = await targetRef.get();
+  if (targetSnap.exists) {
+    await db.recursiveDelete(targetRef);
+  }
+
+  const nowIso = new Date().toISOString();
+  const operationId = params.operationId ?? generateId("OP");
+  await findingRef.update({ status: "deleted" });
+
+  await writeCleanupAuditLog({
+    actor: params.actor,
+    action: "ghost_data.permanent_delete",
+    targetPath: finding.resourcePath,
+    details: {
+      operationId,
+      findingId: finding.id,
+      collectionName: pathCheck.collectionName,
+      instituteId: finding.relatedInstituteId ?? null,
+      reason: params.reason,
+      deletedAt: nowIso,
+    },
+  });
+
+  return {
+    findingId: finding.id,
+    resourcePath: finding.resourcePath,
+    deletedAt: nowIso,
+  };
+}
+
 export interface BulkCleanupTaskResult {
   taskId: string;
   idempotencyKey: string;
-  action: "quarantine" | "restore";
+  action: "quarantine" | "restore" | "permanent_delete";
   status: "completed" | "partial_failure" | "failed" | "blocked";
   eligibleCount: number;
   skippedProtectedCount: number;
@@ -361,13 +432,13 @@ export interface BulkCleanupTaskResult {
 }
 
 /**
- * Executes an idempotent bulk cleanup operation (quarantine or restore) with
- * batch-size limits and automatic exclusion of protected/manual_review records.
+ * Executes an idempotent bulk cleanup operation (quarantine, restore, or permanent_delete)
+ * with batch-size limits and automatic exclusion of protected/manual_review records.
  */
 export async function executeBulkCleanup(params: {
   actor: SessionUser;
   findingIds: string[];
-  action: "quarantine" | "restore";
+  action: "quarantine" | "restore" | "permanent_delete";
   reason: string;
   idempotencyKey: string;
 }): Promise<BulkCleanupTaskResult> {
@@ -416,6 +487,13 @@ export async function executeBulkCleanup(params: {
           actor: params.actor,
           findingId: id,
           reason: params.reason,
+        });
+      } else if (params.action === "permanent_delete") {
+        await permanentlyDeleteFinding({
+          actor: params.actor,
+          findingId: id,
+          reason: params.reason,
+          confirmationText: "PERMANENTLY DELETE",
         });
       } else {
         const qSnap = await db
