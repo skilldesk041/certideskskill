@@ -78,7 +78,8 @@ export const GHOST_DATA_CATEGORIES: Record<
   },
   potential_orphan: {
     label: "Potential Orphan",
-    description: "Record appears disconnected, but ownership cannot yet be conclusively established.",
+    description:
+      "Record appears disconnected, but ownership cannot yet be conclusively established.",
     defaultRisk: "medium",
     defaultEligibility: "manual_review",
     badgeTone: "warning",
@@ -140,12 +141,14 @@ export const SCAN_MODE_CONFIG: Record<
 > = {
   quick: {
     label: "Quick Scan",
-    description: "Samples core collections (institutes, users, students) for fast health checks.",
+    description:
+      "Samples core collections (institutes, users, students) for fast health checks.",
     defaultBudgetReads: 2500,
   },
   full_database: {
     label: "Full Database Scan",
-    description: "Inspects all configured Firestore collections, subcollections, and references.",
+    description:
+      "Inspects all configured Firestore collections, subcollections, and references.",
     defaultBudgetReads: 50000,
   },
   institute_specific: {
@@ -160,12 +163,14 @@ export const SCAN_MODE_CONFIG: Record<
   },
   auth_reconciliation: {
     label: "Authentication Reconciliation",
-    description: "Reconciles Firebase Auth accounts against Firestore user profiles and institutes.",
+    description:
+      "Reconciles Firebase Auth accounts against Firestore user profiles and institutes.",
     defaultBudgetReads: 15000,
   },
   storage_reference: {
     label: "Storage Reference Scan",
-    description: "Checks Firebase Storage objects (if configured) against active database references.",
+    description:
+      "Checks Firebase Storage objects (if configured) against active database references.",
     defaultBudgetReads: 10000,
   },
   broken_relationship: {
@@ -175,7 +180,8 @@ export const SCAN_MODE_CONFIG: Record<
   },
   deep_integrity: {
     label: "Deep Integrity Scan",
-    description: "Full Firestore + Auth + Storage + Duplicate + Subcollection integrity audit.",
+    description:
+      "Full Firestore + Auth + Storage + Duplicate + Subcollection integrity audit.",
     defaultBudgetReads: 100000,
   },
   scheduled: {
@@ -241,7 +247,14 @@ export const COLLECTION_RELATIONSHIP_RULES: CollectionRelationshipRule[] = [
     requiredFields: ["name", "status"],
     isHistoricalProtected: false,
     timestampField: "createdAt",
-    subcollections: ["courses", "batches", "exams", "certificates", "marksheets", "attendance"],
+    subcollections: [
+      "courses",
+      "batches",
+      "exams",
+      "certificates",
+      "marksheets",
+      "attendance",
+    ],
   },
   {
     collection: "users",

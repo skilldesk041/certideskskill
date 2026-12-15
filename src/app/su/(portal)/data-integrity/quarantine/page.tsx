@@ -21,7 +21,8 @@ export default async function QuarantinePage() {
           Quarantine & Recovery
         </h1>
         <p className="mt-1 text-sm text-slate-600">
-          Verified backups of quarantined Firestore documents and subcollections, ready for ordered restoration.
+          Verified backups of quarantined Firestore documents and subcollections, ready
+          for ordered restoration.
         </p>
       </div>
 
@@ -38,7 +39,7 @@ export default async function QuarantinePage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+              <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
                 <tr>
                   <th className="px-4 py-3">Original Path</th>
                   <th className="px-4 py-3">Category</th>
@@ -50,17 +51,23 @@ export default async function QuarantinePage() {
               <tbody className="divide-y divide-slate-200">
                 {records.map((r) => (
                   <tr key={r.id} className="hover:bg-slate-50">
-                    <td className="px-4 py-3 font-mono text-xs text-slate-800">{r.originalPath}</td>
+                    <td className="px-4 py-3 font-mono text-xs text-slate-800">
+                      {r.originalPath}
+                    </td>
                     <td className="px-4 py-3 text-xs text-slate-600">
                       {r.relationshipMetadata.category}
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-600">{r.cleanupReason}</td>
+                    <td className="px-4 py-3 text-xs text-slate-600">
+                      {r.cleanupReason}
+                    </td>
                     <td className="px-4 py-3">
                       <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
                         {r.recoveryStatus}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-500">{r.quarantinedAt}</td>
+                    <td className="px-4 py-3 text-xs text-slate-500">
+                      {r.quarantinedAt}
+                    </td>
                   </tr>
                 ))}
               </tbody>

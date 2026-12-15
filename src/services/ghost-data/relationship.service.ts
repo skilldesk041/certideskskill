@@ -28,7 +28,9 @@ export interface EvaluatedDocumentResult {
   suggestedAction: string;
 }
 
-export function getRuleForCollection(collectionName: string): CollectionRelationshipRule | undefined {
+export function getRuleForCollection(
+  collectionName: string
+): CollectionRelationshipRule | undefined {
   return COLLECTION_RELATIONSHIP_RULES.find((r) => r.collection === collectionName);
 }
 
@@ -58,13 +60,18 @@ export function evaluateDocumentRelationship(
 
   // 1. Historical / Compliance protection check
   if (rule.isHistoricalProtected) {
-    const instId = rule.instituteIdField ? (data[rule.instituteIdField] as string | undefined) : undefined;
+    const instId = rule.instituteIdField
+      ? (data[rule.instituteIdField] as string | undefined)
+      : undefined;
     if (instId && !ctx.existingInstituteIds.has(instId)) {
-      evidence.push(`Referenced institute '${instId}' no longer exists, but record is historically protected.`);
+      evidence.push(
+        `Referenced institute '${instId}' no longer exists, but record is historically protected.`
+      );
       return {
         category: "historical_record",
         relationshipStatus: "broken",
-        detectionReason: "Historical/financial record whose parent institute was deleted; protected for compliance.",
+        detectionReason:
+          "Historical/financial record whose parent institute was deleted; protected for compliance.",
         evidence,
         confidence: "high",
         suggestedAction: "Retain for audit & compliance; do not delete.",
@@ -87,11 +94,14 @@ export function evaluateDocumentRelationship(
     if (!Number.isNaN(tsMs)) {
       const ageDays = (Date.now() - tsMs) / (1000 * 60 * 60 * 24);
       if (ageDays > ctx.temporaryRetentionDays) {
-        evidence.push(`Record age is ${Math.floor(ageDays)} days (retention: ${ctx.temporaryRetentionDays} days).`);
+        evidence.push(
+          `Record age is ${Math.floor(ageDays)} days (retention: ${ctx.temporaryRetentionDays} days).`
+        );
         return {
           category: "expired_temporary",
           relationshipStatus: "independent",
-          detectionReason: "Temporary/session record exceeded configured retention period.",
+          detectionReason:
+            "Temporary/session record exceeded configured retention period.",
           evidence,
           confidence: "high",
           suggestedAction: "Eligible for quarantine and cleanup.",
@@ -135,7 +145,9 @@ export function evaluateDocumentRelationship(
     }
 
     if (!instId) {
-      evidence.push(`Missing '${rule.instituteIdField}' on non-platform-wide collection '${collectionName}'.`);
+      evidence.push(
+        `Missing '${rule.instituteIdField}' on non-platform-wide collection '${collectionName}'.`
+      );
       return {
         category: "potential_orphan",
         relationshipStatus: "missing",
@@ -147,7 +159,9 @@ export function evaluateDocumentRelationship(
     }
 
     if (!ctx.existingInstituteIds.has(instId)) {
-      evidence.push(`Referenced institute '${instId}' does not exist in 'institutes' collection.`);
+      evidence.push(
+        `Referenced institute '${instId}' does not exist in 'institutes' collection.`
+      );
       return {
         category: "confirmed_orphan",
         relationshipStatus: "broken",
@@ -163,7 +177,9 @@ export function evaluateDocumentRelationship(
   if (rule.userUidField) {
     const uid = data[rule.userUidField] as string | undefined;
     if (uid && !ctx.existingAuthUids.has(uid) && !ctx.existingUserUids.has(uid)) {
-      evidence.push(`Referenced UID '${uid}' not found in Firebase Auth or 'users' collection.`);
+      evidence.push(
+        `Referenced UID '${uid}' not found in Firebase Auth or 'users' collection.`
+      );
       return {
         category: "broken_reference",
         relationshipStatus: "broken",

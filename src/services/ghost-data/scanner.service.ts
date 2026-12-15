@@ -239,7 +239,12 @@ export async function executeGhostDataScan(params: {
           job.totalResourcesScanned += 1;
 
           const data = docSnap.data() as Record<string, unknown>;
-          const evaluation = evaluateDocumentRelationship(rule.collection, docSnap.id, data, ctx);
+          const evaluation = evaluateDocumentRelationship(
+            rule.collection,
+            docSnap.id,
+            data,
+            ctx
+          );
           job.findingsCountByCategory[evaluation.category] += 1;
 
           if (evaluation.category !== "valid_active") {
@@ -281,7 +286,10 @@ export async function executeGhostDataScan(params: {
       const batch = db.batch();
       const chunk = findingsToSave.slice(i, i + 400);
       for (const finding of chunk) {
-        batch.set(db.collection(GHOST_DATA_COLLECTIONS.FINDINGS).doc(finding.id), finding);
+        batch.set(
+          db.collection(GHOST_DATA_COLLECTIONS.FINDINGS).doc(finding.id),
+          finding
+        );
       }
       await batch.commit();
       job.writeOperationsCount += chunk.length;

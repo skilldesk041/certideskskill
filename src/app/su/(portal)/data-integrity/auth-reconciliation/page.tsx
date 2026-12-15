@@ -4,7 +4,9 @@ import { getSessionUser } from "@/lib/security/session";
 import { buildPrivateNoIndexMetadata } from "@/lib/seo/metadata";
 import { getAuthReconciliationSummary } from "@/services/ghost-data/auth-reconciliation.service";
 
-export const metadata: Metadata = buildPrivateNoIndexMetadata("User & Auth Reconciliation");
+export const metadata: Metadata = buildPrivateNoIndexMetadata(
+  "User & Auth Reconciliation"
+);
 
 export default async function AuthReconciliationPage() {
   const user = await getSessionUser();
@@ -36,13 +38,17 @@ export default async function AuthReconciliationPage() {
           User & Authentication Reconciliation
         </h1>
         <p className="mt-1 text-sm text-slate-600">
-          Live reconciliation between Firebase Authentication, Firestore user profiles, and institute records.
+          Live reconciliation between Firebase Authentication, Firestore user profiles,
+          and institute records.
         </p>
       </div>
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
         {stats.map((s) => (
-          <div key={s.label} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div
+            key={s.label}
+            className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+          >
             <p className="text-xs font-medium text-slate-500">{s.label}</p>
             <p className="mt-1 text-2xl font-bold text-slate-900">{s.value}</p>
           </div>
@@ -62,7 +68,7 @@ export default async function AuthReconciliationPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+              <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
                 <tr>
                   <th className="px-4 py-3">UID</th>
                   <th className="px-4 py-3">Email</th>
@@ -74,15 +80,23 @@ export default async function AuthReconciliationPage() {
               <tbody className="divide-y divide-slate-200">
                 {flagged.slice(0, 100).map((item) => (
                   <tr key={item.uid} className="hover:bg-slate-50">
-                    <td className="px-4 py-3 font-mono text-xs text-slate-700">{item.uid}</td>
-                    <td className="px-4 py-3 text-xs text-slate-700">{item.email ?? "—"}</td>
-                    <td className="px-4 py-3 text-xs text-slate-700">{item.role ?? "—"}</td>
+                    <td className="px-4 py-3 font-mono text-xs text-slate-700">
+                      {item.uid}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-slate-700">
+                      {item.email ?? "—"}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-slate-700">
+                      {item.role ?? "—"}
+                    </td>
                     <td className="px-4 py-3">
                       <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800">
                         {item.accountStatus}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-600">{item.recommendedAction}</td>
+                    <td className="px-4 py-3 text-xs text-slate-600">
+                      {item.recommendedAction}
+                    </td>
                   </tr>
                 ))}
               </tbody>

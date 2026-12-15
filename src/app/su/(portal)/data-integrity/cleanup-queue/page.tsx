@@ -10,12 +10,16 @@ export default async function CleanupQueuePage() {
   const user = await getSessionUser();
   if (!user || user.role !== "super_admin") redirect("/su");
 
-  const queued = await listFindings({ status: "queued", limitCount: 100 }).catch(() => []);
+  const queued = await listFindings({ status: "queued", limitCount: 100 }).catch(
+    () => []
+  );
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Cleanup Queue</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          Cleanup Queue
+        </h1>
         <p className="mt-1 text-sm text-slate-600">
           Findings queued for backup, approval, and quarantine.
         </p>

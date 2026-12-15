@@ -1,10 +1,7 @@
 import "server-only";
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import { generateId } from "@/lib/utils/ids";
-import {
-  DEFAULT_GHOST_DATA_SETTINGS,
-  GHOST_DATA_COLLECTIONS,
-} from "@/config/ghost-data";
+import { DEFAULT_GHOST_DATA_SETTINGS, GHOST_DATA_COLLECTIONS } from "@/config/ghost-data";
 import type {
   CleanupApprovalRequest,
   GhostDataFinding,
@@ -40,7 +37,9 @@ export function validateResourcePath(resourcePath: string): {
   return { valid: true, collectionName, documentId };
 }
 
-export async function listQuarantineRecords(limitCount = 100): Promise<QuarantineRecord[]> {
+export async function listQuarantineRecords(
+  limitCount = 100
+): Promise<QuarantineRecord[]> {
   const db = getAdminFirestore();
   const snap = await db
     .collection(GHOST_DATA_COLLECTIONS.QUARANTINE)
@@ -50,7 +49,9 @@ export async function listQuarantineRecords(limitCount = 100): Promise<Quarantin
   return snap.docs.map((d) => d.data() as QuarantineRecord);
 }
 
-export async function listApprovalRequests(limitCount = 50): Promise<CleanupApprovalRequest[]> {
+export async function listApprovalRequests(
+  limitCount = 50
+): Promise<CleanupApprovalRequest[]> {
   const db = getAdminFirestore();
   const snap = await db
     .collection(GHOST_DATA_COLLECTIONS.APPROVALS)
@@ -100,7 +101,9 @@ export async function quarantineFinding(params: {
 
   const finding = findingSnap.data() as GhostDataFinding;
   if (finding.cleanupEligibility === "protected") {
-    throw new Error(`Finding '${params.findingId}' is protected and cannot be quarantined.`);
+    throw new Error(
+      `Finding '${params.findingId}' is protected and cannot be quarantined.`
+    );
   }
 
   const pathCheck = validateResourcePath(finding.resourcePath);
@@ -110,7 +113,9 @@ export async function quarantineFinding(params: {
 
   const targetRef = db.collection(pathCheck.collectionName).doc(pathCheck.documentId);
   const targetSnap = await targetRef.get();
-  const originalData = targetSnap.exists ? (targetSnap.data() as Record<string, unknown>) : null;
+  const originalData = targetSnap.exists
+    ? (targetSnap.data() as Record<string, unknown>)
+    : null;
 
   // Backup subcollections before deletion
   const subcollectionsBackup: QuarantineRecord["subcollectionsBackup"] = {};
@@ -127,7 +132,8 @@ export async function quarantineFinding(params: {
 
   const now = new Date();
   const expiresAt = new Date(
-    now.getTime() + DEFAULT_GHOST_DATA_SETTINGS.quarantineRetentionDays * 24 * 60 * 60 * 1000
+    now.getTime() +
+      DEFAULT_GHOST_DATA_SETTINGS.quarantineRetentionDays * 24 * 60 * 60 * 1000
   ).toISOString();
 
   const quarantineId = generateId("GDQ");

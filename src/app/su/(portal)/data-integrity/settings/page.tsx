@@ -30,7 +30,9 @@ export default async function DataIntegritySettingsPage() {
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <p className="text-xs text-slate-500">Quarantine Retention</p>
-          <p className="mt-1 text-xl font-bold text-slate-900">{s.quarantineRetentionDays} days</p>
+          <p className="mt-1 text-xl font-bold text-slate-900">
+            {s.quarantineRetentionDays} days
+          </p>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <p className="text-xs text-slate-500">Temporary Record Retention</p>

@@ -11,15 +11,12 @@ export type GhostDataCategory =
   | "unknown";
 
 export type RelationshipStatus =
-  | "valid"
-  | "missing"
-  | "broken"
-  | "unverified"
-  | "independent";
+  "valid" | "missing" | "broken" | "unverified" | "independent";
 
 export type ConfidenceLevel = "high" | "medium" | "low";
 export type RiskLevel = "critical" | "high" | "medium" | "low" | "protected";
-export type CleanupEligibility = "eligible" | "requires_approval" | "protected" | "manual_review";
+export type CleanupEligibility =
+  "eligible" | "requires_approval" | "protected" | "manual_review";
 
 export type ResourceType =
   | "firestore_document"
@@ -39,12 +36,7 @@ export type ScanMode =
   | "scheduled";
 
 export type ScanStatus =
-  | "queued"
-  | "running"
-  | "paused"
-  | "completed"
-  | "failed"
-  | "cancelled";
+  "queued" | "running" | "paused" | "completed" | "failed" | "cancelled";
 
 export type InstituteDeletionStage =
   | "ACTIVE"
@@ -75,7 +67,14 @@ export interface GhostDataFinding {
   cleanupEligibility: CleanupEligibility;
   dependencyCount: number;
   relationshipStatus: RelationshipStatus;
-  status: "open" | "queued" | "quarantined" | "restored" | "deleted" | "ignored" | "marked_valid";
+  status:
+    | "open"
+    | "queued"
+    | "quarantined"
+    | "restored"
+    | "deleted"
+    | "ignored"
+    | "marked_valid";
   metadata?: Record<string, unknown>;
 }
 
@@ -123,7 +122,10 @@ export interface QuarantineRecord {
   collectionName: string;
   documentId: string;
   originalData: Record<string, unknown> | null;
-  subcollectionsBackup: Record<string, Array<{ id: string; data: Record<string, unknown> }>>;
+  subcollectionsBackup: Record<
+    string,
+    Array<{ id: string; data: Record<string, unknown> }>
+  >;
   relationshipMetadata: {
     relatedInstituteId: string | null;
     relatedUid: string | null;
@@ -183,7 +185,13 @@ export interface AuthReconciliationItem {
   emailVerified: boolean;
   lastSignInTime: string | null;
   creationTime: string | null;
-  accountStatus: "valid" | "missing_profile" | "missing_auth" | "invalid_institute" | "disabled_with_access" | "potential_orphan";
+  accountStatus:
+    | "valid"
+    | "missing_profile"
+    | "missing_auth"
+    | "invalid_institute"
+    | "disabled_with_access"
+    | "potential_orphan";
   recommendedAction: string;
   isProtectedSuperAdmin: boolean;
 }

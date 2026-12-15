@@ -10,14 +10,17 @@ export default async function DuplicatesPage() {
   const user = await getSessionUser();
   if (!user || user.role !== "super_admin") redirect("/su");
 
-  const findings = await listFindings({ category: "duplicate_candidate", limitCount: 100 }).catch(
-    () => []
-  );
+  const findings = await listFindings({
+    category: "duplicate_candidate",
+    limitCount: 100,
+  }).catch(() => []);
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Duplicate Records</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          Duplicate Records
+        </h1>
         <p className="mt-1 text-sm text-slate-600">
           Potential duplicate entities detected across Firestore collections.
         </p>

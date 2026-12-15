@@ -22,11 +22,13 @@ export default async function ScanHistoryPage() {
       </div>
       <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
         {scans.length === 0 ? (
-          <div className="p-8 text-center text-sm text-slate-500">No scans recorded yet.</div>
+          <div className="p-8 text-center text-sm text-slate-500">
+            No scans recorded yet.
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+              <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
                 <tr>
                   <th className="px-4 py-3">Scan ID</th>
                   <th className="px-4 py-3">Mode</th>

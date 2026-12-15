@@ -1,6 +1,9 @@
 import "server-only";
 import { getAdminAuth, getAdminFirestore } from "@/lib/firebase/admin";
-import type { AuthReconciliationItem, AuthReconciliationSummary } from "@/types/ghost-data";
+import type {
+  AuthReconciliationItem,
+  AuthReconciliationSummary,
+} from "@/types/ghost-data";
 
 /**
  * Reconciles Firebase Authentication accounts against Firestore `users` profiles
@@ -92,15 +95,18 @@ export async function getAuthReconciliationSummary(): Promise<AuthReconciliation
 
     if (!profileExists && authExists) {
       accountStatus = "missing_profile";
-      recommendedAction = "Inspect Auth account; do not auto-delete without verification.";
+      recommendedAction =
+        "Inspect Auth account; do not auto-delete without verification.";
       potentialOrphanAccounts += 1;
     } else if (!authExists && profileExists) {
       accountStatus = "missing_auth";
-      recommendedAction = "Firestore profile has no Firebase Auth account; review or quarantine.";
+      recommendedAction =
+        "Firestore profile has no Firebase Auth account; review or quarantine.";
       potentialOrphanAccounts += 1;
     } else if (instituteId && instituteExists === false) {
       accountStatus = "invalid_institute";
-      recommendedAction = "Institute no longer exists; verify shared ownership before cleanup.";
+      recommendedAction =
+        "Institute no longer exists; verify shared ownership before cleanup.";
       potentialOrphanAccounts += 1;
     } else if (disabled && fsUser?.status === "active") {
       accountStatus = "disabled_with_access";
@@ -118,7 +124,8 @@ export async function getAuthReconciliationSummary(): Promise<AuthReconciliation
       disabled,
       emailVerified,
       lastSignInTime: authUser?.lastSignInTime ?? null,
-      creationTime: authUser?.creationTime ?? (fsUser?.createdAt as string | undefined) ?? null,
+      creationTime:
+        authUser?.creationTime ?? (fsUser?.createdAt as string | undefined) ?? null,
       accountStatus,
       recommendedAction,
       isProtectedSuperAdmin,

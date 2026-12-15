@@ -212,17 +212,53 @@ export const suNavGroups: SuNavGroup[] = [
     items: [
       { label: "Ghost Data Overview", href: "/su/data-integrity", icon: "database" },
       { label: "Deep Scanner", href: "/su/data-integrity/scanner", icon: "activity" },
-      { label: "Orphaned Records", href: "/su/data-integrity/orphans", icon: "alertTriangle" },
-      { label: "User & Auth Reconciliation", href: "/su/data-integrity/auth-reconciliation", icon: "userCheck" },
-      { label: "Institute Data Audit", href: "/su/data-integrity/institute-audit", icon: "building2" },
-      { label: "Duplicate Records", href: "/su/data-integrity/duplicates", icon: "layers" },
-      { label: "Broken References", href: "/su/data-integrity/broken-references", icon: "ban" },
+      {
+        label: "Orphaned Records",
+        href: "/su/data-integrity/orphans",
+        icon: "alertTriangle",
+      },
+      {
+        label: "User & Auth Reconciliation",
+        href: "/su/data-integrity/auth-reconciliation",
+        icon: "userCheck",
+      },
+      {
+        label: "Institute Data Audit",
+        href: "/su/data-integrity/institute-audit",
+        icon: "building2",
+      },
+      {
+        label: "Duplicate Records",
+        href: "/su/data-integrity/duplicates",
+        icon: "layers",
+      },
+      {
+        label: "Broken References",
+        href: "/su/data-integrity/broken-references",
+        icon: "ban",
+      },
       { label: "Storage Cleanup", href: "/su/data-integrity/storage", icon: "hardDrive" },
-      { label: "Cleanup Queue", href: "/su/data-integrity/cleanup-queue", icon: "wrench" },
-      { label: "Quarantine & Recovery", href: "/su/data-integrity/quarantine", icon: "lifeBuoy" },
+      {
+        label: "Cleanup Queue",
+        href: "/su/data-integrity/cleanup-queue",
+        icon: "wrench",
+      },
+      {
+        label: "Quarantine & Recovery",
+        href: "/su/data-integrity/quarantine",
+        icon: "lifeBuoy",
+      },
       { label: "Scan History", href: "/su/data-integrity/scan-history", icon: "clock" },
-      { label: "Cleanup Audit Logs", href: "/su/data-integrity/audit-logs", icon: "fileText" },
-      { label: "Data Integrity Settings", href: "/su/data-integrity/settings", icon: "settings" },
+      {
+        label: "Cleanup Audit Logs",
+        href: "/su/data-integrity/audit-logs",
+        icon: "fileText",
+      },
+      {
+        label: "Data Integrity Settings",
+        href: "/su/data-integrity/settings",
+        icon: "settings",
+      },
     ],
   },
   {

@@ -26,9 +26,12 @@ export default async function CleanupAuditLogsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Cleanup Audit Logs</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          Cleanup Audit Logs
+        </h1>
         <p className="mt-1 text-sm text-slate-600">
-          Immutable audit trail of all Ghost Data quarantine, restore, and finding status actions.
+          Immutable audit trail of all Ghost Data quarantine, restore, and finding status
+          actions.
         </p>
       </div>
       <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">

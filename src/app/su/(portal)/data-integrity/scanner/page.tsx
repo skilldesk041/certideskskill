@@ -19,5 +19,7 @@ export default async function DeepScannerPage() {
     ? await listFindings({ scanId: latestScan.id, limitCount: 100 }).catch(() => [])
     : [];
 
-  return <GhostDataOverviewClient initialLatestScan={latestScan} initialFindings={findings} />;
+  return (
+    <GhostDataOverviewClient initialLatestScan={latestScan} initialFindings={findings} />
+  );
 }

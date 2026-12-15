@@ -22,9 +22,6 @@ export default async function GhostDataOverviewPage() {
     : [];
 
   return (
-    <GhostDataOverviewClient
-      initialLatestScan={latestScan}
-      initialFindings={findings}
-    />
+    <GhostDataOverviewClient initialLatestScan={latestScan} initialFindings={findings} />
   );
 }

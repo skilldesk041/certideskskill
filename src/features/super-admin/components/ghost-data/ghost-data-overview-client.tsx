@@ -39,7 +39,8 @@ export function GhostDataOverviewClient({
   const [findings, setFindings] = useState<GhostDataFinding[]>(initialFindings);
   const [scanning, setScanning] = useState(false);
   const [selectedMode, setSelectedMode] = useState<ScanMode>("quick");
-  const [selectedCategoryModal, setSelectedCategoryModal] = useState<GhostDataCategory | null>(null);
+  const [selectedCategoryModal, setSelectedCategoryModal] =
+    useState<GhostDataCategory | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
 
@@ -58,7 +59,9 @@ export function GhostDataOverviewClient({
       }
       setLatestScan(data.scan);
 
-      const findingsRes = await fetch(`/api/su/ghost-data/findings?scanId=${data.scan.id}`);
+      const findingsRes = await fetch(
+        `/api/su/ghost-data/findings?scanId=${data.scan.id}`
+      );
       const findingsData = await findingsRes.json();
       if (findingsRes.ok) {
         setFindings(findingsData.findings ?? []);
@@ -160,7 +163,9 @@ export function GhostDataOverviewClient({
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             {GHOST_DATA_LABELS.centerTitle}
           </h1>
-          <p className="mt-1 text-sm text-slate-600">{GHOST_DATA_LABELS.centerSubtitle}</p>
+          <p className="mt-1 text-sm text-slate-600">
+            {GHOST_DATA_LABELS.centerSubtitle}
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -236,7 +241,7 @@ export function GhostDataOverviewClient({
             }`}
           >
             <div>
-              <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
+              <p className="text-xs font-medium tracking-wider text-slate-500 uppercase">
                 {card.title}
               </p>
               <p className="mt-1 text-2xl font-bold text-slate-900">{card.value}</p>
@@ -256,12 +261,13 @@ export function GhostDataOverviewClient({
 
         {findings.length === 0 ? (
           <div className="p-8 text-center text-sm text-slate-500">
-            No non-valid findings recorded for the current view. Run a scan to inspect live data.
+            No non-valid findings recorded for the current view. Run a scan to inspect
+            live data.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+              <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
                 <tr>
                   <th className="px-4 py-3">Category</th>
                   <th className="px-4 py-3">Resource Path</th>
@@ -276,7 +282,9 @@ export function GhostDataOverviewClient({
                   const cat = GHOST_DATA_CATEGORIES[f.category];
                   return (
                     <tr key={f.id} className="hover:bg-slate-50">
-                      <td className="px-4 py-3 font-medium text-slate-900">{cat.label}</td>
+                      <td className="px-4 py-3 font-medium text-slate-900">
+                        {cat.label}
+                      </td>
                       <td className="px-4 py-3 font-mono text-xs text-slate-700">
                         {f.resourcePath}
                       </td>
@@ -303,7 +311,9 @@ export function GhostDataOverviewClient({
                           </button>
                         ) : (
                           <span className="text-xs text-slate-400">
-                            {f.cleanupEligibility === "protected" ? "Protected" : f.status}
+                            {f.cleanupEligibility === "protected"
+                              ? "Protected"
+                              : f.status}
                           </span>
                         )}
                       </td>
@@ -349,7 +359,9 @@ export function GhostDataOverviewClient({
                       <div className="font-mono text-xs font-semibold text-slate-800">
                         {item.resourcePath}
                       </div>
-                      <div className="mt-1 text-xs text-slate-600">{item.detectionReason}</div>
+                      <div className="mt-1 text-xs text-slate-600">
+                        {item.detectionReason}
+                      </div>
                       {item.evidence.length > 0 && (
                         <div className="mt-1 text-xs text-slate-500">
                           Evidence: {item.evidence.join(" | ")}

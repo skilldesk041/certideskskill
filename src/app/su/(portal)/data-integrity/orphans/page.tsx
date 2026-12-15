@@ -19,9 +19,12 @@ export default async function OrphansPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Orphaned Records</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          Orphaned Records
+        </h1>
         <p className="mt-1 text-sm text-slate-600">
-          Confirmed and potential orphan records whose parent institute or owner is missing.
+          Confirmed and potential orphan records whose parent institute or owner is
+          missing.
         </p>
       </div>
       <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -37,7 +40,7 @@ export default async function OrphansPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+              <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
                 <tr>
                   <th className="px-4 py-3">Category</th>
                   <th className="px-4 py-3">Resource Path</th>
@@ -48,9 +51,15 @@ export default async function OrphansPage() {
               <tbody className="divide-y divide-slate-200">
                 {findings.map((f) => (
                   <tr key={f.id}>
-                    <td className="px-4 py-3 text-xs font-medium text-slate-900">{f.category}</td>
-                    <td className="px-4 py-3 font-mono text-xs text-slate-700">{f.resourcePath}</td>
-                    <td className="px-4 py-3 text-xs text-slate-600">{f.detectionReason}</td>
+                    <td className="px-4 py-3 text-xs font-medium text-slate-900">
+                      {f.category}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-xs text-slate-700">
+                      {f.resourcePath}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-slate-600">
+                      {f.detectionReason}
+                    </td>
                     <td className="px-4 py-3 text-xs text-slate-600">{f.status}</td>
                   </tr>
                 ))}

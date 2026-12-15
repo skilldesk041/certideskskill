@@ -8,7 +8,11 @@ export async function GET(request: NextRequest) {
     await requireSessionUser("super_admin");
     const instituteId = request.nextUrl.searchParams.get("instituteId");
     if (!instituteId) {
-      return jsonError(400, "VALIDATION_ERROR", "instituteId query parameter is required.");
+      return jsonError(
+        400,
+        "VALIDATION_ERROR",
+        "instituteId query parameter is required."
+      );
     }
     const report = await getInstituteReconciliationReport(instituteId);
     return jsonOk({ report });

@@ -34,12 +34,13 @@ export default async function InstituteAuditPage({
           Institute Data Audit & Deletion Reconciliation
         </h1>
         <p className="mt-1 text-sm text-slate-600">
-          Inspects institute ownership, dependent collections, and protected historical records.
+          Inspects institute ownership, dependent collections, and protected historical
+          records.
         </p>
       </div>
 
       {report ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-lg font-semibold text-slate-900">
@@ -76,7 +77,7 @@ export default async function InstituteAuditPage({
           {report.dependencies.length > 0 && (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
                   <tr>
                     <th className="px-4 py-2">Collection</th>
                     <th className="px-4 py-2">Count</th>
