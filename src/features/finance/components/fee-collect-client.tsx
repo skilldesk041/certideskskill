@@ -2,13 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import {
-  AlertCircle,
-  CalendarCheck,
-  CheckCircle2,
-  ChevronDown,
-  Search,
-} from "lucide-react";
+import { AlertCircle, CalendarCheck, CheckCircle2, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
@@ -161,13 +155,11 @@ export function FeeCollectClient({
   const [customAmountRupees, setCustomAmountRupees] = React.useState("");
   const [discountRupees, setDiscountRupees] = React.useState("0");
   const [method, setMethod] = React.useState<FeePaymentMethod>("cash");
-  const [feePeriodCustom, setFeePeriodCustom] = React.useState("Installment");
   const [paymentDate, setPaymentDate] = React.useState(() =>
     new Date().toISOString().slice(0, 10)
   );
-  const [feeDropdownOpen, setFeeDropdownOpen] = React.useState(false);
-  const [feeSearchQuery, setFeeSearchQuery] = React.useState("");
-  const [reference, setReference] = React.useState("");
+  const [studentDropdownOpen, setStudentDropdownOpen] = React.useState(false);
+  const [showConfirmModal, setShowConfirmModal] = React.useState(false);
   const [accountId, setAccountId] = React.useState(
     () => accounts.find((a) => a.accountType === "cash")?.id ?? accounts[0]?.id ?? ""
   );
@@ -197,7 +189,7 @@ export function FeeCollectClient({
   const effectiveFeePeriod =
     paymentMode === "months" && selectedInstallments.length > 0
       ? selectedInstallments.map((i) => i.label).join(", ")
-      : feePeriodCustom;
+      : "Installment";
 
   const currentOutstandingPaise =
     selectedEntry?.plan?.pendingPaise ?? selectedEntry?.studentMeta?.courseFeePaise ?? 0;
@@ -215,7 +207,7 @@ export function FeeCollectClient({
     setDiscountRupees("0");
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedEntry) return;
     const amt = Number(effectiveAmountRupees);
@@ -223,6 +215,14 @@ export function FeeCollectClient({
       setError("Select at least one month or enter a valid collection amount.");
       return;
     }
+    setError(null);
+    setShowConfirmModal(true);
+  };
+
+  const executeCollection = async () => {
+    if (!selectedEntry) return;
+    const amt = Number(effectiveAmountRupees);
+    if (!Number.isFinite(amt) || amt <= 0) return;
 
     setLoading(true);
     setError(null);
@@ -249,11 +249,10 @@ export function FeeCollectClient({
                     : {}),
               }),
           amountRupees: amt,
-          discountRupees: Number(discountRupees || 0),
+          discountRupees: 0,
           method,
           feePeriod: effectiveFeePeriod || "Installment",
           paymentDate,
-          reference: reference || undefined,
           accountId: accountId || undefined,
         }),
       });
@@ -266,12 +265,11 @@ export function FeeCollectClient({
         setError(json.error?.message ?? "Failed to record fee collection.");
         return;
       }
+      setShowConfirmModal(false);
       setReceipt(json.data.receipt);
       setSelectedInstallmentIndices([]);
       setCustomAmountRupees("");
       setTotalFeeRupees("");
-      setDiscountRupees("0");
-      setReference("");
       router.refresh();
     } catch {
       setError("Network error while recording fee collection.");
@@ -388,79 +386,80 @@ export function FeeCollectClient({
             </div>
           ) : null}
 
-          <Input
-            label="Search Student (ID, Name, Course)"
-            placeholder="Type student name or ID..."
-            leftAddon={<Search className="h-4 w-4" aria-hidden="true" />}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-
           <form onSubmit={handleSubmit} className="space-y-4">
-            <Select
-              label="Select Student"
-              value={selectedEntry?.key ?? ""}
-              onChange={(e) => handleSelectStudent(e.target.value)}
-              options={
-                filteredOptions.length === 0
-                  ? [
-                      {
-                        label: "No active students found — add students first",
-                        value: "",
-                      },
-                    ]
-                  : filteredOptions.map((o) => ({
-                      label: o.plan
-                        ? `${o.studentName} (${o.studentCode}) — ${o.courseName} · Due ₹${(o.plan.pendingPaise / 100).toFixed(2)}`
-                        : `${o.studentName} (${o.studentCode}) — ${o.courseName}${
-                            o.studentMeta?.courseFeePaise
-                              ? ` · Course Fee ₹${(o.studentMeta.courseFeePaise / 100).toFixed(0)}`
-                              : " (New Fee Plan)"
-                          }`,
-                      value: o.key,
-                    }))
-              }
-            />
-
-            {/* Student Course Fee Summary */}
-            {effectivePlan ? (
-              <div className="border-border bg-surface grid grid-cols-2 gap-3 rounded-xl border p-3.5 text-xs sm:grid-cols-4">
-                <div>
-                  <p className="text-muted">Course</p>
-                  <p className="text-foreground mt-0.5 font-semibold">
-                    {effectivePlan.courseName}
-                  </p>
-                  {effectivePlan.monthlyFeePaise ? (
-                    <p className="text-muted text-[11px]">
-                      ₹{(effectivePlan.monthlyFeePaise / 100).toFixed(0)}/mo &times;{" "}
-                      {effectivePlan.durationMonths}m
-                    </p>
-                  ) : null}
-                </div>
-                <div>
-                  <p className="text-muted">Total Payable</p>
-                  <p className="text-foreground mt-0.5 font-bold tabular-nums">
-                    ₹
-                    {(
-                      (effectivePlan.totalFeePaise - effectivePlan.discountPaise) /
-                      100
-                    ).toFixed(2)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-muted">Paid So Far</p>
-                  <p className="text-success mt-0.5 font-bold tabular-nums">
-                    ₹{(effectivePlan.paidPaise / 100).toFixed(2)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-muted">Outstanding</p>
-                  <p className="text-danger mt-0.5 font-bold tabular-nums">
-                    ₹{(effectivePlan.pendingPaise / 100).toFixed(2)}
-                  </p>
-                </div>
+            {/* Unified Searchable Student Dropdown */}
+            <div className="relative">
+              <label className="text-foreground mb-1.5 block text-sm font-medium">
+                Search &amp; Select Student
+              </label>
+              <div className="relative">
+                <Search
+                  className="text-muted pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2"
+                  aria-hidden="true"
+                />
+                <input
+                  type="text"
+                  placeholder="Type student name, ID, or course..."
+                  value={query}
+                  onFocus={() => setStudentDropdownOpen(true)}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    setStudentDropdownOpen(true);
+                  }}
+                  className="border-border bg-surface text-foreground placeholder:text-muted focus:border-primary h-10 w-full rounded-xl border pr-3 pl-9 text-sm focus:outline-none"
+                />
               </div>
-            ) : selectedEntry ? (
+
+              {selectedEntry && (
+                <p className="text-primary mt-1.5 text-xs font-semibold">
+                  Selected: {selectedEntry.studentName} ({selectedEntry.studentCode}) —{" "}
+                  {selectedEntry.courseName}
+                </p>
+              )}
+
+              {studentDropdownOpen && (
+                <div className="border-border bg-background absolute z-30 mt-1 max-h-60 w-full overflow-y-auto rounded-xl border p-1 shadow-xl">
+                  {filteredOptions.length === 0 ? (
+                    <p className="text-muted px-3 py-2.5 text-xs">
+                      No matching students found.
+                    </p>
+                  ) : (
+                    filteredOptions.map((o) => {
+                      const isSel = selectedEntry?.key === o.key;
+                      return (
+                        <button
+                          key={o.key}
+                          type="button"
+                          onClick={() => {
+                            handleSelectStudent(o.key);
+                            setQuery(`${o.studentName} (${o.studentCode})`);
+                            setStudentDropdownOpen(false);
+                          }}
+                          className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs transition ${
+                            isSel
+                              ? "bg-primary/10 text-primary font-semibold"
+                              : "hover:bg-surface text-foreground"
+                          }`}
+                        >
+                          <span className="truncate">
+                            {o.studentName} ({o.studentCode}) — {o.courseName}
+                          </span>
+                          <span className="text-muted shrink-0 font-mono">
+                            {o.plan
+                              ? `Due ₹${(o.plan.pendingPaise / 100).toFixed(0)}`
+                              : o.studentMeta?.courseFeePaise
+                                ? `Fee ₹${(o.studentMeta.courseFeePaise / 100).toFixed(0)}`
+                                : "New Plan"}
+                          </span>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+            </div>
+
+            {!effectivePlan && selectedEntry ? (
               <div className="border-border bg-surface rounded-xl border p-3.5">
                 <Input
                   label="Total Course Fee (₹) — creates student's fee plan automatically"
@@ -509,117 +508,83 @@ export function FeeCollectClient({
                 </div>
 
                 {paymentMode === "months" && (
-                  <div className="relative">
-                    <button
-                      type="button"
-                      onClick={() => setFeeDropdownOpen((prev) => !prev)}
-                      className="border-border bg-background flex w-full items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-xs font-medium"
-                    >
-                      <span className="truncate">
-                        {selectedInstallments.length > 0
-                          ? `${selectedInstallments.length} installment(s) selected: ${selectedInstallments.map((i) => i.label).join(", ")}`
-                          : "Select Fee Installments (searchable)..."}
-                      </span>
-                      <ChevronDown className="text-muted h-4 w-4 shrink-0" />
-                    </button>
+                  <div className="border-border max-h-60 overflow-auto rounded-xl border">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-border bg-surface text-muted border-b">
+                        <tr>
+                          <th className="px-3 py-2">Select</th>
+                          <th className="px-3 py-2">Period</th>
+                          <th className="px-3 py-2">Pending</th>
+                          <th className="px-3 py-2">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-border divide-y">
+                        {(breakdown?.installments ?? []).map((inst) => {
+                          const isPaid = inst.pendingPaise <= 0;
+                          const checked = selectedInstallmentIndices.includes(inst.index);
 
-                    {feeDropdownOpen && (
-                      <div className="border-border bg-background mt-1.5 rounded-xl border p-2.5 shadow-lg">
-                        <div className="relative mb-2">
-                          <Search className="text-muted pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2" />
-                          <input
-                            type="search"
-                            placeholder="Search installment or status..."
-                            value={feeSearchQuery}
-                            onChange={(e) => setFeeSearchQuery(e.target.value)}
-                            className="border-border bg-surface text-foreground h-8 w-full rounded-lg border pr-3 pl-8 text-xs focus:outline-none"
-                          />
-                        </div>
-                        <div className="max-h-60 space-y-1 overflow-y-auto">
-                          {(breakdown?.installments ?? [])
-                            .filter((inst) => {
-                              const q = feeSearchQuery.trim().toLowerCase();
-                              if (!q) return true;
-                              return (
-                                inst.label.toLowerCase().includes(q) ||
-                                inst.status.toLowerCase().includes(q)
-                              );
-                            })
-                            .map((inst) => {
-                              const isFullyPaid = inst.pendingPaise <= 0;
-                              const checked = selectedInstallmentIndices.includes(
-                                inst.index
-                              );
-                              return (
-                                <button
-                                  key={inst.index}
-                                  type="button"
-                                  disabled={isFullyPaid}
-                                  onClick={() => {
-                                    if (isFullyPaid) return;
-                                    setSelectedInstallmentIndices((prev) =>
-                                      prev.includes(inst.index)
-                                        ? prev.filter((x) => x !== inst.index)
-                                        : [...prev, inst.index]
-                                    );
-                                  }}
-                                  className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition ${
-                                    isFullyPaid
-                                      ? "cursor-not-allowed opacity-55"
-                                      : checked
-                                        ? "bg-primary-soft/60"
-                                        : "hover:bg-surface cursor-pointer"
-                                  }`}
+                          return (
+                            <tr
+                              key={inst.index}
+                              onClick={() => {
+                                if (isPaid) return;
+                                setSelectedInstallmentIndices((prev) =>
+                                  prev.includes(inst.index)
+                                    ? prev.filter((x) => x !== inst.index)
+                                    : [...prev, inst.index]
+                                );
+                              }}
+                              className={`transition-colors ${
+                                isPaid
+                                  ? "cursor-not-allowed opacity-55"
+                                  : checked
+                                    ? "bg-primary-soft/50 cursor-pointer"
+                                    : "hover:bg-surface cursor-pointer"
+                              }`}
+                            >
+                              <td className="px-3 py-2">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  disabled={isPaid}
+                                  onChange={() => undefined}
+                                />
+                              </td>
+                              <td className="px-3 py-2 font-medium">{inst.label}</td>
+                              <td className="px-3 py-2 font-semibold tabular-nums">
+                                ₹{(inst.pendingPaise / 100).toFixed(2)}
+                              </td>
+                              <td className="px-3 py-2">
+                                <Badge
+                                  variant={
+                                    isPaid
+                                      ? "success"
+                                      : inst.status === "OVERDUE"
+                                        ? "danger"
+                                        : inst.status === "DUE" ||
+                                            inst.status === "PARTIAL"
+                                          ? "warning"
+                                          : "outline"
+                                  }
                                 >
-                                  <div className="flex min-w-0 items-center gap-2">
-                                    <input
-                                      type="checkbox"
-                                      checked={checked}
-                                      disabled={isFullyPaid}
-                                      readOnly
-                                    />
-                                    <div className="min-w-0">
-                                      <p className="truncate font-semibold">
-                                        {inst.label}
-                                      </p>
-                                      <p className="text-muted text-[11px]">
-                                        Total: ₹{(inst.amountPaise / 100).toFixed(0)}{" "}
-                                        &bull; Paid: ₹{(inst.paidPaise / 100).toFixed(0)}{" "}
-                                        &bull; Due: ₹
-                                        {(inst.pendingPaise / 100).toFixed(0)}
-                                      </p>
-                                    </div>
-                                  </div>
-                                  <Badge
-                                    variant={
-                                      isFullyPaid
-                                        ? "success"
-                                        : inst.status === "OVERDUE"
-                                          ? "danger"
-                                          : inst.status === "DUE" ||
-                                              inst.status === "PARTIAL"
-                                            ? "warning"
-                                            : "outline"
-                                    }
-                                  >
-                                    {isFullyPaid
-                                      ? "PAID"
-                                      : inst.status === "DUE"
-                                        ? "Current Due"
-                                        : inst.status}
-                                  </Badge>
-                                </button>
-                              );
-                            })}
-                        </div>
-                      </div>
-                    )}
+                                  {isPaid
+                                    ? "PAID"
+                                    : inst.status === "DUE"
+                                      ? "Current Due"
+                                      : inst.status}
+                                </Badge>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
                   </div>
                 )}
               </div>
             )}
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Input
                 label="Payment Date"
                 type="date"
@@ -640,14 +605,6 @@ export function FeeCollectClient({
                   setCustomAmountRupees(e.target.value);
                 }}
               />
-              <Input
-                label="Discount (₹)"
-                type="number"
-                min={0}
-                step="1"
-                value={discountRupees}
-                onChange={(e) => setDiscountRupees(e.target.value)}
-              />
               <Select
                 label="Payment Method"
                 value={method}
@@ -665,23 +622,6 @@ export function FeeCollectClient({
                   { label: "Bank", value: "bank_transfer" },
                   { label: "UPI", value: "upi" },
                 ]}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <Input
-                label="Fee Period / Installment"
-                value={effectiveFeePeriod}
-                onChange={(e) => {
-                  setPaymentMode("custom");
-                  setFeePeriodCustom(e.target.value);
-                }}
-              />
-              <Input
-                label="Transaction Reference"
-                placeholder="UPI Ref / Cheque No"
-                value={reference}
-                onChange={(e) => setReference(e.target.value)}
               />
               <Select
                 label="Deposit Account (Cash / Bank)"
@@ -704,6 +644,75 @@ export function FeeCollectClient({
               Confirm Fee Collection &amp; Generate Receipt
             </Button>
           </form>
+
+          {showConfirmModal && selectedEntry && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="fee-collect-confirm-title"
+              className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+            >
+              <div className="border-border bg-background w-full max-w-md rounded-2xl border p-6 shadow-2xl">
+                <h3
+                  id="fee-collect-confirm-title"
+                  className="text-foreground text-lg font-bold"
+                >
+                  Confirm Fee Collection
+                </h3>
+                <p className="text-muted mt-1 text-xs">
+                  Please verify the fee details below before generating the receipt.
+                </p>
+
+                <div className="border-border bg-surface mt-4 space-y-2 rounded-xl border p-4 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-muted">Student</span>
+                    <span className="font-semibold">
+                      {selectedEntry.studentName} ({selectedEntry.studentCode})
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted">Month / Period</span>
+                    <span className="font-medium">
+                      {effectiveFeePeriod || "Installment"}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted">Payment Date</span>
+                    <span className="font-mono">{paymentDate}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted">Payment Method</span>
+                    <span className="uppercase">{method}</span>
+                  </div>
+                  <div className="border-border flex justify-between border-t pt-2">
+                    <span className="text-muted">Amount Collecting</span>
+                    <span className="text-success text-base font-bold">
+                      ₹{Number(effectiveAmountRupees || 0).toFixed(2)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="mt-5 flex justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowConfirmModal(false)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    loading={loading}
+                    onClick={() => void executeCollection()}
+                  >
+                    Confirm &amp; Collect Fee
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 

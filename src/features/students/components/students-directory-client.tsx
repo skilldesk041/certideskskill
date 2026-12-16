@@ -107,6 +107,7 @@ export function StudentsDirectoryClient({
   const [page, setPage] = React.useState(1);
   const [search, setSearch] = React.useState(initialSearch);
   const [status, setStatus] = React.useState<"all" | "active" | "disabled">("all");
+  const [courseFilter, setCourseFilter] = React.useState("all");
   const [sortBy, setSortBy] = React.useState<"latest" | "name" | "pending_fee">("latest");
   const [loading, setLoading] = React.useState(false);
 
@@ -175,8 +176,21 @@ export function StudentsDirectoryClient({
     }
   };
 
+  const courseCategories = React.useMemo(() => {
+    const unique = Array.from(
+      new Set(items.map((s) => s.courseName.trim()).filter(Boolean))
+    ).sort((a, b) => a.localeCompare(b));
+    return [
+      { label: "All Courses", value: "all" },
+      ...unique.map((c) => ({ label: c, value: c })),
+    ];
+  }, [items]);
+
   const sortedItems = React.useMemo(() => {
-    const copy = [...items];
+    const copy =
+      courseFilter === "all"
+        ? [...items]
+        : items.filter((s) => s.courseName.trim() === courseFilter);
     if (sortBy === "name") {
       copy.sort((a, b) => a.fullName.localeCompare(b.fullName));
     } else if (sortBy === "pending_fee") {
@@ -187,7 +201,7 @@ export function StudentsDirectoryClient({
       });
     }
     return copy;
-  }, [items, sortBy, feeByStudentId]);
+  }, [items, courseFilter, sortBy, feeByStudentId]);
 
   const exportCsv = () => {
     const header = [
@@ -386,17 +400,9 @@ export function StudentsDirectoryClient({
                 <SearchWithCategory
                   value={search}
                   onChange={setSearch}
-                  category={status}
-                  onCategoryChange={(next) => {
-                    const nextStatus = next as "all" | "active" | "disabled";
-                    setStatus(nextStatus);
-                    void fetchStudents(1, search, nextStatus);
-                  }}
-                  categories={[
-                    { label: "All", value: "all" },
-                    { label: "Active", value: "active" },
-                    { label: "Inactive", value: "disabled" },
-                  ]}
+                  category={courseFilter}
+                  onCategoryChange={setCourseFilter}
+                  categories={courseCategories}
                   placeholder="Search by name, mobile, ID..."
                   loading={loading}
                   onSubmit={() => void fetchStudents(1, search, status)}
