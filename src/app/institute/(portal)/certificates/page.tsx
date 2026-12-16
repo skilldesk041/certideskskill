@@ -5,6 +5,7 @@ import { hasStaffPermission } from "@/lib/security/permissions";
 import { resolveAuthorizedInstitute } from "@/lib/security/tenant";
 import { listInstituteStudents } from "@/services/student.service";
 import { listInstituteCertificates } from "@/services/certificate.service";
+import { getEffectivePlatformPricing } from "@/services/su-platform.service";
 import { CertificatesClient } from "@/features/institutes/components/certificates-client";
 
 export const metadata: Metadata = {
@@ -27,12 +28,13 @@ export default async function InstituteCertificatesPage({
 
   const { studentId } = await searchParams;
 
-  const [institute, students, certificates] = await Promise.all([
+  const [institute, students, certificates, platformPricing] = await Promise.all([
     resolveAuthorizedInstitute(user),
     hasStaffPermission(user, "students:read")
       ? listInstituteStudents(user)
       : Promise.resolve([]),
     listInstituteCertificates(user),
+    getEffectivePlatformPricing().catch(() => null),
   ]);
 
   return (
@@ -50,6 +52,21 @@ export default async function InstituteCertificatesPage({
         students={students}
         initialCertificates={certificates}
         certificateFeePaise={institute.pricing.certificateFeePaise}
+        earlyCertificateChargeEnabled={
+          platformPricing?.earlyCertificateChargeEnabled ??
+          institute.pricing.earlyCertificateChargeEnabled ??
+          true
+        }
+        earlyCertificateChargePaise={
+          platformPricing?.earlyCertificateChargePaise ??
+          institute.pricing.earlyCertificateChargePaise ??
+          100000
+        }
+        earlyCertificateDisabledPolicy={
+          platformPricing?.earlyCertificateDisabledPolicy ??
+          institute.pricing.earlyCertificateDisabledPolicy ??
+          "free"
+        }
         canIssue={hasStaffPermission(user, "certificates:issue")}
         defaultStudentId={studentId}
       />

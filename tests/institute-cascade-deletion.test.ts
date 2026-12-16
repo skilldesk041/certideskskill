@@ -147,6 +147,14 @@ describe("Institute Cascade Deletion & Referential Integrity", () => {
     getCol("marksheets").set("ms_1", { id: "ms_1", instituteId: "inst_1" });
     getCol("certificates").set("cert_1", { id: "cert_1", instituteId: "inst_1" });
     getCol("wallet_transactions").set("wtx_1", { id: "wtx_1", instituteId: "inst_1" });
+    getCol("admission_operations").set("inst_1_adm_1", {
+      id: "adm_1",
+      instituteId: "inst_1",
+      studentId: "stu_1",
+      authUid: "u_exclusive",
+      studentCode: "ALP001",
+      status: "completed",
+    });
 
     // Exclusive user + Shared multi-institute user + Super Admin
     getCol("users").set("u_exclusive", {
@@ -217,11 +225,16 @@ describe("Institute Cascade Deletion & Referential Integrity", () => {
     });
 
     expect(result.status).toBe("COMPLETED");
+    expect(result.stages.authDeletion).toBe("completed");
+    expect(result.stages.firestoreDeletion).toBe("completed");
+    expect(result.stages.finalVerification).toBe("passed");
+    expect(result.totalRemainingRecords).toBe(0);
     expect(getCol("institutes").has("inst_1")).toBe(false);
     expect(getCol("students").has("stu_1")).toBe(false);
     expect(getCol("courses").has("crs_1")).toBe(false);
     expect(getCol("marksheets").has("ms_1")).toBe(false);
     expect(getCol("certificates").has("cert_1")).toBe(false);
+    expect(getCol("admission_operations").has("inst_1_adm_1")).toBe(false);
 
     // Other institute & shared user & super admin & audit logs preserved
     expect(getCol("institutes").has("inst_2")).toBe(true);

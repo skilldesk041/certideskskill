@@ -12,6 +12,21 @@ const pricingSchema = z.object({
   profileUpdateFeeRupees: z.coerce.number().min(0).max(50000),
   chargeForStudentEditing: z.boolean().optional().default(true),
   certificateFeeRupees: z.coerce.number().min(0).max(50000),
+  earlyCertificateChargeEnabled: z.boolean().optional().default(true),
+  earlyCertificateChargeRupees: z.coerce
+    .number()
+    .min(0)
+    .max(100000)
+    .optional()
+    .default(1000),
+  earlyCertificateDisabledPolicy: z.enum(["block", "free"]).optional().default("free"),
+  activationTokenExpiryHours: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(168)
+    .optional()
+    .default(24),
   effectiveDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
 });
 

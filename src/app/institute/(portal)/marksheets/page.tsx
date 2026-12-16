@@ -7,6 +7,7 @@ import { resolveAuthorizedInstitute } from "@/lib/security/tenant";
 import { listCourses } from "@/services/academic.service";
 import { listExaminations } from "@/services/exam.service";
 import { listInstituteStudents } from "@/services/student.service";
+import { listInstituteCertificates } from "@/services/certificate.service";
 import { DirectMarksheetEntry } from "@/features/exams/components/direct-marksheet-entry";
 import { MarksheetsListClient } from "@/features/exams/components/marksheets-list-client";
 import { Card, CardContent } from "@/components/ui/card";
@@ -32,12 +33,16 @@ export default async function InstituteMarksheetsPage({
 
   const { studentId } = await searchParams;
 
-  const [institute, examData, students, courses] = await Promise.all([
+  const [institute, examData, students, courses, certificates] = await Promise.all([
     resolveAuthorizedInstitute(user),
     listExaminations(user),
     listInstituteStudents(user),
     listCourses(user),
+    listInstituteCertificates(user).catch(() => []),
   ]);
+  const issuedCertStudentIds = new Set(
+    certificates.filter((c) => c.status === "issued").map((c) => c.studentId)
+  );
 
   return (
     <div className="space-y-6">
@@ -65,6 +70,7 @@ export default async function InstituteMarksheetsPage({
           studentCode: s.studentCode,
           courseId: s.courseId ?? null,
           courseName: s.courseName,
+          certificateIssued: issuedCertStudentIds.has(s.id),
         }))}
         courses={courses}
         defaultStudentId={studentId}

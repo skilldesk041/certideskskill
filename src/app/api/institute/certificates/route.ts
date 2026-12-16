@@ -15,6 +15,8 @@ const certActionSchema = z.discriminatedUnion("action", [
     studentId: z.string().min(1),
     templateId: z.enum(["classic", "modern", "merit"]).default("classic"),
     grade: z.string().trim().min(1).max(20).default("A"),
+    confirmEarlyCharge: z.boolean().optional(),
+    idempotencyKey: z.string().min(4).optional(),
   }),
   z.object({
     action: z.literal("revoke"),
