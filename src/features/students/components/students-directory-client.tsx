@@ -115,7 +115,22 @@ export function StudentsDirectoryClient({
   const [previewTab, setPreviewTab] = React.useState<"details" | "fees" | "docs">(
     "details"
   );
-  const [openMenuId, setOpenMenuId] = React.useState<string | null>(null);
+  const [openMenu, setOpenMenu] = React.useState<{
+    student: EnrichedStudent;
+    top: number;
+    left: number;
+  } | null>(null);
+
+  React.useEffect(() => {
+    if (!openMenu) return;
+    const close = () => setOpenMenu(null);
+    window.addEventListener("click", close);
+    window.addEventListener("scroll", close, true);
+    return () => {
+      window.removeEventListener("click", close);
+      window.removeEventListener("scroll", close, true);
+    };
+  }, [openMenu]);
 
   const fetchStudents = async (
     nextPage: number,
@@ -315,7 +330,7 @@ export function StudentsDirectoryClient({
       </div>
 
       {/* Main Split Area: Directory Table + Quick Preview */}
-      <div className="flex flex-col gap-5 xl:flex-row xl:items-start">
+      <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
         {/* Left: Filter Bar + Table */}
         <div className="border-border bg-background min-w-0 flex-1 rounded-2xl border p-4 shadow-xs">
           {/* Tabs + Search + Sort */}
@@ -421,15 +436,15 @@ export function StudentsDirectoryClient({
             />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] border-collapse text-left text-sm">
+              <table className="w-full border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-border bg-surface/60 text-muted border-y text-xs font-semibold">
-                    <th className="px-3 py-3">#</th>
-                    <th className="px-3 py-3">Student Details</th>
-                    <th className="px-3 py-3">Course &amp; Batch</th>
-                    <th className="px-3 py-3">Status</th>
-                    <th className="px-3 py-3">Fee Status</th>
-                    <th className="px-3 py-3 text-right">Actions</th>
+                    <th className="px-2.5 py-3">#</th>
+                    <th className="px-2.5 py-3">Student Details</th>
+                    <th className="px-2.5 py-3">Course &amp; Batch</th>
+                    <th className="px-2.5 py-3">Status</th>
+                    <th className="px-2.5 py-3">Fee Status</th>
+                    <th className="px-2.5 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-border/70 divide-y">
@@ -535,36 +550,23 @@ export function StudentsDirectoryClient({
                             <button
                               type="button"
                               aria-label="More actions"
-                              onClick={() =>
-                                setOpenMenuId((prev) => (prev === stu.id ? null : stu.id))
-                              }
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const rect = e.currentTarget.getBoundingClientRect();
+                                setOpenMenu((prev) =>
+                                  prev?.student.id === stu.id
+                                    ? null
+                                    : {
+                                        student: stu,
+                                        top: rect.bottom + 6,
+                                        left: Math.max(12, rect.right - 176),
+                                      }
+                                );
+                              }}
                               className="text-muted hover:text-foreground inline-flex h-8 w-7 items-center justify-center rounded-lg"
                             >
                               <MoreVertical className="h-4 w-4" />
                             </button>
-
-                            {openMenuId === stu.id && (
-                              <div className="border-border bg-surface absolute top-9 right-0 z-20 w-44 rounded-xl border p-1.5 text-left text-xs shadow-lg">
-                                <Link
-                                  href={`/institute/students/${stu.id}`}
-                                  className="hover:bg-background block rounded-lg px-2.5 py-2 font-medium"
-                                >
-                                  Open Full Profile
-                                </Link>
-                                <Link
-                                  href={`/institute/fees`}
-                                  className="hover:bg-background block rounded-lg px-2.5 py-2 font-medium"
-                                >
-                                  Collect Fee
-                                </Link>
-                                <Link
-                                  href={`/institute/students/${stu.id}`}
-                                  className="hover:bg-background block rounded-lg px-2.5 py-2 font-medium"
-                                >
-                                  Edit / Send Notice
-                                </Link>
-                              </div>
-                            )}
                           </div>
                         </td>
                       </tr>
@@ -610,9 +612,9 @@ export function StudentsDirectoryClient({
 
         {/* Right: Student Quick Preview Card */}
         {selectedStudent && (
-          <aside className="border-border bg-background w-full shrink-0 overflow-hidden rounded-2xl border shadow-sm xl:w-[360px]">
+          <aside className="border-border bg-background w-full shrink-0 overflow-hidden rounded-2xl border shadow-sm lg:sticky lg:top-4 lg:w-[320px] xl:w-[350px]">
             {/* Blue Header */}
-            <div className="bg-gradient-to-r from-blue-600 to-blue-500 p-4 text-white">
+            <div className="bg-blue-600 bg-linear-to-r from-blue-600 to-blue-500 p-4 text-white">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-3">
                   <StudentAvatar student={selectedStudent} size="md" />
@@ -858,6 +860,36 @@ export function StudentsDirectoryClient({
           </aside>
         )}
       </div>
+
+      {openMenu && (
+        <div
+          style={{ top: openMenu.top, left: openMenu.left }}
+          onClick={(e) => e.stopPropagation()}
+          className="border-border bg-surface fixed z-50 w-44 rounded-xl border p-1.5 text-left text-xs shadow-xl"
+        >
+          <Link
+            href={`/institute/students/${openMenu.student.id}`}
+            onClick={() => setOpenMenu(null)}
+            className="hover:bg-background block rounded-lg px-2.5 py-2 font-medium"
+          >
+            Open Full Profile
+          </Link>
+          <Link
+            href="/institute/fees"
+            onClick={() => setOpenMenu(null)}
+            className="hover:bg-background block rounded-lg px-2.5 py-2 font-medium"
+          >
+            Collect Fee
+          </Link>
+          <Link
+            href={`/institute/students/${openMenu.student.id}`}
+            onClick={() => setOpenMenu(null)}
+            className="hover:bg-background block rounded-lg px-2.5 py-2 font-medium"
+          >
+            Edit / Send Notice
+          </Link>
+        </div>
+      )}
     </div>
   );
 }
