@@ -219,6 +219,19 @@ export async function listQuestionBank(actor: SessionUser, includeDeleted = fals
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
+export async function listExamCreationQuestions(
+  actor: SessionUser
+): Promise<QuestionBankRecord[]> {
+  if (!hasStaffPermission(actor, "exams:read")) {
+    throw new AuthError(403, "FORBIDDEN", "Missing exams:read permission.");
+  }
+  const institute = await resolveAuthorizedInstitute(actor);
+  const all = await fetchInstituteAndGlobalQuestions(institute.id);
+  return all
+    .filter((q) => q.status === "active")
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
 export async function listGlobalQuestionBank(
   actor: SessionUser,
   includeDeleted = false

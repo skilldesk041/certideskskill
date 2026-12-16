@@ -13,6 +13,11 @@ const collectSchema = z
     discountRupees: z.coerce.number().min(0).optional(),
     method: z.enum(["cash", "upi", "bank_transfer", "card", "razorpay", "other"]),
     feePeriod: z.string().trim().max(80).optional(),
+    paymentDate: z
+      .string()
+      .trim()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Payment date must be YYYY-MM-DD.")
+      .optional(),
     reference: z.string().trim().max(80).optional(),
     accountId: z.string().trim().optional(),
   })

@@ -11,7 +11,6 @@ import {
   List,
   Plus,
   RotateCcw,
-  Search,
   Trash2,
   Users,
 } from "lucide-react";
@@ -23,6 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MobileFab, ResponsiveFormModal } from "@/components/ui/responsive-form-modal";
 import { ConfirmDeleteModal } from "@/components/ui/confirm-delete-modal";
+import { SearchWithCategory } from "@/components/ui/search-with-category";
 import type { CourseRecord, CourseSubject } from "@/types/academic";
 
 export function CoursesClient({
@@ -35,6 +35,9 @@ export function CoursesClient({
   const router = useRouter();
   const [courses, setCourses] = React.useState(initialCourses);
   const [searchQuery, setSearchQuery] = React.useState("");
+  const [statusFilter, setStatusFilter] = React.useState<"all" | "active" | "inactive">(
+    "all"
+  );
   const [showDeleted, setShowDeleted] = React.useState(false);
   const [viewMode, setViewMode] = React.useState<"list" | "grid">("list");
 
@@ -311,6 +314,7 @@ export function CoursesClient({
   };
 
   const filteredCourses = courses.filter((c) => {
+    if (statusFilter !== "all" && c.status !== statusFilter) return false;
     const q = searchQuery.trim().toLowerCase();
     if (!q) return true;
     return (
@@ -358,12 +362,18 @@ export function CoursesClient({
 
       {/* Search & View Toggle */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="max-w-sm flex-1">
-          <Input
-            placeholder="Search course name or code..."
-            leftAddon={<Search className="h-4 w-4" aria-hidden="true" />}
+        <div className="max-w-md flex-1">
+          <SearchWithCategory
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={setSearchQuery}
+            category={statusFilter}
+            onCategoryChange={(v) => setStatusFilter(v as "all" | "active" | "inactive")}
+            categories={[
+              { label: "All Courses", value: "all" },
+              { label: "Active", value: "active" },
+              { label: "Inactive", value: "inactive" },
+            ]}
+            placeholder="Search course name or code..."
           />
         </div>
         <div

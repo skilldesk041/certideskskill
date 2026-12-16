@@ -5,6 +5,7 @@ import { studentsCollection } from "@/lib/firebase/firestore";
 import { getInstitutePortalSessionUser } from "@/lib/security/session";
 import { resolveAuthorizedInstitute } from "@/lib/security/tenant";
 import { listInstituteStudentsPaginated } from "@/services/student.service";
+import { computeMonthlyDueBreakdown } from "@/lib/finance/monthly-dues";
 import { reconcileFeePlansWithPayments } from "@/lib/utils/fee-reconciliation";
 import {
   StudentsDirectoryClient,
@@ -71,15 +72,18 @@ export default async function InstituteStudentsPage({
   const feeByStudentId: Record<string, StudentFeeSummaryItem> = {};
 
   for (const p of reconciledPlans) {
+    const breakdown = computeMonthlyDueBreakdown(p);
     const prev = feeByStudentId[p.studentId] ?? {
       totalFeePaise: 0,
       paidPaise: 0,
       pendingPaise: 0,
+      overduePaise: 0,
     };
     feeByStudentId[p.studentId] = {
       totalFeePaise: prev.totalFeePaise + Math.max(0, p.totalFeePaise - p.discountPaise),
       paidPaise: prev.paidPaise + p.paidPaise,
       pendingPaise: prev.pendingPaise + p.pendingPaise,
+      overduePaise: (prev.overduePaise ?? 0) + breakdown.overduePaise,
     };
   }
 

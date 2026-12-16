@@ -7,9 +7,13 @@ import {
   AlertCircle,
   Bell,
   CheckCircle2,
+  Copy,
   IndianRupee,
   KeyRound,
+  Link2,
   MessageCircle,
+  QrCode,
+  RefreshCw,
   Send,
   ShieldAlert,
   Trash2,
@@ -131,6 +135,68 @@ export function StudentDetailClient({
   const [msgTitle, setMsgTitle] = React.useState(initialTpl.title);
   const [msgBody, setMsgBody] = React.useState(initialTpl.message);
   const [sendingMsg, setSendingMsg] = React.useState(false);
+
+  const [qrLoginState, setQrLoginState] = React.useState<{
+    qrDataUrl: string;
+    loginUrl: string;
+    expiresAt: string;
+  } | null>(null);
+  const [directLinkState, setDirectLinkState] = React.useState<{
+    loginUrl: string;
+    permanentLoginUrl: string;
+    expiresAt: string;
+    expiresInMinutes: number;
+  } | null>(null);
+  const [linkExpiryMinutes, setLinkExpiryMinutes] = React.useState("1440");
+  const [generatingAuth, setGeneratingAuth] = React.useState<
+    "qr_login" | "direct_login" | null
+  >(null);
+
+  const handleGenerateDirectAuth = async (purpose: "qr_login" | "direct_login") => {
+    setGeneratingAuth(purpose);
+    setError(null);
+    try {
+      const res = await fetch(`/api/institute/students/${student.id}/direct-login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          purpose,
+          expiryMinutes: purpose === "qr_login" ? 15 : Number(linkExpiryMinutes),
+        }),
+      });
+      const json = (await res.json()) as {
+        ok: boolean;
+        data?: {
+          qrDataUrl?: string;
+          loginUrl: string;
+          permanentLoginUrl: string;
+          expiresAt: string;
+          expiresInMinutes: number;
+        };
+        error?: { message?: string };
+      };
+      if (!res.ok || !json.ok || !json.data) {
+        setError(json.error?.message ?? "Failed to generate login token.");
+        return;
+      }
+      if (purpose === "qr_login" && json.data.qrDataUrl) {
+        setQrLoginState({
+          qrDataUrl: json.data.qrDataUrl,
+          loginUrl: json.data.loginUrl,
+          expiresAt: json.data.expiresAt,
+        });
+      } else {
+        setDirectLinkState({
+          loginUrl: json.data.loginUrl,
+          permanentLoginUrl: json.data.permanentLoginUrl,
+          expiresAt: json.data.expiresAt,
+          expiresInMinutes: json.data.expiresInMinutes,
+        });
+      }
+    } finally {
+      setGeneratingAuth(null);
+    }
+  };
 
   const filteredBatches = React.useMemo(() => {
     if (!courseId) return activeBatches;
@@ -340,7 +406,21 @@ export function StudentDetailClient({
             const digits = (student.phone ?? "").replace(/\D/g, "");
             if (digits.length < 10) return null;
             const normalized = digits.length === 10 ? `91${digits}` : digits;
-            const welcomeText = `Welcome ${student.fullName}!\nYour admission is confirmed.\nStudent ID: ${student.studentCode}\nCourse: ${student.courseName}\nLogin URL: /login/student\nUsername: ${student.studentCode}\nUse your temporary password or reset password from the login page.`;
+            const loginUrl =
+              typeof window !== "undefined"
+                ? `${window.location.origin}/student/login`
+                : "https://certidesk.sbci.online/student/login";
+            const welcomeText = [
+              `Welcome ${student.fullName} to ${instituteName}!`,
+              `Your admission for ${student.courseName} is confirmed.`,
+              `Student Name: ${student.fullName}`,
+              `Institute: ${instituteName}`,
+              `Student ID: ${student.studentCode}`,
+              resetPass
+                ? `Temporary Password: ${resetPass}`
+                : `Temporary Password: (Use your issued temporary password or click Reset Password)`,
+              `Student Login URL: ${loginUrl}`,
+            ].join("\n");
             return (
               <a
                 href={`https://wa.me/${normalized}?text=${encodeURIComponent(welcomeText)}`}
@@ -354,6 +434,125 @@ export function StudentDetailClient({
             );
           })()}
         </div>
+      </div>
+
+      {/* Student QR Code Login & Temporary Direct Login Link */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <QrCode className="text-primary h-4 w-4" aria-hidden="true" />
+              Student QR Code Login
+            </CardTitle>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              loading={generatingAuth === "qr_login"}
+              leftIcon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
+              onClick={() => void handleGenerateDirectAuth("qr_login")}
+            >
+              {qrLoginState ? "Regenerate QR" : "Generate QR"}
+            </Button>
+          </CardHeader>
+          <CardContent className="space-y-3 text-xs">
+            <p className="text-muted">
+              Scan from any phone to open {student.fullName}&apos;s Student Dashboard
+              without typing credentials. Single-use &bull; expires in 15 minutes.
+            </p>
+            {qrLoginState && (
+              <div className="bg-surface border-border flex flex-col items-center gap-2 rounded-xl border p-4 text-center">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={qrLoginState.qrDataUrl}
+                  alt={`QR Login for ${student.fullName}`}
+                  className="h-44 w-44 rounded-lg border border-slate-200 bg-white p-1"
+                />
+                <p className="text-muted font-mono text-[11px]">
+                  Expires at: {new Date(qrLoginState.expiresAt).toLocaleTimeString()}
+                </p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Link2 className="text-primary h-4 w-4" aria-hidden="true" />
+              Temporary Direct Login Link
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3 text-xs">
+            <p className="text-muted">
+              Generate a single-use direct login link for {student.fullName} and share it
+              on WhatsApp.
+            </p>
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="w-40">
+                <Select
+                  label="Link Expiry"
+                  value={linkExpiryMinutes}
+                  onChange={(e) => setLinkExpiryMinutes(e.target.value)}
+                  options={[
+                    { label: "1 Hour", value: "60" },
+                    { label: "6 Hours", value: "360" },
+                    { label: "24 Hours", value: "1440" },
+                    { label: "72 Hours", value: "4320" },
+                  ]}
+                />
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                loading={generatingAuth === "direct_login"}
+                onClick={() => void handleGenerateDirectAuth("direct_login")}
+              >
+                Generate Direct Link
+              </Button>
+            </div>
+
+            {directLinkState && (
+              <div className="bg-surface border-border space-y-2 rounded-xl border p-3">
+                <p className="text-foreground font-semibold">
+                  Single-Use Direct Login Link (Expires{" "}
+                  {new Date(directLinkState.expiresAt).toLocaleString()}):
+                </p>
+                <p className="text-primary font-mono text-[11px] break-all">
+                  {directLinkState.loginUrl}
+                </p>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    leftIcon={<Copy className="h-3.5 w-3.5" aria-hidden="true" />}
+                    onClick={() =>
+                      void navigator.clipboard.writeText(directLinkState.loginUrl)
+                    }
+                  >
+                    Copy Link
+                  </Button>
+                  <a
+                    href={`https://wa.me/${student.phone.replace(/\D+/g, "")}?text=${encodeURIComponent(
+                      `Hello ${student.fullName},\n\nUse this one-time quick login link to open your ${instituteName} Student Portal:\n${directLinkState.loginUrl}\n\nPermanent Student Login URL (with Student ID ${student.studentCode}):\n${directLinkState.permanentLoginUrl}`
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                    Send on WhatsApp
+                  </a>
+                </div>
+                <p className="text-muted pt-1 text-[11px]">
+                  Permanent Login URL:{" "}
+                  <span className="font-mono">{directLinkState.permanentLoginUrl}</span>
+                </p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">

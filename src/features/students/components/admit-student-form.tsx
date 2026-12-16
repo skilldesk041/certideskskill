@@ -78,6 +78,9 @@ export function AdmitStudentForm({
   const [admissionDate, setAdmissionDate] = React.useState(
     new Date().toISOString().slice(0, 10)
   );
+  const [feeStartMonth, setFeeStartMonth] = React.useState(() =>
+    new Date().toISOString().slice(0, 7)
+  );
   const [courseName, setCourseName] = React.useState("");
   const [batchName, setBatchName] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
@@ -91,6 +94,22 @@ export function AdmitStudentForm({
 
   const activeCourseObj = activeCourses.find((c) => c.id === selectedCourseId);
   const activeBatchObj = eligibleBatches.find((b) => b.id === effectiveBatchId);
+
+  const feeStartMonthOptions = React.useMemo(() => {
+    const base = sessionFromDate ? new Date(`${sessionFromDate}T00:00:00`) : new Date();
+    const validBase = Number.isNaN(base.getTime()) ? new Date() : base;
+    const opts: Array<{ value: string; label: string }> = [];
+    for (let offset = -2; offset <= 12; offset++) {
+      const d = new Date(validBase.getFullYear(), validBase.getMonth() + offset, 1);
+      const val = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      const label = d.toLocaleDateString("en-IN", {
+        month: "long",
+        year: "numeric",
+      });
+      opts.push({ value: val, label });
+    }
+    return opts;
+  }, [sessionFromDate]);
 
   const recalcSessionEndDate = (
     nextCourse: CourseRecord | undefined,
@@ -203,6 +222,7 @@ export function AdmitStudentForm({
         gender: gender || undefined,
         sessionFromDate: sessionFromDate || undefined,
         sessionToDate: sessionToDate || undefined,
+        feeStartMonth: feeStartMonth || undefined,
         qualification: qualification || undefined,
         idProofType: idProofType || undefined,
         idProofNumber: idProofNumber || undefined,
@@ -356,11 +376,18 @@ export function AdmitStudentForm({
               onClick={async () => {
                 const origin =
                   typeof window !== "undefined" ? window.location.origin : "";
+                const loginUrl = `${origin}/student/login`;
                 const linkLine = admitted.activationUrl
-                  ? `\nActivate & Set Password: ${origin}${admitted.activationUrl}`
+                  ? `\nOne-Click Setup & Login: ${origin}${admitted.activationUrl}`
                   : "";
                 await navigator.clipboard.writeText(
-                  `Welcome ${admitted.fullName}!\nStudent ID: ${admitted.studentCode}${linkLine}`
+                  [
+                    `Welcome ${admitted.fullName}!`,
+                    `Student Name: ${admitted.fullName}`,
+                    `Student ID: ${admitted.studentCode}`,
+                    `Temporary Password: ${admitted.temporaryPassword}`,
+                    `Student Login URL: ${loginUrl}${linkLine}`,
+                  ].join("\n")
                 );
                 setCopied(true);
               }}
@@ -499,6 +526,12 @@ export function AdmitStudentForm({
               type="date"
               value={sessionToDate}
               onChange={(e) => setSessionToDate(e.target.value)}
+            />
+            <Select
+              label="Fee Collection Starting Month"
+              value={feeStartMonth}
+              onChange={(e) => setFeeStartMonth(e.target.value)}
+              options={feeStartMonthOptions}
             />
             <Select
               label="Gender"
