@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Plus } from "lucide-react";
+import { getAdminFirestore } from "@/lib/firebase/admin";
+import { studentsCollection } from "@/lib/firebase/firestore";
 import { getInstitutePortalSessionUser } from "@/lib/security/session";
+import { resolveAuthorizedInstitute } from "@/lib/security/tenant";
 import { listInstituteStudentsPaginated } from "@/services/student.service";
-import { buttonVariants } from "@/components/ui/button";
-import { StudentsDirectoryClient } from "@/features/students/components/students-directory-client";
+import {
+  StudentsDirectoryClient,
+  type StudentFeeSummaryItem,
+} from "@/features/students/components/students-directory-client";
+import type { StudentFeePlanRecord } from "@/types/academic";
 
 export const metadata: Metadata = {
   title: "Institute Students",
@@ -22,39 +26,71 @@ export default async function InstituteStudentsPage({
     redirect("/institute/login");
   }
 
+  const institute = await resolveAuthorizedInstitute(user);
   const { search } = await searchParams;
-  const result = await listInstituteStudentsPaginated(user, {
-    search,
-    page: 1,
-    pageSize: 15,
-  });
+  const db = getAdminFirestore();
+
+  const [result, allStudentsSnap, feePlansSnap] = await Promise.all([
+    listInstituteStudentsPaginated(user, {
+      search,
+      page: 1,
+      pageSize: 15,
+    }),
+    studentsCollection().where("instituteId", "==", institute.id).get(),
+    db.collection("student_fee_plans").where("instituteId", "==", institute.id).get(),
+  ]);
+
+  let totalStudentsCount = 0;
+  let activeStudentsCount = 0;
+  let inactiveStudentsCount = 0;
+
+  for (const doc of allStudentsSnap.docs) {
+    const s = doc.data();
+    if (s.deletedAt) continue;
+    totalStudentsCount += 1;
+    if (s.status === "active") activeStudentsCount += 1;
+    else inactiveStudentsCount += 1;
+  }
+
+  const feeByStudentId: Record<string, StudentFeeSummaryItem> = {};
+  let totalRevenuePaise = 0;
+  let totalPendingPaise = 0;
+
+  for (const doc of feePlansSnap.docs) {
+    const p = doc.data() as StudentFeePlanRecord;
+    totalRevenuePaise += p.paidPaise;
+    totalPendingPaise += p.pendingPaise;
+    const prev = feeByStudentId[p.studentId] ?? {
+      totalFeePaise: 0,
+      paidPaise: 0,
+      pendingPaise: 0,
+    };
+    feeByStudentId[p.studentId] = {
+      totalFeePaise: prev.totalFeePaise + Math.max(0, p.totalFeePaise - p.discountPaise),
+      paidPaise: prev.paidPaise + p.paidPaise,
+      pendingPaise: prev.pendingPaise + p.pendingPaise,
+    };
+  }
+
+  const pendingFeesStudentsCount = Object.values(feeByStudentId).filter(
+    (f) => f.pendingPaise > 0
+  ).length;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h2 className="text-foreground text-xl font-bold tracking-tight">
-            Student Directory
-          </h2>
-          <p className="text-muted text-sm">
-            Manage admissions, batch assignments, credentials, and student status.
-          </p>
-        </div>
-        <Link
-          href="/institute/students/new"
-          className={buttonVariants({ variant: "primary", size: "sm" })}
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Admit Student
-        </Link>
-      </div>
-
-      <StudentsDirectoryClient
-        initialItems={result.items}
-        initialTotal={result.total}
-        initialTotalPages={result.totalPages}
-        initialSearch={search ?? ""}
-      />
-    </div>
+    <StudentsDirectoryClient
+      initialItems={result.items}
+      initialTotal={result.total}
+      initialTotalPages={result.totalPages}
+      initialSearch={search ?? ""}
+      kpis={{
+        totalStudentsCount,
+        activeStudentsCount,
+        inactiveStudentsCount,
+        pendingFeesStudentsCount,
+        totalPendingPaise,
+        totalRevenuePaise,
+      }}
+      feeByStudentId={feeByStudentId}
+    />
   );
 }
