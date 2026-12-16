@@ -2,11 +2,12 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, CheckCircle2, KeyRound, ShieldAlert } from "lucide-react";
+import { AlertCircle, CheckCircle2, KeyRound, ShieldAlert, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import type { InstituteDeletionImpactPreview } from "@/services/ghost-data/institute-cascade.service";
 import type { InstituteRecord, WalletTransactionRecord } from "@/types/domain";
 
 export function InstituteDetailClient({
@@ -37,6 +38,62 @@ export function InstituteDetailClient({
   const [error, setError] = React.useState<string | null>(null);
   const [resetPassword, setResetPassword] = React.useState<string | null>(null);
   const [customPasswordInput, setCustomPasswordInput] = React.useState("");
+  const [deletePreview, setDeletePreview] =
+    React.useState<InstituteDeletionImpactPreview | null>(null);
+  const [deleteConfirmName, setDeleteConfirmName] = React.useState("");
+  const [deletingInstitute, setDeletingInstitute] = React.useState(false);
+
+  const openDeletePreview = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/su/institutes/${institute.id}/delete-preview`);
+      const json = (await res.json()) as {
+        ok: boolean;
+        data?: { preview: InstituteDeletionImpactPreview };
+        error?: { message?: string };
+      };
+      if (!res.ok || !json.ok || !json.data) {
+        setError(json.error?.message ?? "Failed to load deletion impact preview.");
+        return;
+      }
+      setDeletePreview(json.data.preview);
+      setDeleteConfirmName("");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const executeCascadeDelete = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!deletePreview) return;
+    setDeletingInstitute(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/su/institutes/${institute.id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          confirmationName: deleteConfirmName,
+          idempotencyKey: `inst_del_${institute.id}_${Date.now()}`,
+        }),
+      });
+      const json = (await res.json()) as {
+        ok: boolean;
+        data?: { result: { status: string; totalDeletedRecords: number } };
+        error?: { message?: string };
+      };
+      if (!res.ok || !json.ok) {
+        setError(json.error?.message ?? "Institute deletion failed.");
+        return;
+      }
+      setDeletePreview(null);
+      router.push("/su/institutes");
+      router.refresh();
+    } finally {
+      setDeletingInstitute(false);
+    }
+  };
 
   const handleSave = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -298,6 +355,16 @@ export function InstituteDetailClient({
                   Activate Institute
                 </Button>
               )}
+              <Button
+                type="button"
+                variant="outline"
+                loading={loading}
+                leftIcon={<Trash2 className="h-4 w-4 text-rose-600" aria-hidden="true" />}
+                onClick={() => void openDeletePreview()}
+                className="border-rose-300 text-rose-700 hover:bg-rose-50"
+              >
+                Delete Institute Permanently
+              </Button>
             </div>
           </CardContent>
         </Card>
@@ -348,6 +415,104 @@ export function InstituteDetailClient({
           )}
         </CardContent>
       </Card>
+
+      {deletePreview && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form
+            onSubmit={executeCascadeDelete}
+            className="border-border bg-card w-full max-w-lg space-y-4 rounded-xl border p-6 shadow-xl"
+          >
+            <div>
+              <h3 className="text-lg font-bold text-rose-700">
+                Permanent Institute Cascade Deletion
+              </h3>
+              <p className="text-muted mt-1 text-xs">
+                This will permanently erase <strong>{deletePreview.instituteName}</strong>{" "}
+                (<span className="font-mono">{deletePreview.instituteId}</span>) and all
+                exclusively owned data. This action cannot be undone.
+              </p>
+            </div>
+
+            <div className="bg-surface border-border grid grid-cols-2 gap-2 rounded-lg border p-3 text-xs">
+              <div>
+                Students: <strong>{deletePreview.summary.students}</strong>
+              </div>
+              <div>
+                Staff &amp; Users: <strong>{deletePreview.summary.staffAndUsers}</strong>
+              </div>
+              <div>
+                Courses: <strong>{deletePreview.summary.courses}</strong>
+              </div>
+              <div>
+                Batches: <strong>{deletePreview.summary.batches}</strong>
+              </div>
+              <div>
+                Attendance: <strong>{deletePreview.summary.attendance}</strong>
+              </div>
+              <div>
+                Exams &amp; QBank: <strong>{deletePreview.summary.examinations}</strong>
+              </div>
+              <div>
+                Marksheets: <strong>{deletePreview.summary.marksheets}</strong>
+              </div>
+              <div>
+                Certificates: <strong>{deletePreview.summary.certificates}</strong>
+              </div>
+              <div>
+                Finance &amp; Tx:{" "}
+                <strong>{deletePreview.summary.financialAndTransactions}</strong>
+              </div>
+              <div>
+                Other Records: <strong>{deletePreview.summary.otherRecords}</strong>
+              </div>
+              <div className="col-span-2 border-t pt-1.5 font-semibold">
+                Total Firestore Records to Delete: {deletePreview.summary.totalRecords}
+              </div>
+              <div className="col-span-2 text-emerald-700">
+                Shared / Super Admin Auth Accounts Preserved:{" "}
+                <strong>{deletePreview.preservedSharedOrSuperAdminUids.length}</strong> |
+                Exclusive Auth Accounts to Delete:{" "}
+                <strong>{deletePreview.exclusiveAuthUidsToDelete.length}</strong>
+              </div>
+            </div>
+
+            <div>
+              <label className="text-foreground block text-xs font-medium">
+                Type{" "}
+                <span className="font-mono font-bold text-rose-700">
+                  {deletePreview.instituteName}
+                </span>{" "}
+                to confirm permanent deletion
+              </label>
+              <Input
+                value={deleteConfirmName}
+                onChange={(e) => setDeleteConfirmName(e.target.value)}
+                placeholder={deletePreview.instituteName}
+                required
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={deletingInstitute}
+                onClick={() => setDeletePreview(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                variant="destructive"
+                loading={deletingInstitute}
+                disabled={deleteConfirmName.trim() !== deletePreview.instituteName.trim()}
+              >
+                Delete Institute Permanently
+              </Button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }
