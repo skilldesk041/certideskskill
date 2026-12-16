@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { z } from "zod";
 import { requireSessionUser } from "@/lib/security/session";
 import { instituteActionSchema, updateInstituteSchema } from "@/lib/validation/institute";
 import {
@@ -8,6 +9,7 @@ import {
   setInstituteStatus,
   updateInstituteDetails,
 } from "@/services/institute.service";
+import { executeInstituteCascadeDeletion } from "@/services/ghost-data/institute-cascade.service";
 import { handleApiError, jsonError, jsonOk } from "@/lib/utils/api-response";
 
 export async function GET(
@@ -77,6 +79,41 @@ export async function POST(
 
     const reset = await resetInstituteAdminAccess(actor, id, parsed.data.customPassword);
     return jsonOk({ reset });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+const deleteInstituteSchema = z.object({
+  confirmationName: z.string().min(1),
+  idempotencyKey: z.string().min(4).optional(),
+});
+
+export async function DELETE(
+  request: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const actor = await requireSessionUser("super_admin");
+    const { id } = await context.params;
+    const body: unknown = await request.json().catch(() => null);
+    const parsed = deleteInstituteSchema.safeParse(body);
+
+    if (!parsed.success) {
+      return jsonError(
+        400,
+        "VALIDATION_ERROR",
+        "Exact institute name confirmation is required."
+      );
+    }
+
+    const result = await executeInstituteCascadeDeletion({
+      actor,
+      instituteId: id,
+      confirmationName: parsed.data.confirmationName,
+      idempotencyKey: parsed.data.idempotencyKey,
+    });
+    return jsonOk({ result });
   } catch (error) {
     return handleApiError(error);
   }
