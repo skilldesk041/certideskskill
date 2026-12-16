@@ -365,6 +365,7 @@ export async function collectInstituteFee(
     discountRupees?: number | undefined;
     method: FeePaymentMethod;
     feePeriod?: string | undefined;
+    paymentDate?: string | undefined;
     reference?: string | undefined;
     accountId?: string | undefined;
   }
@@ -489,6 +490,10 @@ export async function collectInstituteFee(
     const nextDiscount = plan.discountPaise + extraDiscountPaise;
     const nextPending = plan.pendingPaise - totalSettlement;
 
+    const effectivePaidAt = input.paymentDate?.trim()
+      ? `${input.paymentDate.trim()}T12:00:00.000Z`
+      : now;
+
     const payment: FeePaymentRecord = {
       id: paymentId,
       receiptNo: receiptNumber,
@@ -505,7 +510,7 @@ export async function collectInstituteFee(
             : input.method,
       note: input.reference?.trim() || input.feePeriod?.trim() || "Fee installment",
       collectedByUid: actor.uid,
-      paidAt: now,
+      paidAt: effectivePaidAt,
       createdAt: now,
     };
 
@@ -544,7 +549,7 @@ export async function collectInstituteFee(
       transactionRef: input.reference?.trim() || null,
       issuedByUid: actor.uid,
       status: "issued",
-      issuedAt: now,
+      issuedAt: effectivePaidAt,
     };
 
     const updatedPlan: StudentFeePlanRecord = {
@@ -847,15 +852,99 @@ export async function listFinanceAccountsAndLedger(actor: SessionUser) {
     accounts = await ensureDefaultInstituteAccounts(institute.id);
   }
 
+  const categories = await ensureDefaultInstituteCategories(
+    institute.id,
+    catSnap.docs.map((d) => d.data())
+  );
+
   return {
-    categories: catSnap.docs
-      .map((d) => d.data())
-      .sort((a, b) => a.name.localeCompare(b.name)),
+    categories: categories.sort((a, b) => a.name.localeCompare(b.name)),
     accounts,
     entries: entriesSnap.docs
       .map((d) => d.data())
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
   };
+}
+
+export const DEFAULT_INCOME_CATEGORIES = [
+  "Admission Fee",
+  "Course Fee",
+  "Examination Fee",
+  "Registration Fee",
+  "Certificate Fee",
+  "Other Income",
+] as const;
+
+export const DEFAULT_EXPENSE_CATEGORIES = [
+  "Rent",
+  "Staff Salary",
+  "Electricity",
+  "Water",
+  "Internet/WiFi",
+  "Stationery",
+  "Maintenance",
+  "Equipment",
+  "Marketing",
+  "Other Expenses",
+] as const;
+
+export async function ensureDefaultInstituteCategories(
+  instituteId: string,
+  existingCategories?: InstituteCategoryRecord[]
+): Promise<InstituteCategoryRecord[]> {
+  const existing =
+    existingCategories ??
+    (
+      await instituteCategoriesCollection().where("instituteId", "==", instituteId).get()
+    ).docs.map((d) => d.data());
+
+  const existingKeys = new Set(
+    existing.map((c) => `${c.type}:${c.name.trim().toLowerCase()}`)
+  );
+
+  const toCreate: InstituteCategoryRecord[] = [];
+  const now = new Date().toISOString();
+
+  for (const name of DEFAULT_INCOME_CATEGORIES) {
+    if (!existingKeys.has(`income:${name.toLowerCase()}`)) {
+      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+      toCreate.push({
+        id: `CAT_${instituteId}_INC_${slug}`,
+        instituteId,
+        name,
+        type: "income",
+        status: "active",
+        description: "Default income category",
+        createdAt: now,
+      });
+    }
+  }
+
+  for (const name of DEFAULT_EXPENSE_CATEGORIES) {
+    if (!existingKeys.has(`expense:${name.toLowerCase()}`)) {
+      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+      toCreate.push({
+        id: `CAT_${instituteId}_EXP_${slug}`,
+        instituteId,
+        name,
+        type: "expense",
+        status: "active",
+        description: "Default expense category",
+        createdAt: now,
+      });
+    }
+  }
+
+  if (toCreate.length > 0) {
+    const db = getAdminFirestore();
+    const batch = db.batch();
+    for (const cat of toCreate) {
+      batch.set(instituteCategoriesCollection().doc(cat.id), cat, { merge: true });
+    }
+    await batch.commit();
+  }
+
+  return [...existing, ...toCreate];
 }
 
 export async function ensureDefaultInstituteAccounts(

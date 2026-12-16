@@ -13,6 +13,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { SearchWithCategory } from "@/components/ui/search-with-category";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -323,29 +324,22 @@ export function InquiriesClient({
             </Button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="min-w-[220px] flex-1">
-              <Input
-                placeholder="Search by name, phone, or course..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-            <div className="w-44">
-              <Select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                options={[
-                  { value: "all", label: "All Statuses" },
-                  { value: "new", label: "New" },
-                  { value: "contacted", label: "Contacted" },
-                  { value: "follow_up", label: "Follow-up" },
-                  { value: "converted", label: "Converted" },
-                  { value: "lost", label: "Closed / Lost" },
-                ]}
-              />
-            </div>
-          </div>
+          <SearchWithCategory
+            value={search}
+            onChange={setSearch}
+            category={statusFilter}
+            onCategoryChange={setStatusFilter}
+            categories={[
+              { value: "all", label: "All Statuses" },
+              { value: "new", label: "New" },
+              { value: "contacted", label: "Contacted" },
+              { value: "follow_up", label: "Follow-up" },
+              { value: "converted", label: "Converted" },
+              { value: "lost", label: "Closed / Lost" },
+            ]}
+            placeholder="Search by name, phone, or course..."
+            showEmptyHint={filtered.length === 0}
+          />
 
           {filtered.length === 0 ? (
             <Card>

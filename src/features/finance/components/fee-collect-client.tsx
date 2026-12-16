@@ -2,7 +2,13 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, CalendarCheck, CheckCircle2, Search } from "lucide-react";
+import {
+  AlertCircle,
+  CalendarCheck,
+  CheckCircle2,
+  ChevronDown,
+  Search,
+} from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
@@ -156,6 +162,11 @@ export function FeeCollectClient({
   const [discountRupees, setDiscountRupees] = React.useState("0");
   const [method, setMethod] = React.useState<FeePaymentMethod>("cash");
   const [feePeriodCustom, setFeePeriodCustom] = React.useState("Installment");
+  const [paymentDate, setPaymentDate] = React.useState(() =>
+    new Date().toISOString().slice(0, 10)
+  );
+  const [feeDropdownOpen, setFeeDropdownOpen] = React.useState(false);
+  const [feeSearchQuery, setFeeSearchQuery] = React.useState("");
   const [reference, setReference] = React.useState("");
   const [accountId, setAccountId] = React.useState(
     () => accounts.find((a) => a.accountType === "cash")?.id ?? accounts[0]?.id ?? ""
@@ -241,6 +252,7 @@ export function FeeCollectClient({
           discountRupees: Number(discountRupees || 0),
           method,
           feePeriod: effectiveFeePeriod || "Installment",
+          paymentDate,
           reference: reference || undefined,
           accountId: accountId || undefined,
         }),
@@ -497,69 +509,124 @@ export function FeeCollectClient({
                 </div>
 
                 {paymentMode === "months" && (
-                  <div className="border-border max-h-60 overflow-auto rounded-xl border">
-                    <table className="w-full text-left text-xs">
-                      <thead className="border-border bg-surface text-muted border-b">
-                        <tr>
-                          <th className="px-3 py-2">Select</th>
-                          <th className="px-3 py-2">Period</th>
-                          <th className="px-3 py-2">Pending</th>
-                          <th className="px-3 py-2">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-border divide-y">
-                        {unpaidInstallments.map((inst) => {
-                          const checked = selectedInstallmentIndices.includes(inst.index);
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setFeeDropdownOpen((prev) => !prev)}
+                      className="border-border bg-background flex w-full items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-xs font-medium"
+                    >
+                      <span className="truncate">
+                        {selectedInstallments.length > 0
+                          ? `${selectedInstallments.length} installment(s) selected: ${selectedInstallments.map((i) => i.label).join(", ")}`
+                          : "Select Fee Installments (searchable)..."}
+                      </span>
+                      <ChevronDown className="text-muted h-4 w-4 shrink-0" />
+                    </button>
 
-                          return (
-                            <tr
-                              key={inst.index}
-                              onClick={() => {
-                                setSelectedInstallmentIndices((prev) =>
-                                  prev.includes(inst.index)
-                                    ? prev.filter((x) => x !== inst.index)
-                                    : [...prev, inst.index]
-                                );
-                              }}
-                              className={`cursor-pointer transition-colors ${
-                                checked ? "bg-primary-soft/50" : "hover:bg-surface"
-                              }`}
-                            >
-                              <td className="px-3 py-2">
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  onChange={() => undefined}
-                                />
-                              </td>
-                              <td className="px-3 py-2 font-medium">{inst.label}</td>
-                              <td className="px-3 py-2 font-semibold tabular-nums">
-                                ₹{(inst.pendingPaise / 100).toFixed(2)}
-                              </td>
-                              <td className="px-3 py-2">
-                                <Badge
-                                  variant={
-                                    inst.status === "OVERDUE"
-                                      ? "danger"
-                                      : inst.status === "DUE" || inst.status === "PARTIAL"
-                                        ? "warning"
-                                        : "outline"
-                                  }
+                    {feeDropdownOpen && (
+                      <div className="border-border bg-background mt-1.5 rounded-xl border p-2.5 shadow-lg">
+                        <div className="relative mb-2">
+                          <Search className="text-muted pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2" />
+                          <input
+                            type="search"
+                            placeholder="Search installment or status..."
+                            value={feeSearchQuery}
+                            onChange={(e) => setFeeSearchQuery(e.target.value)}
+                            className="border-border bg-surface text-foreground h-8 w-full rounded-lg border pr-3 pl-8 text-xs focus:outline-none"
+                          />
+                        </div>
+                        <div className="max-h-60 space-y-1 overflow-y-auto">
+                          {(breakdown?.installments ?? [])
+                            .filter((inst) => {
+                              const q = feeSearchQuery.trim().toLowerCase();
+                              if (!q) return true;
+                              return (
+                                inst.label.toLowerCase().includes(q) ||
+                                inst.status.toLowerCase().includes(q)
+                              );
+                            })
+                            .map((inst) => {
+                              const isFullyPaid = inst.pendingPaise <= 0;
+                              const checked = selectedInstallmentIndices.includes(
+                                inst.index
+                              );
+                              return (
+                                <button
+                                  key={inst.index}
+                                  type="button"
+                                  disabled={isFullyPaid}
+                                  onClick={() => {
+                                    if (isFullyPaid) return;
+                                    setSelectedInstallmentIndices((prev) =>
+                                      prev.includes(inst.index)
+                                        ? prev.filter((x) => x !== inst.index)
+                                        : [...prev, inst.index]
+                                    );
+                                  }}
+                                  className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition ${
+                                    isFullyPaid
+                                      ? "cursor-not-allowed opacity-55"
+                                      : checked
+                                        ? "bg-primary-soft/60"
+                                        : "hover:bg-surface cursor-pointer"
+                                  }`}
                                 >
-                                  {inst.status === "DUE" ? "Current Due" : inst.status}
-                                </Badge>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
+                                  <div className="flex min-w-0 items-center gap-2">
+                                    <input
+                                      type="checkbox"
+                                      checked={checked}
+                                      disabled={isFullyPaid}
+                                      readOnly
+                                    />
+                                    <div className="min-w-0">
+                                      <p className="truncate font-semibold">
+                                        {inst.label}
+                                      </p>
+                                      <p className="text-muted text-[11px]">
+                                        Total: ₹{(inst.amountPaise / 100).toFixed(0)}{" "}
+                                        &bull; Paid: ₹{(inst.paidPaise / 100).toFixed(0)}{" "}
+                                        &bull; Due: ₹
+                                        {(inst.pendingPaise / 100).toFixed(0)}
+                                      </p>
+                                    </div>
+                                  </div>
+                                  <Badge
+                                    variant={
+                                      isFullyPaid
+                                        ? "success"
+                                        : inst.status === "OVERDUE"
+                                          ? "danger"
+                                          : inst.status === "DUE" ||
+                                              inst.status === "PARTIAL"
+                                            ? "warning"
+                                            : "outline"
+                                    }
+                                  >
+                                    {isFullyPaid
+                                      ? "PAID"
+                                      : inst.status === "DUE"
+                                        ? "Current Due"
+                                        : inst.status}
+                                  </Badge>
+                                </button>
+                              );
+                            })}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
             )}
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <Input
+                label="Payment Date"
+                type="date"
+                value={paymentDate}
+                onChange={(e) => setPaymentDate(e.target.value)}
+                required
+              />
               <Input
                 label="Amount Collecting Now (₹)"
                 type="number"

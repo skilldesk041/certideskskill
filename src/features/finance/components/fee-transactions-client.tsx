@@ -2,11 +2,12 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, CheckCircle2, Search, Trash2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDeleteModal } from "@/components/ui/confirm-delete-modal";
+import { SearchWithCategory } from "@/components/ui/search-with-category";
 import type { FeePaymentRecord, StudentFeePlanRecord } from "@/types/academic";
 
 export function FeeTransactionsClient({
@@ -131,38 +132,30 @@ export function FeeTransactionsClient({
           <CardTitle>Fee Transactions ({payments.length})</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <div className="relative lg:col-span-2">
-              <Search
-                className="text-muted pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2"
-                aria-hidden="true"
-              />
-              <input
-                type="text"
+          <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="lg:col-span-2">
+              <SearchWithCategory
                 value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
+                onChange={(val) => {
+                  setSearch(val);
                   setPage(1);
                 }}
+                category={methodFilter}
+                onCategoryChange={(val) => {
+                  setMethodFilter(val);
+                  setPage(1);
+                }}
+                categories={[
+                  { label: "All Methods", value: "all" },
+                  { label: "Cash", value: "cash" },
+                  { label: "UPI", value: "upi" },
+                  { label: "Bank Transfer", value: "bank_transfer" },
+                  { label: "Card", value: "card" },
+                ]}
                 placeholder="Search student name, ID, code, course, or TXN ID..."
-                className="border-border bg-surface text-foreground placeholder:text-muted focus:border-primary w-full rounded-lg border py-2 pr-3 pl-8 text-xs focus:outline-none"
+                showEmptyHint={filteredPayments.length === 0}
               />
             </div>
-            <select
-              value={methodFilter}
-              onChange={(e) => {
-                setMethodFilter(e.target.value);
-                setPage(1);
-              }}
-              aria-label="Filter by payment method"
-              className="border-border bg-surface text-foreground focus:border-primary rounded-lg border px-3 py-2 text-xs focus:outline-none"
-            >
-              <option value="all">All Methods</option>
-              <option value="cash">Cash</option>
-              <option value="upi">UPI</option>
-              <option value="bank_transfer">Bank Transfer</option>
-              <option value="card">Card</option>
-            </select>
             <select
               value={statusFilter}
               onChange={(e) => {

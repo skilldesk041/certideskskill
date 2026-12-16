@@ -15,6 +15,11 @@ export const admitStudentSchema = z.object({
   gender: z.enum(["male", "female", "other"]).optional(),
   sessionFromDate: z.string().trim().max(20).optional(),
   sessionToDate: z.string().trim().max(20).optional(),
+  feeStartMonth: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}$/, "Fee starting month must be YYYY-MM.")
+    .optional(),
   qualification: z.string().trim().max(120).optional(),
   idProofType: z.string().trim().max(60).optional(),
   idProofNumber: z.string().trim().max(60).optional(),
@@ -38,6 +43,11 @@ export const updateStudentSchema = z.object({
   gender: z.enum(["male", "female", "other"]).optional(),
   sessionFromDate: z.string().trim().max(20).optional(),
   sessionToDate: z.string().trim().max(20).optional(),
+  feeStartMonth: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}$/, "Fee starting month must be YYYY-MM.")
+    .optional(),
   qualification: z.string().trim().max(120).optional(),
   idProofType: z.string().trim().max(60).optional(),
   idProofNumber: z.string().trim().max(60).optional(),

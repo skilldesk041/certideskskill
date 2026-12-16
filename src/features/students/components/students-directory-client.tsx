@@ -14,7 +14,6 @@ import {
   MoreVertical,
   Phone,
   Plus,
-  Search,
   Send,
   Users,
   X,
@@ -22,12 +21,14 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { SearchWithCategory } from "@/components/ui/search-with-category";
 import type { StudentRecord } from "@/types/domain";
 
 export interface StudentFeeSummaryItem {
   totalFeePaise: number;
   paidPaise: number;
   pendingPaise: number;
+  overduePaise?: number;
 }
 
 export interface StudentDirectoryKpis {
@@ -381,22 +382,26 @@ export function StudentsDirectoryClient({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void fetchStudents(1, search, status);
-                }}
-                className="relative flex-1 sm:w-56 sm:flex-initial"
-              >
-                <Search className="text-muted pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2" />
-                <input
-                  type="search"
-                  placeholder="Search by name, mobile, ID..."
+              <div className="min-w-[260px] flex-1 sm:w-72 sm:flex-initial">
+                <SearchWithCategory
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="border-border bg-surface text-foreground h-9 w-full rounded-xl border pr-3 pl-8 text-xs focus:ring-2 focus:ring-blue-500/30 focus:outline-none"
+                  onChange={setSearch}
+                  category={status}
+                  onCategoryChange={(next) => {
+                    const nextStatus = next as "all" | "active" | "disabled";
+                    setStatus(nextStatus);
+                    void fetchStudents(1, search, nextStatus);
+                  }}
+                  categories={[
+                    { label: "All", value: "all" },
+                    { label: "Active", value: "active" },
+                    { label: "Inactive", value: "disabled" },
+                  ]}
+                  placeholder="Search by name, mobile, ID..."
+                  loading={loading}
+                  onSubmit={() => void fetchStudents(1, search, status)}
                 />
-              </form>
+              </div>
               <select
                 aria-label="Sort students"
                 value={sortBy}
@@ -491,13 +496,28 @@ export function StudentsDirectoryClient({
                             {stu.status === "active" ? "Active" : "Inactive"}
                           </Badge>
                         </td>
-                        <td className="px-3 py-3">
+                        <td className="px-2.5 py-3">
                           {isPaid === null ? (
                             <Badge variant="outline">No Plan</Badge>
                           ) : isPaid ? (
                             <Badge variant="success">Paid</Badge>
+                          ) : (fee?.overduePaise ?? 0) > 0 ? (
+                            <div className="space-y-0.5">
+                              <Badge variant="danger">Overdue</Badge>
+                              <p className="text-danger text-[10px] font-semibold">
+                                ₹{((fee?.overduePaise ?? 0) / 100).toFixed(0)} overdue
+                                {fee && fee.pendingPaise > (fee.overduePaise ?? 0)
+                                  ? ` / ₹${(fee.pendingPaise / 100).toFixed(0)} total`
+                                  : ""}
+                              </p>
+                            </div>
                           ) : (
-                            <Badge variant="warning">Pending</Badge>
+                            <div className="space-y-0.5">
+                              <Badge variant="warning">Due</Badge>
+                              <p className="text-muted text-[10px] font-medium">
+                                ₹{((fee?.pendingPaise ?? 0) / 100).toFixed(0)} due
+                              </p>
+                            </div>
                           )}
                         </td>
                         <td
@@ -763,12 +783,30 @@ export function StudentsDirectoryClient({
                           ₹{(selectedFee.pendingPaise / 100).toFixed(2)}
                         </span>
                       </div>
+                      {(selectedFee.overduePaise ?? 0) > 0 && (
+                        <div className="flex justify-between">
+                          <span className="text-muted">Overdue Amount</span>
+                          <span className="text-danger font-semibold">
+                            ₹{((selectedFee.overduePaise ?? 0) / 100).toFixed(2)}
+                          </span>
+                        </div>
+                      )}
                       <div className="flex items-center justify-between pt-1">
                         <span className="text-muted">Payment Status</span>
                         <Badge
-                          variant={selectedFee.pendingPaise === 0 ? "success" : "warning"}
+                          variant={
+                            selectedFee.pendingPaise === 0
+                              ? "success"
+                              : (selectedFee.overduePaise ?? 0) > 0
+                                ? "danger"
+                                : "warning"
+                          }
                         >
-                          {selectedFee.pendingPaise === 0 ? "Paid" : "Pending"}
+                          {selectedFee.pendingPaise === 0
+                            ? "Paid"
+                            : (selectedFee.overduePaise ?? 0) > 0
+                              ? "Overdue"
+                              : "Due"}
                         </Badge>
                       </div>
                     </div>

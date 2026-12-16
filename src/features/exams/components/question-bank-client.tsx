@@ -11,7 +11,6 @@ import {
   FileSpreadsheet,
   Plus,
   RotateCcw,
-  Search,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -23,6 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MobileFab, ResponsiveFormModal } from "@/components/ui/responsive-form-modal";
 import { ConfirmDeleteModal } from "@/components/ui/confirm-delete-modal";
+import { SearchWithCategory } from "@/components/ui/search-with-category";
 import type {
   QuestionBankRecord,
   QuestionDifficulty,
@@ -706,17 +706,22 @@ export function QuestionBankClient({
       )}
 
       {/* Filters */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:max-w-xl">
-        <Input
-          placeholder="Search question, subject, or topic..."
-          leftAddon={<Search className="h-4 w-4" aria-hidden="true" />}
+      <div className="max-w-xl">
+        <SearchWithCategory
           value={filterSubject}
-          onChange={(e) => setFilterSubject(e.target.value)}
-        />
-        <Input
-          placeholder="Filter by course (e.g. ADCA, CCC)..."
-          value={filterCourse}
-          onChange={(e) => setFilterCourse(e.target.value)}
+          onChange={setFilterSubject}
+          category={filterCourse}
+          onCategoryChange={setFilterCourse}
+          categories={[
+            { label: "All Courses", value: "" },
+            ...Array.from(
+              new Set(questions.map((q) => (q.courseName ?? "").trim()).filter(Boolean))
+            )
+              .sort()
+              .map((c) => ({ label: c, value: c })),
+          ]}
+          placeholder="Search question, subject, or topic..."
+          showEmptyHint={filtered.length === 0}
         />
       </div>
 
