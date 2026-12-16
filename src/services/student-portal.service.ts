@@ -6,6 +6,7 @@ import {
   studentsCollection,
 } from "@/lib/firebase/firestore";
 import { AuthError } from "@/lib/security/session";
+import { reconcileFeePlansWithPayments } from "@/lib/utils/fee-reconciliation";
 import { listStudentOwnCertificates } from "./certificate.service";
 import type { SessionUser } from "@/types/auth";
 import type {
@@ -84,6 +85,8 @@ export async function getStudentDashboardData(actor: SessionUser) {
     marksheetsSnap,
     certificates,
     feePlansSnap,
+    feePaymentsSnap,
+    feeRefundsSnap,
     notificationsData,
   ] = await Promise.all([
     db.collection("attendance_records").where("studentId", "==", student.id).get(),
@@ -91,6 +94,8 @@ export async function getStudentDashboardData(actor: SessionUser) {
     db.collection("marksheets").where("studentId", "==", student.id).get(),
     listStudentOwnCertificates(student.id, institute.id),
     db.collection("student_fee_plans").where("studentId", "==", student.id).get(),
+    db.collection("fee_payments").where("studentId", "==", student.id).get(),
+    db.collection("fee_refunds").where("studentId", "==", student.id).get(),
     getStudentNotifications(actor),
   ]);
 
@@ -113,12 +118,30 @@ export async function getStudentDashboardData(actor: SessionUser) {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, 5);
 
-  const feePlans = feePlansSnap.docs
+  const rawFeePlans = feePlansSnap.docs
     .map((d) => d.data() as StudentFeePlanRecord)
     .filter((p) => p.instituteId === institute.id);
+  const feePayments = feePaymentsSnap.docs
+    .map((d) => d.data() as FeePaymentRecord)
+    .filter((p) => p.instituteId === institute.id);
+  const feeRefunds = feeRefundsSnap.docs
+    .map(
+      (d) =>
+        d.data() as {
+          instituteId?: string;
+          feePlanId?: string;
+          amountPaise?: number;
+          status?: string;
+        }
+    )
+    .filter((r) => r.instituteId === institute.id);
+
+  const {
+    reconciledPlans: feePlans,
+    totalCollectedPaise: paidFeePaise,
+    totalPendingPaise: pendingFeePaise,
+  } = reconcileFeePlansWithPayments(rawFeePlans, feePayments, feeRefunds);
   const totalFeePaise = feePlans.reduce((s, p) => s + p.totalFeePaise, 0);
-  const paidFeePaise = feePlans.reduce((s, p) => s + p.paidPaise, 0);
-  const pendingFeePaise = feePlans.reduce((s, p) => s + p.pendingPaise, 0);
 
   return {
     student,
@@ -210,18 +233,36 @@ export async function getStudentFeesAndPayments(actor: SessionUser) {
   const { student, institute } = await resolveVerifiedStudentContext(actor);
   const db = getAdminFirestore();
 
-  const [plansSnap, paymentsSnap] = await Promise.all([
+  const [plansSnap, paymentsSnap, refundsSnap] = await Promise.all([
     db.collection("student_fee_plans").where("studentId", "==", student.id).get(),
     db.collection("fee_payments").where("studentId", "==", student.id).get(),
+    db.collection("fee_refunds").where("studentId", "==", student.id).get(),
   ]);
 
-  const plans = plansSnap.docs
+  const rawPlans = plansSnap.docs
     .map((d) => d.data() as StudentFeePlanRecord)
     .filter((p) => p.instituteId === institute.id);
   const payments = paymentsSnap.docs
     .map((d) => d.data() as FeePaymentRecord)
     .filter((p) => p.instituteId === institute.id)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const refunds = refundsSnap.docs
+    .map(
+      (d) =>
+        d.data() as {
+          instituteId?: string;
+          feePlanId?: string;
+          amountPaise?: number;
+          status?: string;
+        }
+    )
+    .filter((r) => r.instituteId === institute.id);
+
+  const { reconciledPlans: plans } = reconcileFeePlansWithPayments(
+    rawPlans,
+    payments,
+    refunds
+  );
 
   return { plans, payments };
 }

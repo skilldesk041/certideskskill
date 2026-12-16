@@ -10,6 +10,7 @@ import { hasStaffPermission } from "@/lib/security/permissions";
 import { AuthError } from "@/lib/security/session";
 import { resolveAuthorizedInstitute } from "@/lib/security/tenant";
 import { generateId } from "@/lib/utils/ids";
+import { reconcileFeePlansWithPayments } from "@/lib/utils/fee-reconciliation";
 import { recordAuditLog } from "./audit.service";
 import { getInstitutePaymentSettingsById } from "./institute-ops.service";
 import type { SessionUser } from "@/types/auth";
@@ -43,10 +44,21 @@ export async function getStudentUpiPaymentContext(actor: SessionUser) {
     throw new AuthError(403, "FORBIDDEN", "Student authentication required.");
   }
 
-  const [studentSnap, instSnap, plansSnap, claimsSnap, upiSettings] = await Promise.all([
+  const db = getAdminFirestore();
+  const [
+    studentSnap,
+    instSnap,
+    plansSnap,
+    paymentsSnap,
+    refundsSnap,
+    claimsSnap,
+    upiSettings,
+  ] = await Promise.all([
     studentsCollection().doc(actor.studentId).get(),
     institutesCollection().doc(actor.instituteId).get(),
     feePlansCol().where("studentId", "==", actor.studentId).get(),
+    feePaymentsCol().where("studentId", "==", actor.studentId).get(),
+    db.collection("fee_refunds").where("studentId", "==", actor.studentId).get(),
     upiClaimsCol().where("studentId", "==", actor.studentId).get(),
     getInstitutePaymentSettingsById(actor.instituteId),
   ]);
@@ -60,9 +72,29 @@ export async function getStudentUpiPaymentContext(actor: SessionUser) {
     throw new AuthError(403, "INSTITUTE_NOT_FOUND", "Institute not found.");
   }
 
-  const plans = plansSnap.docs
+  const rawPlans = plansSnap.docs
     .map((d) => d.data())
     .filter((p) => p.instituteId === institute.id);
+  const payments = paymentsSnap.docs
+    .map((d) => d.data())
+    .filter((p) => p.instituteId === institute.id);
+  const refunds = refundsSnap.docs
+    .map(
+      (d) =>
+        d.data() as {
+          instituteId?: string;
+          feePlanId?: string;
+          amountPaise?: number;
+          status?: string;
+        }
+    )
+    .filter((r) => r.instituteId === institute.id);
+
+  const { reconciledPlans: plans } = reconcileFeePlansWithPayments(
+    rawPlans,
+    payments,
+    refunds
+  );
   const claims = claimsSnap.docs
     .map((d) => d.data())
     .filter((c) => c.instituteId === institute.id)

@@ -23,6 +23,7 @@ export default async function StudentFeeTransactionsPage() {
                 <th className="px-3 py-2.5 font-semibold">Transaction ID</th>
                 <th className="px-3 py-2.5 font-semibold">Method</th>
                 <th className="px-3 py-2.5 font-semibold">Amount</th>
+                <th className="px-3 py-2.5 font-semibold">Status</th>
                 <th className="px-3 py-2.5 font-semibold">Reference</th>
                 <th className="px-3 py-2.5 font-semibold">Date</th>
               </tr>
@@ -30,26 +31,40 @@ export default async function StudentFeeTransactionsPage() {
             <tbody className="divide-border divide-y">
               {payments.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="text-muted px-3 py-6 text-center">
+                  <td colSpan={6} className="text-muted px-3 py-6 text-center">
                     No fee transactions recorded for your account yet.
                   </td>
                 </tr>
               ) : (
-                payments.map((p) => (
-                  <tr key={p.id}>
-                    <td className="px-3 py-2.5 font-mono">{p.id}</td>
-                    <td className="px-3 py-2.5">
-                      <Badge variant="outline">{p.paymentMode.toUpperCase()}</Badge>
-                    </td>
-                    <td className="text-success px-3 py-2.5 font-semibold tabular-nums">
-                      ₹{(p.amountPaise / 100).toFixed(2)}
-                    </td>
-                    <td className="text-muted px-3 py-2.5">
-                      {p.receiptNo || p.note || "—"}
-                    </td>
-                    <td className="text-muted px-3 py-2.5">{p.createdAt.slice(0, 10)}</td>
-                  </tr>
-                ))
+                payments.map((p) => {
+                  const isReversed = p.status === "reversed";
+                  return (
+                    <tr key={p.id}>
+                      <td className="px-3 py-2.5 font-mono">{p.id}</td>
+                      <td className="px-3 py-2.5">
+                        <Badge variant="outline">{p.paymentMode.toUpperCase()}</Badge>
+                      </td>
+                      <td
+                        className={`px-3 py-2.5 font-semibold tabular-nums ${
+                          isReversed ? "text-muted line-through" : "text-success"
+                        }`}
+                      >
+                        ₹{(p.amountPaise / 100).toFixed(2)}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <Badge variant={isReversed ? "danger" : "success"}>
+                          {isReversed ? "Reversed" : "Posted"}
+                        </Badge>
+                      </td>
+                      <td className="text-muted px-3 py-2.5">
+                        {p.receiptNo || p.note || "—"}
+                      </td>
+                      <td className="text-muted px-3 py-2.5">
+                        {p.createdAt.slice(0, 10)}
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>

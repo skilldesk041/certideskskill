@@ -5,11 +5,12 @@ import { studentsCollection } from "@/lib/firebase/firestore";
 import { getInstitutePortalSessionUser } from "@/lib/security/session";
 import { resolveAuthorizedInstitute } from "@/lib/security/tenant";
 import { listInstituteStudentsPaginated } from "@/services/student.service";
+import { reconcileFeePlansWithPayments } from "@/lib/utils/fee-reconciliation";
 import {
   StudentsDirectoryClient,
   type StudentFeeSummaryItem,
 } from "@/features/students/components/students-directory-client";
-import type { StudentFeePlanRecord } from "@/types/academic";
+import type { FeePaymentRecord, StudentFeePlanRecord } from "@/types/academic";
 
 export const metadata: Metadata = {
   title: "Institute Students",
@@ -30,15 +31,18 @@ export default async function InstituteStudentsPage({
   const { search } = await searchParams;
   const db = getAdminFirestore();
 
-  const [result, allStudentsSnap, feePlansSnap] = await Promise.all([
-    listInstituteStudentsPaginated(user, {
-      search,
-      page: 1,
-      pageSize: 15,
-    }),
-    studentsCollection().where("instituteId", "==", institute.id).get(),
-    db.collection("student_fee_plans").where("instituteId", "==", institute.id).get(),
-  ]);
+  const [result, allStudentsSnap, feePlansSnap, feePaymentsSnap, feeRefundsSnap] =
+    await Promise.all([
+      listInstituteStudentsPaginated(user, {
+        search,
+        page: 1,
+        pageSize: 15,
+      }),
+      studentsCollection().where("instituteId", "==", institute.id).get(),
+      db.collection("student_fee_plans").where("instituteId", "==", institute.id).get(),
+      db.collection("fee_payments").where("instituteId", "==", institute.id).get(),
+      db.collection("fee_refunds").where("instituteId", "==", institute.id).get(),
+    ]);
 
   let totalStudentsCount = 0;
   let activeStudentsCount = 0;
@@ -52,14 +56,21 @@ export default async function InstituteStudentsPage({
     else inactiveStudentsCount += 1;
   }
 
-  const feeByStudentId: Record<string, StudentFeeSummaryItem> = {};
-  let totalRevenuePaise = 0;
-  let totalPendingPaise = 0;
+  const {
+    reconciledPlans,
+    totalCollectedPaise: totalRevenuePaise,
+    totalPendingPaise,
+  } = reconcileFeePlansWithPayments(
+    feePlansSnap.docs.map((d) => d.data() as StudentFeePlanRecord),
+    feePaymentsSnap.docs.map((d) => d.data() as FeePaymentRecord),
+    feeRefundsSnap.docs.map(
+      (d) => d.data() as { feePlanId?: string; amountPaise?: number; status?: string }
+    )
+  );
 
-  for (const doc of feePlansSnap.docs) {
-    const p = doc.data() as StudentFeePlanRecord;
-    totalRevenuePaise += p.paidPaise;
-    totalPendingPaise += p.pendingPaise;
+  const feeByStudentId: Record<string, StudentFeeSummaryItem> = {};
+
+  for (const p of reconciledPlans) {
     const prev = feeByStudentId[p.studentId] ?? {
       totalFeePaise: 0,
       paidPaise: 0,

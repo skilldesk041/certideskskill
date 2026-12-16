@@ -14,6 +14,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
+  Download,
   FileSpreadsheet,
   HelpCircle,
   IndianRupee,
@@ -41,6 +42,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { PopupNotificationCenter } from "@/components/portal/popup-notification-center";
 import { StudentWelcomeOnboardingModal } from "@/components/student/student-welcome-onboarding-modal";
+import { usePwa } from "@/components/pwa/pwa-provider";
 
 const iconMap: Record<StudentNavIcon, LucideIcon> = {
   layoutDashboard: LayoutDashboard,
@@ -90,6 +92,16 @@ export function StudentShell({
   const [devicesOpen, setDevicesOpen] = React.useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = React.useState(false);
   const [loggingOut, setLoggingOut] = React.useState(false);
+  const [installHelpOpen, setInstallHelpOpen] = React.useState(false);
+  const { canPromptInstall, isStandalone, platform, promptInstall } = usePwa();
+
+  const handleInstallApp = async () => {
+    if (canPromptInstall) {
+      const outcome = await promptInstall();
+      if (outcome !== "unavailable") return;
+    }
+    setInstallHelpOpen(true);
+  };
 
   const menuGroups = React.useMemo<SidebarMenuGroup[]>(
     () =>
@@ -173,6 +185,23 @@ export function StudentShell({
         onNavigate={() => setMobileOpen(false)}
         isItemActive={(href, currentPath) => currentPath === href}
       />
+
+      {!isStandalone && (
+        <div className="border-border border-t px-3 pt-2.5 pb-1">
+          <button
+            type="button"
+            onClick={() => void handleInstallApp()}
+            title="Install Student Portal App"
+            className={cn(
+              "bg-primary/10 text-primary hover:bg-primary/15 flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition",
+              collapsed && !isMobile ? "justify-center px-0" : "justify-start"
+            )}
+          >
+            <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {(!collapsed || isMobile) && <span>Install App</span>}
+          </button>
+        </div>
+      )}
 
       {(!collapsed || isMobile) && (
         <div className="border-border border-t p-3">
@@ -347,6 +376,47 @@ export function StudentShell({
       />
       <ManageDevicesModal open={devicesOpen} onClose={() => setDevicesOpen(false)} />
       <StudentWelcomeOnboardingModal student={student} instituteName={instituteName} />
+      {installHelpOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="pwa-install-help-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+        >
+          <div className="border-border bg-background w-full max-w-sm rounded-2xl border p-5 shadow-2xl">
+            <div className="flex items-start justify-between gap-2">
+              <h3
+                id="pwa-install-help-title"
+                className="text-foreground text-base font-bold"
+              >
+                Install CertiDesk Student App
+              </h3>
+              <button
+                type="button"
+                onClick={() => setInstallHelpOpen(false)}
+                className="text-muted hover:text-foreground rounded-lg p-1"
+                aria-label="Close install instructions"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="text-muted mt-2 text-xs leading-relaxed">
+              {platform === "ios"
+                ? "On iPhone/iPad Safari, tap the Share button at the bottom of your browser and choose “Add to Home Screen” to install the Student Portal."
+                : "Open your browser menu (⋮) and tap “Install app” or “Add to Home screen” to launch CertiDesk Student Portal directly from your home screen."}
+            </p>
+            <div className="mt-4 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setInstallHelpOpen(false)}
+                className="bg-primary rounded-lg px-4 py-2 text-xs font-semibold text-white"
+              >
+                Got it
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

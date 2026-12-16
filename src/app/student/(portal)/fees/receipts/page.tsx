@@ -24,7 +24,7 @@ export default async function StudentFeeReceiptsPage() {
                 <th className="px-3 py-2.5 font-semibold">Course &amp; Period</th>
                 <th className="px-3 py-2.5 font-semibold">Method</th>
                 <th className="px-3 py-2.5 font-semibold">Amount Paid</th>
-                <th className="px-3 py-2.5 font-semibold">Remaining Dues</th>
+                <th className="px-3 py-2.5 font-semibold">Status</th>
                 <th className="px-3 py-2.5 font-semibold">Issued Date</th>
               </tr>
             </thead>
@@ -36,26 +36,37 @@ export default async function StudentFeeReceiptsPage() {
                   </td>
                 </tr>
               ) : (
-                receipts.map((r) => (
-                  <tr key={r.id}>
-                    <td className="px-3 py-2.5 font-mono font-semibold">
-                      {r.receiptNumber}
-                    </td>
-                    <td className="px-3 py-2.5">
-                      {r.courseName} · {r.feePeriod}
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <Badge variant="outline">{r.paymentMethod.toUpperCase()}</Badge>
-                    </td>
-                    <td className="text-success px-3 py-2.5 font-semibold tabular-nums">
-                      ₹{(r.amountPaise / 100).toFixed(2)}
-                    </td>
-                    <td className="px-3 py-2.5 tabular-nums">
-                      ₹{(r.remainingDuesPaise / 100).toFixed(2)}
-                    </td>
-                    <td className="text-muted px-3 py-2.5">{r.issuedAt.slice(0, 10)}</td>
-                  </tr>
-                ))
+                receipts.map((r) => {
+                  const isCancelled = r.status === "cancelled";
+                  return (
+                    <tr key={r.id}>
+                      <td className="px-3 py-2.5 font-mono font-semibold">
+                        {r.receiptNumber}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        {r.courseName} · {r.feePeriod}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <Badge variant="outline">{r.paymentMethod.toUpperCase()}</Badge>
+                      </td>
+                      <td
+                        className={`px-3 py-2.5 font-semibold tabular-nums ${
+                          isCancelled ? "text-muted line-through" : "text-success"
+                        }`}
+                      >
+                        ₹{(r.amountPaise / 100).toFixed(2)}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <Badge variant={isCancelled ? "danger" : "success"}>
+                          {isCancelled ? "Reversed / Invalid" : "Valid"}
+                        </Badge>
+                      </td>
+                      <td className="text-muted px-3 py-2.5">
+                        {r.issuedAt.slice(0, 10)}
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
