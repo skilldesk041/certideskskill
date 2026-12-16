@@ -24,6 +24,7 @@ import { ComparisonSection } from "@/components/marketing/comparison-section";
 import { PricingSection } from "@/components/marketing/pricing-section";
 import { FaqSection } from "@/components/marketing/faq-section";
 import { FinalCtaSection } from "@/components/marketing/final-cta-section";
+import { WebsiteInquirySection } from "@/components/marketing/website-inquiry-section";
 import { listPublicSubscriptionPlans } from "@/services/su-platform.service";
 
 export const revalidate = 60;
@@ -200,6 +201,9 @@ export default async function HomePage() {
 
       {/* 16. Final CTA */}
       <FinalCtaSection />
+
+      {/* 17. Website Inquiry (Paper Plane) above Footer */}
+      <WebsiteInquirySection />
     </PageContainer>
   );
 }

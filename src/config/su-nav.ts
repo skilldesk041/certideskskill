@@ -69,6 +69,7 @@ export const suNavGroups: SuNavGroup[] = [
       { label: "Institutes", href: "/su/institutes", icon: "building2" },
       { label: "Institute Owners", href: "/su/owners", icon: "userCheck" },
       { label: "All Users", href: "/su/users", icon: "users" },
+      { label: "Website Inquiries", href: "/su/website-inquiries", icon: "mail" },
     ],
   },
   {
