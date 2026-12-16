@@ -25,15 +25,19 @@ export function CertificatesClient({
   initialCertificates,
   certificateFeePaise,
   canIssue,
+  defaultStudentId,
 }: {
   students: StudentRecord[];
   initialCertificates: CertificateRecord[];
   certificateFeePaise: number;
   canIssue: boolean;
+  defaultStudentId?: string | undefined;
 }) {
   const { confirm, runWithBanner } = useActionFeedback();
   const [certificates, setCertificates] = React.useState(initialCertificates);
-  const [studentId, setStudentId] = React.useState(students[0]?.id ?? "");
+  const [studentId, setStudentId] = React.useState(
+    defaultStudentId || students[0]?.id || ""
+  );
   const [templateId, setTemplateId] = React.useState<"classic" | "modern" | "merit">(
     "classic"
   );

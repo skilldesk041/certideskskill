@@ -6,6 +6,7 @@ import { hasStaffPermission } from "@/lib/security/permissions";
 import { AuthError, requireSessionUser } from "@/lib/security/session";
 import { resolveAuthorizedInstitute } from "@/lib/security/tenant";
 import { handleApiError, jsonError, jsonOk } from "@/lib/utils/api-response";
+import { generateVerificationId } from "@/lib/utils/ids";
 import type { StudentMarksheetRecord } from "@/types/academic";
 
 const subjectSchema = z.object({
@@ -86,6 +87,7 @@ export async function POST(request: NextRequest) {
 
     const record: StudentMarksheetRecord = {
       id: ref.id,
+      verificationId: generateVerificationId("MSV"),
       instituteId: institute.id,
       examId: `DIRECT_${Date.now()}`,
       examTitle:

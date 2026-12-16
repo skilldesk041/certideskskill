@@ -5,7 +5,7 @@ import { studentsCollection } from "@/lib/firebase/firestore";
 import { hasStaffPermission } from "@/lib/security/permissions";
 import { AuthError } from "@/lib/security/session";
 import { resolveAuthorizedInstitute } from "@/lib/security/tenant";
-import { generateId } from "@/lib/utils/ids";
+import { generateId, generateVerificationId } from "@/lib/utils/ids";
 import { recordAuditLog } from "./audit.service";
 import type { SessionUser } from "@/types/auth";
 import type {
@@ -158,6 +158,7 @@ export async function saveStudentExamMarks(
 
   const record: StudentMarksheetRecord = {
     id: docId,
+    verificationId: existing.data()?.verificationId ?? generateVerificationId("MSV"),
     instituteId: institute.id,
     examId: exam.id,
     examTitle: exam.title,

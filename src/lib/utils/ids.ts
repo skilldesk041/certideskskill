@@ -5,6 +5,11 @@ export function generateId(prefix: string): string {
   return `${prefix}_${token}`;
 }
 
+export function generateVerificationId(prefix: "VER" | "MSV"): string {
+  const token = randomBytes(8).toString("hex").toUpperCase();
+  return `${prefix}_${token}`;
+}
+
 export function generateInstituteCode(name: string): string {
   const cleaned = name
     .replace(/[^a-zA-Z0-9]/g, "")

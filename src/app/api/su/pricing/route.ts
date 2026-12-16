@@ -10,6 +10,7 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/utils/api-response";
 const pricingSchema = z.object({
   admissionFeeRupees: z.coerce.number().min(0).max(50000),
   profileUpdateFeeRupees: z.coerce.number().min(0).max(50000),
+  chargeForStudentEditing: z.boolean().optional().default(true),
   certificateFeeRupees: z.coerce.number().min(0).max(50000),
   effectiveDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
 });

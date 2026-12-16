@@ -43,11 +43,12 @@ export async function GET(
     const template = await getActiveMarksheetTemplate();
     const baseUrl = getServerEnv().APP_BASE_URL.replace(/\/+$/, "");
 
+    const verifyToken = marksheet.verificationId || marksheet.id;
     const pdfBytes = await renderMarksheetPdfBuffer({
       template,
       marksheet,
       instituteName,
-      verifyUrl: `${baseUrl}/verify/${marksheet.id}`,
+      verifyUrl: `${baseUrl}/verify/marksheet/${encodeURIComponent(verifyToken)}`,
     });
 
     return new Response(Buffer.from(pdfBytes), {

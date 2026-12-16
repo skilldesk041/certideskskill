@@ -12,7 +12,11 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function InstituteCertificatesPage() {
+export default async function InstituteCertificatesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ studentId?: string }>;
+}) {
   const user = await getInstitutePortalSessionUser();
   if (!user) {
     redirect("/institute/login");
@@ -20,6 +24,8 @@ export default async function InstituteCertificatesPage() {
   if (!hasStaffPermission(user, "certificates:read")) {
     redirect("/institute/dashboard");
   }
+
+  const { studentId } = await searchParams;
 
   const [institute, students, certificates] = await Promise.all([
     resolveAuthorizedInstitute(user),
@@ -45,6 +51,7 @@ export default async function InstituteCertificatesPage() {
         initialCertificates={certificates}
         certificateFeePaise={institute.pricing.certificateFeePaise}
         canIssue={hasStaffPermission(user, "certificates:issue")}
+        defaultStudentId={studentId}
       />
     </div>
   );

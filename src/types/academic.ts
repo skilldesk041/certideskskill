@@ -160,6 +160,7 @@ export interface ExamMarkEntry {
 
 export interface StudentMarksheetRecord {
   id: string;
+  verificationId?: string | undefined;
   instituteId: string;
   examId: string;
   examTitle: string;
@@ -174,6 +175,8 @@ export interface StudentMarksheetRecord {
   grade: string;
   result: "PASS" | "FAIL";
   published: boolean;
+  revoked?: boolean | undefined;
+  revokeReason?: string | undefined;
   updatedByUid: string;
   createdAt: string;
   updatedAt: string;
