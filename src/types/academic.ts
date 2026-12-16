@@ -131,6 +131,33 @@ export interface FeePaymentRecord {
   createdAt: string;
 }
 
+export type UpiClaimStatus = "pending_verification" | "approved" | "rejected";
+
+export interface StudentUpiPaymentClaimRecord {
+  id: string;
+  instituteId: string;
+  studentId: string;
+  studentCode: string;
+  studentName: string;
+  feePlanId: string;
+  courseName: string;
+  amountPaise: number;
+  paymentScope: "full" | "partial";
+  upiId: string;
+  upiDisplayName: string;
+  utrNumber: string;
+  paymentDate: string;
+  note?: string | undefined;
+  status: UpiClaimStatus;
+  reviewedByUid?: string | undefined;
+  reviewedAt?: string | undefined;
+  rejectionReason?: string | undefined;
+  feePaymentId?: string | undefined;
+  receiptNo?: string | undefined;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ExamSubject {
   id: string;
   name: string;

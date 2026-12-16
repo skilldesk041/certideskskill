@@ -29,12 +29,18 @@ export function StudentDetailClient({
   chargeForStudentEditing = profileUpdateFeePaise > 0,
   courses = [],
   batches = [],
+  instituteName = "Your Institute",
+  pendingFeePaise = 0,
+  whatsappNumber = "",
 }: {
   initialStudent: StudentRecord;
   profileUpdateFeePaise: number;
   chargeForStudentEditing?: boolean;
   courses?: CourseRecord[];
   batches?: BatchRecord[];
+  instituteName?: string;
+  pendingFeePaise?: number;
+  whatsappNumber?: string;
 }) {
   const router = useRouter();
   const [student, setStudent] = React.useState(initialStudent);
@@ -81,8 +87,49 @@ export function StudentDetailClient({
   const [msgCategory, setMsgCategory] = React.useState<
     "announcement" | "fee_reminder" | "exam_notice" | "urgent"
   >("announcement");
-  const [msgTitle, setMsgTitle] = React.useState("");
-  const [msgBody, setMsgBody] = React.useState("");
+
+  const getTemplateForCategory = React.useCallback(
+    (category: "announcement" | "fee_reminder" | "exam_notice" | "urgent") => {
+      const pendingRupees = (pendingFeePaise / 100).toFixed(2);
+      const dueDate = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10);
+      if (category === "fee_reminder") {
+        return {
+          title: "Monthly Fee Reminder",
+          message:
+            pendingFeePaise > 0
+              ? `Dear ${initialStudent.fullName}, your course fee of ₹${pendingRupees} for ${initialStudent.courseName} is due by ${dueDate}. Please click Pay Now to complete your payment.`
+              : `Dear ${initialStudent.fullName}, this is a fee status reminder for ${initialStudent.courseName} at ${instituteName}. Contact ${whatsappNumber || "your institute"} for any assistance.`,
+        };
+      }
+      if (category === "exam_notice") {
+        return {
+          title: "Examination Notice",
+          message: `Dear ${initialStudent.fullName}, your upcoming examination schedule for ${initialStudent.courseName} has been updated. Please check the Examinations section in your Student Portal.`,
+        };
+      }
+      if (category === "urgent") {
+        return {
+          title: "Urgent Notice from Institute",
+          message: `Dear ${initialStudent.fullName}, please contact ${instituteName}${whatsappNumber ? ` (${whatsappNumber})` : ""} today regarding an important update for your ${initialStudent.courseName} enrollment.`,
+        };
+      }
+      return {
+        title: `Update from ${instituteName}`,
+        message: `Dear ${initialStudent.fullName}, there is a new announcement for ${initialStudent.courseName}. Please review your Student Portal dashboard.`,
+      };
+    },
+    [
+      initialStudent.fullName,
+      initialStudent.courseName,
+      instituteName,
+      pendingFeePaise,
+      whatsappNumber,
+    ]
+  );
+
+  const initialTpl = getTemplateForCategory("announcement");
+  const [msgTitle, setMsgTitle] = React.useState(initialTpl.title);
+  const [msgBody, setMsgBody] = React.useState(initialTpl.message);
   const [sendingMsg, setSendingMsg] = React.useState(false);
 
   const filteredBatches = React.useMemo(() => {
@@ -625,12 +672,14 @@ export function StudentDetailClient({
               <Select
                 label="Message Category"
                 value={msgCategory}
-                onChange={(e) =>
-                  setMsgCategory(
-                    e.target.value as
-                      "announcement" | "fee_reminder" | "exam_notice" | "urgent"
-                  )
-                }
+                onChange={(e) => {
+                  const nextCategory = e.target.value as
+                    "announcement" | "fee_reminder" | "exam_notice" | "urgent";
+                  setMsgCategory(nextCategory);
+                  const tpl = getTemplateForCategory(nextCategory);
+                  setMsgTitle(tpl.title);
+                  setMsgBody(tpl.message);
+                }}
                 options={[
                   { label: "Announcement", value: "announcement" },
                   { label: "Fee Reminder", value: "fee_reminder" },

@@ -74,9 +74,23 @@ export interface AutoAllocatedSubjectMarks {
   labObtained: string;
 }
 
+function deterministicOffset(seed: string, maxVal: number): number {
+  if (maxVal <= 2) return 0;
+  let hash = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  // Spread within roughly [-5%, +5%] of maxVal (at least +/- 1 when maxVal >= 10)
+  const spread = Math.max(maxVal >= 10 ? 2 : 1, Math.round(maxVal * 0.05));
+  const span = spread * 2 + 1;
+  return (Math.abs(hash) % span) - spread;
+}
+
 /**
  * Deterministically allocates subject-wise Theory & Practical marks to match
- * `targetPercentage` (within <= 1 percentage point) without exceeding any max limit.
+ * `targetPercentage` (within <= 1 percentage point) without exceeding any max limit,
+ * while producing natural subject-wise and theory/practical variation.
  */
 export function allocateMarksByTargetPercentage(
   subjects: { subjectName: string; theoryMax: number; labMax: number }[],
@@ -109,24 +123,42 @@ export function allocateMarksByTargetPercentage(
   const targetTotal = Math.round((targetPercentage / 100) * totalMax);
   const ratio = targetTotal / totalMax;
 
-  const theoryVals = subjects.map((s) =>
-    Math.min(s.theoryMax, Math.max(0, Math.round(s.theoryMax * ratio)))
-  );
-  const labVals = subjects.map((s) =>
-    Math.min(s.labMax, Math.max(0, Math.round(s.labMax * ratio)))
-  );
+  const theoryVals = subjects.map((s, idx) => {
+    if (targetTotal === 0) return 0;
+    if (targetTotal === totalMax) return s.theoryMax;
+    const base = Math.round(s.theoryMax * ratio);
+    const delta =
+      subjects.length > 1
+        ? deterministicOffset(`T:${idx}:${s.subjectName}:${targetTotal}`, s.theoryMax)
+        : 0;
+    return Math.min(s.theoryMax, Math.max(0, base + delta));
+  });
+
+  const labVals = subjects.map((s, idx) => {
+    if (targetTotal === 0) return 0;
+    if (targetTotal === totalMax) return s.labMax;
+    const base = Math.round(s.labMax * ratio);
+    const delta =
+      subjects.length > 1
+        ? deterministicOffset(`L:${idx}:${s.subjectName}:${targetTotal}`, s.labMax)
+        : 0;
+    return Math.min(s.labMax, Math.max(0, base + delta));
+  });
 
   let currentTotal =
     theoryVals.reduce((a, b) => a + b, 0) + labVals.reduce((a, b) => a + b, 0);
 
   let guard = 0;
-  while (currentTotal !== targetTotal && guard < totalMax * 2) {
+  let cursor = 0;
+  while (currentTotal !== targetTotal && guard < totalMax * 3) {
     guard += 1;
     let changed = false;
-    for (let i = 0; i < subjects.length && currentTotal !== targetTotal; i++) {
+    for (let step = 0; step < subjects.length && currentTotal !== targetTotal; step++) {
+      const i = (cursor + step) % subjects.length;
       const sub = subjects[i]!;
+      const preferTheoryFirst = (i + guard) % 2 === 0;
       if (currentTotal < targetTotal) {
-        if ((theoryVals[i] ?? 0) < sub.theoryMax) {
+        if (preferTheoryFirst && (theoryVals[i] ?? 0) < sub.theoryMax) {
           theoryVals[i] = (theoryVals[i] ?? 0) + 1;
           currentTotal += 1;
           changed = true;
@@ -134,9 +166,13 @@ export function allocateMarksByTargetPercentage(
           labVals[i] = (labVals[i] ?? 0) + 1;
           currentTotal += 1;
           changed = true;
+        } else if ((theoryVals[i] ?? 0) < sub.theoryMax) {
+          theoryVals[i] = (theoryVals[i] ?? 0) + 1;
+          currentTotal += 1;
+          changed = true;
         }
       } else {
-        if ((theoryVals[i] ?? 0) > 0) {
+        if (preferTheoryFirst && (theoryVals[i] ?? 0) > 0) {
           theoryVals[i] = (theoryVals[i] ?? 0) - 1;
           currentTotal -= 1;
           changed = true;
@@ -144,9 +180,14 @@ export function allocateMarksByTargetPercentage(
           labVals[i] = (labVals[i] ?? 0) - 1;
           currentTotal -= 1;
           changed = true;
+        } else if ((theoryVals[i] ?? 0) > 0) {
+          theoryVals[i] = (theoryVals[i] ?? 0) - 1;
+          currentTotal -= 1;
+          changed = true;
         }
       }
     }
+    cursor = (cursor + 1) % subjects.length;
     if (!changed) break;
   }
 

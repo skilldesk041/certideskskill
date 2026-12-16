@@ -29,8 +29,17 @@ export interface InstituteSettingsRecord {
   academicYear: string;
   notifyOnAdmission: boolean;
   notifyOnFeeDue: boolean;
+  upiId?: string | undefined;
+  upiDisplayName?: string | undefined;
+  whatsappNumber?: string | undefined;
   updatedAt: string;
   updatedByUid: string;
+}
+
+const UPI_ID_REGEX = /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z]{2,64}$/;
+
+export function isValidUpiId(value: string): boolean {
+  return UPI_ID_REGEX.test(value.trim());
 }
 
 function commLogsCol() {
@@ -147,6 +156,9 @@ export async function updateInstituteSettings(
     updatedAt: now,
   });
 
+  const existingSnap = await instituteSettingsCol().doc(institute.id).get();
+  const existing = existingSnap.data();
+
   const settingsRecord: InstituteSettingsRecord = {
     instituteId: institute.id,
     studentIdPrefix: input.studentIdPrefix.toUpperCase(),
@@ -155,6 +167,9 @@ export async function updateInstituteSettings(
     academicYear: input.academicYear,
     notifyOnAdmission: input.notifyOnAdmission,
     notifyOnFeeDue: input.notifyOnFeeDue,
+    ...(existing?.upiId ? { upiId: existing.upiId } : {}),
+    ...(existing?.upiDisplayName ? { upiDisplayName: existing.upiDisplayName } : {}),
+    ...(existing?.whatsappNumber ? { whatsappNumber: existing.whatsappNumber } : {}),
     updatedAt: now,
     updatedByUid: actor.uid,
   };
@@ -171,4 +186,95 @@ export async function updateInstituteSettings(
   });
 
   return settingsRecord;
+}
+
+export async function getInstitutePaymentSettingsById(instituteId: string): Promise<{
+  upiId: string;
+  upiDisplayName: string;
+  whatsappNumber: string;
+  configured: boolean;
+}> {
+  const [settingsSnap, instSnap] = await Promise.all([
+    instituteSettingsCol().doc(instituteId).get(),
+    institutesCollection().doc(instituteId).get(),
+  ]);
+  const settings = settingsSnap.data();
+  const inst = instSnap.data();
+  const upiId = settings?.upiId?.trim() ?? "";
+  const upiDisplayName =
+    settings?.upiDisplayName?.trim() || inst?.name || "Institute Account";
+  const whatsappNumber = settings?.whatsappNumber?.trim() || inst?.phone || "";
+  return {
+    upiId,
+    upiDisplayName,
+    whatsappNumber,
+    configured: isValidUpiId(upiId),
+  };
+}
+
+export async function updateInstitutePaymentSettings(
+  actor: SessionUser,
+  input: {
+    upiId: string;
+    upiDisplayName: string;
+    whatsappNumber: string;
+  }
+) {
+  if (
+    actor.role !== "institute_admin" &&
+    !hasStaffPermission(actor, "settings:write") &&
+    !hasStaffPermission(actor, "fees:write")
+  ) {
+    throw new AuthError(403, "FORBIDDEN", "Missing payment settings permission.");
+  }
+  const institute = await resolveAuthorizedInstitute(actor);
+  const cleanUpi = input.upiId.trim();
+  if (!isValidUpiId(cleanUpi)) {
+    throw new AuthError(
+      400,
+      "INVALID_UPI_ID",
+      "Enter a valid UPI ID (e.g. sbci@upi or institute@okaxis)."
+    );
+  }
+
+  const now = new Date().toISOString();
+  const existingSnap = await instituteSettingsCol().doc(institute.id).get();
+  const existing = existingSnap.data();
+  const record: InstituteSettingsRecord = {
+    instituteId: institute.id,
+    studentIdPrefix: existing?.studentIdPrefix ?? "STU",
+    certificateSignatoryName: existing?.certificateSignatoryName ?? institute.ownerName,
+    certificateSignatoryTitle: existing?.certificateSignatoryTitle ?? "Director",
+    academicYear:
+      existing?.academicYear ??
+      `${new Date().getUTCFullYear()}-${new Date().getUTCFullYear() + 1}`,
+    notifyOnAdmission: existing?.notifyOnAdmission ?? true,
+    notifyOnFeeDue: existing?.notifyOnFeeDue ?? true,
+    upiId: cleanUpi,
+    upiDisplayName: input.upiDisplayName.trim() || institute.name,
+    whatsappNumber: input.whatsappNumber.trim() || institute.phone,
+    updatedAt: now,
+    updatedByUid: actor.uid,
+  };
+
+  await instituteSettingsCol().doc(institute.id).set(record);
+  await recordAuditLog({
+    action: "INSTITUTE_UPDATED",
+    actorUid: actor.uid,
+    actorRole: actor.role,
+    instituteId: institute.id,
+    targetId: institute.id,
+    metadata: {
+      event: "UPI_PAYMENT_SETTINGS_UPDATED",
+      upiId: cleanUpi,
+      upiDisplayName: record.upiDisplayName ?? institute.name,
+    },
+  });
+
+  return {
+    upiId: cleanUpi,
+    upiDisplayName: record.upiDisplayName ?? institute.name,
+    whatsappNumber: record.whatsappNumber ?? institute.phone,
+    configured: true,
+  };
 }

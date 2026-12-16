@@ -127,6 +127,7 @@ export async function getStudentDashboardData(actor: SessionUser) {
     attendanceTotalDays: attendance.length,
     upcomingExams,
     publishedResults,
+    certificates,
     certificateCount: certificates.filter((c) => c.status === "issued").length,
     feeSummary: { totalFeePaise, paidFeePaise, pendingFeePaise },
     recentNotifications: notificationsData.slice(0, 4),
