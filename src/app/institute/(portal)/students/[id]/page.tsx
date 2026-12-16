@@ -314,6 +314,9 @@ export default async function InstituteStudentProfilePage({
         }
         courses={courses}
         batches={batches}
+        instituteName={institute.name}
+        pendingFeePaise={feePlan?.pendingPaise ?? 0}
+        whatsappNumber={institute.phone}
       />
     </div>
   );

@@ -100,6 +100,8 @@ export interface StudentRecord {
   batchName: string;
   status: StudentStatus;
   mustChangePassword: boolean;
+  welcomeOnboardingCompleted?: boolean;
+  welcomeOnboardingCompletedAt?: string;
   deletedAt?: string | null;
   deletedBy?: string | null;
   deletionReason?: string | null;

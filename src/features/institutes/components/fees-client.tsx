@@ -7,22 +7,53 @@ import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import type { FeePaymentRecord, StudentFeePlanRecord } from "@/types/academic";
+import type {
+  FeePaymentRecord,
+  StudentFeePlanRecord,
+  StudentUpiPaymentClaimRecord,
+} from "@/types/academic";
 import type { StudentRecord } from "@/types/domain";
+
+export interface InstituteUpiSettings {
+  upiId: string;
+  upiDisplayName: string;
+  whatsappNumber: string;
+  configured: boolean;
+}
 
 export function FeesClient({
   students,
   initialPlans,
   initialPayments,
+  initialUpiSettings,
+  initialUpiClaims,
   canWrite,
 }: {
   students: StudentRecord[];
   initialPlans: StudentFeePlanRecord[];
   initialPayments: FeePaymentRecord[];
+  initialUpiSettings?: InstituteUpiSettings | undefined;
+  initialUpiClaims?: StudentUpiPaymentClaimRecord[] | undefined;
   canWrite: boolean;
 }) {
   const [plans, setPlans] = React.useState(initialPlans);
   const [payments, setPayments] = React.useState(initialPayments);
+  const [upiClaims, setUpiClaims] = React.useState<StudentUpiPaymentClaimRecord[]>(
+    initialUpiClaims ?? []
+  );
+
+  const [upiId, setUpiId] = React.useState(initialUpiSettings?.upiId ?? "");
+  const [upiDisplayName, setUpiDisplayName] = React.useState(
+    initialUpiSettings?.upiDisplayName ?? ""
+  );
+  const [whatsappNumber, setWhatsappNumber] = React.useState(
+    initialUpiSettings?.whatsappNumber ?? ""
+  );
+  const [upiConfigured, setUpiConfigured] = React.useState(
+    Boolean(initialUpiSettings?.configured)
+  );
+  const [savingUpi, setSavingUpi] = React.useState(false);
+  const [reviewingClaimId, setReviewingClaimId] = React.useState<string | null>(null);
 
   const [studentId, setStudentId] = React.useState(students[0]?.id ?? "");
   const [totalFeeRupees, setTotalFeeRupees] = React.useState("12000");
@@ -106,6 +137,84 @@ export function FeesClient({
       setMessage(`Payment collected. Receipt: ${json.data.payment.receiptNo}`);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSaveUpiSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingUpi(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const res = await fetch("/api/institute/finance/upi-settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          upiId,
+          upiDisplayName,
+          whatsappNumber,
+        }),
+      });
+      const json = (await res.json()) as {
+        ok: boolean;
+        data?: { settings: InstituteUpiSettings };
+        error?: { message?: string };
+      };
+      if (!res.ok || !json.ok || !json.data) {
+        setError(json.error?.message ?? "Failed to save UPI settings.");
+        return;
+      }
+      setUpiId(json.data.settings.upiId);
+      setUpiDisplayName(json.data.settings.upiDisplayName);
+      setWhatsappNumber(json.data.settings.whatsappNumber);
+      setUpiConfigured(json.data.settings.configured);
+      setMessage("Institute UPI Payment Settings saved successfully.");
+    } finally {
+      setSavingUpi(false);
+    }
+  };
+
+  const handleReviewUpiClaim = async (claimId: string, action: "approve" | "reject") => {
+    let rejectionReason: string | undefined;
+    if (action === "reject") {
+      const reason = window.prompt(
+        "Reason for rejecting this UPI payment claim (shown to student):",
+        "Transaction ID not found in bank statement"
+      );
+      if (reason === null) return;
+      rejectionReason = reason;
+    }
+    setReviewingClaimId(claimId);
+    setError(null);
+    setMessage(null);
+    try {
+      const res = await fetch("/api/institute/finance/upi-claims", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ claimId, action, rejectionReason }),
+      });
+      const json = (await res.json()) as {
+        ok: boolean;
+        data?: { claim: StudentUpiPaymentClaimRecord; plan?: StudentFeePlanRecord };
+        error?: { message?: string };
+      };
+      if (!res.ok || !json.ok || !json.data) {
+        setError(json.error?.message ?? "Failed to process UPI claim.");
+        return;
+      }
+      setUpiClaims((prev) => prev.map((c) => (c.id === claimId ? json.data!.claim : c)));
+      if (json.data.plan) {
+        setPlans((prev) =>
+          prev.map((p) => (p.id === json.data!.plan!.id ? json.data!.plan! : p))
+        );
+      }
+      setMessage(
+        action === "approve"
+          ? `Approved UPI payment (UTR: ${json.data.claim.utrNumber}). Student dues updated.`
+          : `Rejected UPI claim (UTR: ${json.data.claim.utrNumber}).`
+      );
+    } finally {
+      setReviewingClaimId(null);
     }
   };
 
@@ -336,6 +445,141 @@ export function FeesClient({
                       <td className="py-2.5 pr-4 text-xs uppercase">{pmt.paymentMode}</td>
                       <td className="text-success py-2.5 font-semibold">
                         ₹{(pmt.amountPaise / 100).toFixed(2)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {canWrite && (
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle>Payment Settings / Institute UPI Configuration</CardTitle>
+            <Badge variant={upiConfigured ? "success" : "warning"}>
+              {upiConfigured ? "UPI Active" : "Not Configured"}
+            </Badge>
+          </CardHeader>
+          <CardContent>
+            <form
+              onSubmit={handleSaveUpiSettings}
+              className="grid grid-cols-1 gap-4 md:grid-cols-4"
+            >
+              <Input
+                label="Official UPI ID"
+                placeholder="e.g. sbci@upi"
+                value={upiId}
+                onChange={(e) => setUpiId(e.target.value)}
+                required
+              />
+              <Input
+                label="Account / Business Name"
+                placeholder="e.g. SBCI Computer Institute"
+                value={upiDisplayName}
+                onChange={(e) => setUpiDisplayName(e.target.value)}
+                required
+              />
+              <Input
+                label="WhatsApp Number (for screenshots)"
+                placeholder="e.g. 919876543210"
+                value={whatsappNumber}
+                onChange={(e) => setWhatsappNumber(e.target.value)}
+                required
+              />
+              <div className="flex items-end">
+                <Button type="submit" loading={savingUpi} className="w-full">
+                  Save UPI Settings
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <CardTitle>Student UPI Payment Verifications ({upiClaims.length})</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {upiClaims.length === 0 ? (
+            <p className="text-muted text-sm">
+              No student UPI payment claims submitted yet.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[700px] border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-border text-muted border-b text-xs uppercase">
+                    <th className="py-2 pr-3">Student</th>
+                    <th className="py-2 pr-3">Course</th>
+                    <th className="py-2 pr-3">Amount</th>
+                    <th className="py-2 pr-3">UTR / Ref</th>
+                    <th className="py-2 pr-3">Date</th>
+                    <th className="py-2 pr-3">Status</th>
+                    <th className="py-2 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-border/70 divide-y">
+                  {upiClaims.map((claim) => (
+                    <tr key={claim.id}>
+                      <td className="py-2.5 pr-3">
+                        <p className="font-medium">{claim.studentName}</p>
+                        <p className="text-muted font-mono text-xs">
+                          {claim.studentCode}
+                        </p>
+                      </td>
+                      <td className="py-2.5 pr-3 text-xs">{claim.courseName}</td>
+                      <td className="py-2.5 pr-3 font-semibold">
+                        ₹{(claim.amountPaise / 100).toFixed(2)}{" "}
+                        <span className="text-muted text-[11px] uppercase">
+                          ({claim.paymentScope})
+                        </span>
+                      </td>
+                      <td className="py-2.5 pr-3 font-mono text-xs">{claim.utrNumber}</td>
+                      <td className="text-muted py-2.5 pr-3 font-mono text-xs">
+                        {claim.paymentDate}
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        <Badge
+                          variant={
+                            claim.status === "approved"
+                              ? "success"
+                              : claim.status === "rejected"
+                                ? "danger"
+                                : "warning"
+                          }
+                        >
+                          {claim.status.replace("_", " ")}
+                        </Badge>
+                      </td>
+                      <td className="py-2.5 text-right">
+                        {claim.status === "pending_verification" && canWrite ? (
+                          <div className="flex justify-end gap-2">
+                            <Button
+                              size="sm"
+                              variant="primary"
+                              loading={reviewingClaimId === claim.id}
+                              onClick={() => handleReviewUpiClaim(claim.id, "approve")}
+                            >
+                              Verify &amp; Approve
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              loading={reviewingClaimId === claim.id}
+                              onClick={() => handleReviewUpiClaim(claim.id, "reject")}
+                            >
+                              Reject
+                            </Button>
+                          </div>
+                        ) : (
+                          <span className="text-muted font-mono text-xs">
+                            {claim.receiptNo ?? claim.rejectionReason ?? "—"}
+                          </span>
+                        )}
                       </td>
                     </tr>
                   ))}

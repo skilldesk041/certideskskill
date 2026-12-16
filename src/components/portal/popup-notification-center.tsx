@@ -3,6 +3,12 @@
 import * as React from "react";
 import Link from "next/link";
 import { AlertTriangle, Bell, CheckCheck, IndianRupee, Megaphone, X } from "lucide-react";
+import { collection, onSnapshot, query, where } from "firebase/firestore";
+import {
+  getClientAuth,
+  getClientFirestore,
+  isFirebaseClientConfigured,
+} from "@/lib/firebase/client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -56,60 +62,98 @@ export function PopupNotificationCenter({
     React.useState<FeeReminderDeliveryRecord | null>(null);
   const containerRef = React.useRef<HTMLDivElement>(null);
 
-  React.useEffect(() => {
-    let active = true;
-    fetch("/api/popup-messages")
-      .then((res) => (res.ok ? res.json() : null))
-      .then(
-        (
-          json: {
-            data?: {
-              messages?: RecipientPopupMessage[];
-              feeReminders?: FeeReminderDeliveryRecord[];
-            };
-          } | null
-        ) => {
-          if (!active || !json?.data) return;
-          const list = json.data.messages ?? [];
-          const reminders = json.data.feeReminders ?? [];
-          setMessages(list);
-          setFeeReminders(reminders);
+  const fetchNotifications = React.useCallback(async () => {
+    try {
+      const res = await fetch("/api/popup-messages");
+      if (!res.ok) return;
+      const json = (await res.json()) as {
+        data?: {
+          messages?: RecipientPopupMessage[];
+          feeReminders?: FeeReminderDeliveryRecord[];
+        };
+      } | null;
+      if (!json?.data) return;
 
-          let shownIds: string[] = [];
-          try {
-            shownIds = JSON.parse(
-              window.sessionStorage.getItem("certidesk_shown_fee_reminders") ?? "[]"
-            ) as string[];
-          } catch {
-            shownIds = [];
-          }
+      const list = json.data.messages ?? [];
+      const reminders = json.data.feeReminders ?? [];
+      setMessages(list);
+      setFeeReminders(reminders);
 
-          const nextReminder = reminders.find((r) => !shownIds.includes(r.id)) ?? null;
-          if (nextReminder) {
-            setActiveFeeReminder(nextReminder);
-            try {
-              window.sessionStorage.setItem(
-                "certidesk_shown_fee_reminders",
-                JSON.stringify([...shownIds, nextReminder.id])
-              );
-            } catch {
-              // ignore storage errors
-            }
-            return;
-          }
+      let shownIds: string[] = [];
+      try {
+        shownIds = JSON.parse(
+          window.sessionStorage.getItem("certidesk_shown_fee_reminders") ?? "[]"
+        ) as string[];
+      } catch {
+        shownIds = [];
+      }
 
-          const firstUnread = list.find((m) => !m.isRead) ?? null;
-          if (firstUnread) {
-            setActivePopup(firstUnread);
-          }
+      const nextReminder = reminders.find((r) => !shownIds.includes(r.id)) ?? null;
+      if (nextReminder) {
+        setActiveFeeReminder(nextReminder);
+        try {
+          window.sessionStorage.setItem(
+            "certidesk_shown_fee_reminders",
+            JSON.stringify([...shownIds, nextReminder.id])
+          );
+        } catch {
+          // ignore storage errors
         }
-      )
-      .catch(() => undefined);
+        return;
+      }
+
+      const firstUnread = list.find((m) => !m.isRead) ?? null;
+      if (firstUnread) {
+        setActivePopup(firstUnread);
+      }
+    } catch {
+      // ignore transient network errors
+    }
+  }, []);
+
+  React.useEffect(() => {
+    void Promise.resolve().then(() => fetchNotifications());
+
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        void fetchNotifications();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+
+    let unsubSnapshot: (() => void) | undefined;
+    if (isFirebaseClientConfigured()) {
+      try {
+        const auth = getClientAuth();
+        if (auth.currentUser) {
+          const db = getClientFirestore();
+          const q = query(
+            collection(db, "popupMessages"),
+            where("targetStudentId", "==", auth.currentUser.uid)
+          );
+          let initial = true;
+          unsubSnapshot = onSnapshot(
+            q,
+            () => {
+              if (initial) {
+                initial = false;
+                return;
+              }
+              void fetchNotifications();
+            },
+            () => undefined
+          );
+        }
+      } catch {
+        // ignore if client auth/firestore not initialized
+      }
+    }
 
     return () => {
-      active = false;
+      document.removeEventListener("visibilitychange", onVisible);
+      if (unsubSnapshot) unsubSnapshot();
     };
-  }, []);
+  }, [fetchNotifications]);
 
   React.useEffect(() => {
     function handleOutside(e: PointerEvent) {
@@ -449,13 +493,13 @@ export function PopupNotificationCenter({
 
             <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
               <Link
-                href="/student/fees"
+                href="/student/fees?pay=1"
                 onClick={() =>
                   void handleFeeReminderAction(activeFeeReminder.id, "mark_read")
                 }
                 className="bg-primary hover:bg-primary-dark inline-flex h-9 items-center rounded-lg px-4 text-xs font-semibold text-white"
               >
-                View Fee Details &amp; Pay
+                Pay Now
               </Link>
               {activeFeeReminder.allowRemindLater ? (
                 <Button

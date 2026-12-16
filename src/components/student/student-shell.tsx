@@ -40,6 +40,7 @@ import { ManageDevicesModal } from "@/components/portal/manage-devices-modal";
 import { IconButton } from "@/components/ui/icon-button";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { PopupNotificationCenter } from "@/components/portal/popup-notification-center";
+import { StudentWelcomeOnboardingModal } from "@/components/student/student-welcome-onboarding-modal";
 
 const iconMap: Record<StudentNavIcon, LucideIcon> = {
   layoutDashboard: LayoutDashboard,
@@ -69,6 +70,13 @@ export function StudentShell({
     fullName: string;
     courseName: string;
     batchName: string;
+    photoDataUrl?: string | undefined;
+    photoUrl?: string | null | undefined;
+    admissionDate?: string | undefined;
+    sessionFromDate?: string | undefined;
+    sessionToDate?: string | undefined;
+    createdAt?: string | undefined;
+    welcomeOnboardingCompleted?: boolean | undefined;
   };
   instituteName: string;
   unreadNotificationsCount: number;
@@ -338,6 +346,7 @@ export function StudentShell({
         onConfirm={() => void handleLogout()}
       />
       <ManageDevicesModal open={devicesOpen} onClose={() => setDevicesOpen(false)} />
+      <StudentWelcomeOnboardingModal student={student} instituteName={instituteName} />
     </div>
   );
 }

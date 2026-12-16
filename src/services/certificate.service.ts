@@ -79,6 +79,23 @@ export async function issueCertificate(
     );
   }
 
+  const feePlansSnap = await db
+    .collection("student_fee_plans")
+    .where("studentId", "==", student.id)
+    .get();
+  const pendingFeePaise = feePlansSnap.docs
+    .map((d) => d.data() as { instituteId?: string; pendingPaise?: number })
+    .filter((p) => p.instituteId === institute.id)
+    .reduce((sum, p) => sum + Math.max(0, Number(p.pendingPaise ?? 0)), 0);
+
+  if (pendingFeePaise > 0) {
+    throw new AuthError(
+      402,
+      "FEE_PENDING",
+      `Pay Your Total Fee to Generate Certificate. Pending balance: ₹${(pendingFeePaise / 100).toFixed(2)}.`
+    );
+  }
+
   const countdown = computeCourseCountdown(student);
   const isEarlyIssuance = countdown.hasValidEndDate && !countdown.isCompleted;
 

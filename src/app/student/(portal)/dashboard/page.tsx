@@ -7,6 +7,7 @@ import { getStudentDashboardData } from "@/services/student-portal.service";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
+import { StudentCertificateCountdownCard } from "@/components/student/student-certificate-countdown-card";
 
 export const metadata: Metadata = {
   title: "Student Dashboard",
@@ -61,6 +62,13 @@ export default async function StudentDashboardPage() {
           </div>
         </CardContent>
       </Card>
+
+      <StudentCertificateCountdownCard
+        student={student}
+        instituteName={institute.name}
+        pendingFeePaise={data.feeSummary.pendingFeePaise}
+        certificates={data.certificates}
+      />
 
       {/* KPIs */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
