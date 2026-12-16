@@ -7,7 +7,10 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import type { InstituteDeletionImpactPreview } from "@/services/ghost-data/institute-cascade.service";
+import type {
+  InstituteCascadeDeletionResult,
+  InstituteDeletionImpactPreview,
+} from "@/services/ghost-data/institute-cascade.service";
 import type { InstituteRecord, WalletTransactionRecord } from "@/types/domain";
 
 export function InstituteDetailClient({
@@ -42,6 +45,8 @@ export function InstituteDetailClient({
     React.useState<InstituteDeletionImpactPreview | null>(null);
   const [deleteConfirmName, setDeleteConfirmName] = React.useState("");
   const [deletingInstitute, setDeletingInstitute] = React.useState(false);
+  const [deleteResult, setDeleteResult] =
+    React.useState<InstituteCascadeDeletionResult | null>(null);
 
   const openDeletePreview = async () => {
     setLoading(true);
@@ -80,16 +85,15 @@ export function InstituteDetailClient({
       });
       const json = (await res.json()) as {
         ok: boolean;
-        data?: { result: { status: string; totalDeletedRecords: number } };
+        data?: { result: InstituteCascadeDeletionResult };
         error?: { message?: string };
       };
-      if (!res.ok || !json.ok) {
+      if (!res.ok || !json.ok || !json.data) {
         setError(json.error?.message ?? "Institute deletion failed.");
         return;
       }
       setDeletePreview(null);
-      router.push("/su/institutes");
-      router.refresh();
+      setDeleteResult(json.data.result);
     } finally {
       setDeletingInstitute(false);
     }
@@ -511,6 +515,89 @@ export function InstituteDetailClient({
               </Button>
             </div>
           </form>
+        </div>
+      )}
+
+      {deleteResult && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="border-border bg-card w-full max-w-lg space-y-4 rounded-xl border p-6 shadow-xl">
+            <h3
+              className={`text-lg font-bold ${
+                deleteResult.status === "COMPLETED" ? "text-emerald-700" : "text-rose-700"
+              }`}
+            >
+              {deleteResult.status === "COMPLETED"
+                ? "Institute Permanently Deleted & Verified"
+                : "Partial Failure — Remaining Records Detected"}
+            </h3>
+            <p className="text-muted text-xs">
+              Operation ID: <span className="font-mono">{deleteResult.operationId}</span>{" "}
+              &bull; Deleted Records: <strong>{deleteResult.totalDeletedRecords}</strong>{" "}
+              &bull; Remaining Records:{" "}
+              <strong>{deleteResult.totalRemainingRecords}</strong>
+            </p>
+            <div className="bg-surface border-border grid grid-cols-2 gap-2 rounded-lg border p-3 text-xs">
+              <div>
+                Authentication Deletion:{" "}
+                <strong>{deleteResult.stages.authDeletion}</strong>
+              </div>
+              <div>
+                Firestore Deletion:{" "}
+                <strong>{deleteResult.stages.firestoreDeletion}</strong>
+              </div>
+              <div>
+                Storage Deletion: <strong>{deleteResult.stages.storageDeletion}</strong>
+              </div>
+              <div>
+                Final Verification:{" "}
+                <strong>{deleteResult.stages.finalVerification}</strong>
+              </div>
+              <div>
+                Auth Deleted: <strong>{deleteResult.deletedAuthUids.length}</strong>
+              </div>
+              <div>
+                Shared Auth Preserved:{" "}
+                <strong>{deleteResult.preservedAuthUids.length}</strong>
+              </div>
+            </div>
+            {deleteResult.failedItems.length > 0 && (
+              <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+                <p className="font-semibold">Failed Operations:</p>
+                <ul className="mt-1 list-disc pl-4">
+                  {deleteResult.failedItems.map((f, i) => (
+                    <li key={i}>
+                      {f.target}: {f.error}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <div className="flex justify-end gap-2">
+              {deleteResult.status === "PARTIAL_FAILURE" && (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  onClick={() => {
+                    setDeleteResult(null);
+                    void openDeletePreview();
+                  }}
+                >
+                  Retry Remaining Cleanup
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="primary"
+                onClick={() => {
+                  setDeleteResult(null);
+                  router.push("/su/institutes");
+                  router.refresh();
+                }}
+              >
+                Back to Institutes
+              </Button>
+            </div>
+          </div>
         </div>
       )}
     </div>

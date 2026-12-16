@@ -6,7 +6,8 @@ import { recordAuditLog } from "@/services/audit.service";
 import type { SessionUser } from "@/types/auth";
 
 /**
- * All Firestore collections that hold institute-owned records.
+ * All Firestore collections that hold institute-owned records (exact collection names
+ * matching `src/lib/firebase/firestore.ts` and all service modules).
  * `audit_logs` is intentionally EXCLUDED so Super Admin audit trails are never erased.
  */
 export const INSTITUTE_CASCADE_COLLECTIONS = [
@@ -39,13 +40,21 @@ export const INSTITUTE_CASCADE_COLLECTIONS = [
   "instituteAccounts",
   "instituteLedgerEntries",
   "wallet_transactions",
+  "wallet_bonus_grants",
   "payment_orders",
   "billingInvoices",
+  "creditNotes",
   "subscriptions",
-  "admissionOperations",
+  "admission_operations",
   "securitySessions",
   "securityLoginEvents",
+  "securityAlerts",
+  "userPermissionOverrides",
   "studentStatusHistory",
+  "student_notification_reads",
+  "reportDefinitions",
+  "reportSchedules",
+  "reportExports",
 ] as const;
 
 export interface InstituteDeletionImpactPreview {
@@ -76,8 +85,16 @@ export interface InstituteCascadeDeletionResult {
   instituteId: string;
   instituteName: string;
   status: "COMPLETED" | "PARTIAL_FAILURE";
+  stages: {
+    authDeletion: "completed" | "partial_failure";
+    firestoreDeletion: "completed" | "partial_failure";
+    storageDeletion: "completed" | "skipped_not_configured" | "failed";
+    finalVerification: "passed" | "failed";
+  };
   deletedByCollection: Record<string, number>;
   totalDeletedRecords: number;
+  remainingByCollection: Record<string, number>;
+  totalRemainingRecords: number;
   deletedAuthUids: string[];
   preservedAuthUids: string[];
   failedItems: { target: string; error: string }[];
@@ -199,10 +216,12 @@ export async function getInstituteDeletionImpactPreview(
     "instituteAccounts",
     "instituteLedgerEntries",
     "wallet_transactions",
+    "wallet_bonus_grants",
     "payment_orders",
     "billingInvoices",
+    "creditNotes",
     "subscriptions",
-    "admissionOperations",
+    "admission_operations",
   ]);
   const totalRecords = Object.values(countsByCollection).reduce((a, b) => a + b, 0) + 1;
   const accounted =
@@ -241,9 +260,9 @@ export async function getInstituteDeletionImpactPreview(
 }
 
 /**
- * Executes a safe, idempotent, audit-logged cascade deletion of an institute,
- * all exclusively owned records, nested subcollections, and exclusive Auth users,
- * while preserving Super Admin accounts, shared multi-institute accounts, and audit_logs.
+ * Executes a safe, idempotent, recursively verified cascade deletion of an institute,
+ * all exclusively owned Firestore documents & nested subcollections, and exclusive Auth users,
+ * followed by an independent post-deletion verification scan.
  */
 export async function executeInstituteCascadeDeletion(params: {
   actor: SessionUser;
@@ -271,16 +290,18 @@ export async function executeInstituteCascadeDeletion(params: {
 
   const instRef = db.collection("institutes").doc(params.instituteId);
   const instSnap = await instRef.get();
-  if (!instSnap.exists) {
-    throw new Error(`Institute '${params.instituteId}' not found.`);
-  }
-  const instData = instSnap.data() as { name?: string };
-  const instituteName = (instData.name ?? "").trim();
+  let instituteName = params.confirmationName.trim();
 
-  if (params.confirmationName.trim() !== instituteName) {
-    throw new Error(
-      `Confirmation name mismatch. Please type "${instituteName}" exactly to confirm deletion.`
-    );
+  if (instSnap.exists) {
+    const instData = instSnap.data() as { name?: string };
+    instituteName = (instData.name ?? "").trim();
+    if (params.confirmationName.trim() !== instituteName) {
+      throw new Error(
+        `Confirmation name mismatch. Please type "${instituteName}" exactly to confirm deletion.`
+      );
+    }
+  } else if (!existingLifecycle.exists) {
+    throw new Error(`Institute '${params.instituteId}' not found.`);
   }
 
   const operationId = generateId("INST_DEL");
@@ -309,7 +330,7 @@ export async function executeInstituteCascadeDeletion(params: {
   const failedItems: { target: string; error: string }[] = [];
   let totalDeletedRecords = 0;
 
-  // Resolve Auth users BEFORE deleting `users` docs
+  // Stage 1: Resolve Auth users & student/user IDs BEFORE deleting docs
   const usersSnap = await db
     .collection("users")
     .where("instituteId", "==", params.instituteId)
@@ -321,7 +342,7 @@ export async function executeInstituteCascadeDeletion(params: {
   const { exclusiveAuthUidsToDelete, preservedSharedOrSuperAdminUids } =
     await resolveAuthAccountDisposition(params.instituteId, userDocs);
 
-  // Delete institute-owned documents in chunks <= 450
+  // Stage 2: Recursively delete institute-owned documents across ALL collections
   for (const colName of INSTITUTE_CASCADE_COLLECTIONS) {
     try {
       const snap = await db
@@ -342,27 +363,38 @@ export async function executeInstituteCascadeDeletion(params: {
             })
           : snap.docs;
 
-      const BATCH_LIMIT = 450;
-      for (let i = 0; i < docsToDelete.length; i += BATCH_LIMIT) {
-        const batch = db.batch();
-        const chunk = docsToDelete.slice(i, i + BATCH_LIMIT);
-        for (const doc of chunk) {
-          batch.delete(doc.ref);
-        }
-        await batch.commit();
+      const CHUNK_SIZE = 25;
+      for (let i = 0; i < docsToDelete.length; i += CHUNK_SIZE) {
+        const chunk = docsToDelete.slice(i, i + CHUNK_SIZE);
+        await Promise.all(chunk.map((doc) => db.recursiveDelete(doc.ref)));
       }
       deletedByCollection[colName] = docsToDelete.length;
       totalDeletedRecords += docsToDelete.length;
     } catch (err) {
       failedItems.push({
         target: `collection:${colName}`,
-        error: err instanceof Error ? err.message : "Collection delete failed",
+        error: err instanceof Error ? err.message : "Collection recursiveDelete failed",
       });
     }
   }
 
-  // Delete exclusive Firebase Auth users and revoke tokens for preserved shared accounts
+  // Delete root institute document & all nested subcollections recursively
+  if (instSnap.exists) {
+    try {
+      await db.recursiveDelete(instRef);
+      deletedByCollection.institutes = 1;
+      totalDeletedRecords += 1;
+    } catch (err) {
+      failedItems.push({
+        target: `institutes/${params.instituteId}`,
+        error: err instanceof Error ? err.message : "Institute recursiveDelete failed",
+      });
+    }
+  }
+
+  // Stage 3: Delete exclusive Firebase Auth users and revoke tokens for preserved shared accounts
   const deletedAuthUids: string[] = [];
+  let authFailed = false;
   const auth = getAdminAuth();
   for (const uid of exclusiveAuthUidsToDelete) {
     try {
@@ -371,6 +403,7 @@ export async function executeInstituteCascadeDeletion(params: {
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Auth delete failed";
       if (!msg.includes("user-not-found")) {
+        authFailed = true;
         failedItems.push({ target: `auth:${uid}`, error: msg });
       }
     }
@@ -379,20 +412,36 @@ export async function executeInstituteCascadeDeletion(params: {
     await auth.revokeRefreshTokens(uid).catch(() => undefined);
   }
 
-  // Delete root institute document & all nested subcollections recursively
-  try {
-    await db.recursiveDelete(instRef);
-    deletedByCollection.institutes = 1;
-    totalDeletedRecords += 1;
-  } catch (err) {
-    failedItems.push({
-      target: `institutes/${params.instituteId}`,
-      error: err instanceof Error ? err.message : "Institute recursiveDelete failed",
-    });
+  // Stage 4: Independent post-deletion verification scan
+  const remainingByCollection: Record<string, number> = {};
+  let totalRemainingRecords = 0;
+
+  const verifyInstSnap = await instRef.get();
+  if (verifyInstSnap.exists) {
+    remainingByCollection.institutes = 1;
+    totalRemainingRecords += 1;
   }
 
+  for (const colName of INSTITUTE_CASCADE_COLLECTIONS) {
+    const remSnap = await db
+      .collection(colName)
+      .where("instituteId", "==", params.instituteId)
+      .get();
+    const remCount =
+      colName === "users"
+        ? remSnap.docs.filter(
+            (d) => (d.data() as { role?: string }).role !== "super_admin"
+          ).length
+        : remSnap.size;
+    if (remCount > 0) {
+      remainingByCollection[colName] = remCount;
+      totalRemainingRecords += remCount;
+    }
+  }
+
+  const verificationPassed = totalRemainingRecords === 0;
   const status: InstituteCascadeDeletionResult["status"] =
-    failedItems.length === 0 ? "COMPLETED" : "PARTIAL_FAILURE";
+    failedItems.length === 0 && verificationPassed ? "COMPLETED" : "PARTIAL_FAILURE";
   const completedAt = new Date().toISOString();
 
   const result: InstituteCascadeDeletionResult = {
@@ -400,8 +449,20 @@ export async function executeInstituteCascadeDeletion(params: {
     instituteId: params.instituteId,
     instituteName,
     status,
+    stages: {
+      authDeletion: authFailed ? "partial_failure" : "completed",
+      firestoreDeletion: failedItems.some(
+        (f) => f.target.startsWith("collection:") || f.target.startsWith("institutes/")
+      )
+        ? "partial_failure"
+        : "completed",
+      storageDeletion: "skipped_not_configured",
+      finalVerification: verificationPassed ? "passed" : "failed",
+    },
     deletedByCollection,
     totalDeletedRecords,
+    remainingByCollection,
+    totalRemainingRecords,
     deletedAuthUids,
     preservedAuthUids: preservedSharedOrSuperAdminUids,
     failedItems,
@@ -430,9 +491,11 @@ export async function executeInstituteCascadeDeletion(params: {
       operationId,
       instituteName,
       totalDeletedRecords,
+      totalRemainingRecords,
       deletedAuthCount: deletedAuthUids.length,
       preservedAuthCount: preservedSharedOrSuperAdminUids.length,
       failedCount: failedItems.length,
+      verificationPassed,
     },
   });
 
