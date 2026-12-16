@@ -1,5 +1,10 @@
 import "server-only";
 import { getAdminFirestore } from "@/lib/firebase/admin";
+import {
+  isPostedFeePayment,
+  reconcileFeePlansWithPayments,
+} from "@/lib/utils/fee-reconciliation";
+import type { FeePaymentRecord, StudentFeePlanRecord } from "@/types/academic";
 
 export type DashboardDateRange = "7d" | "30d" | "90d" | "all";
 
@@ -27,6 +32,7 @@ export async function getInstituteDashboardData(
     attendanceSnap,
     feePaymentsSnap,
     feePlansSnap,
+    feeRefundsSnap,
     examsSnap,
     certificatesSnap,
   ] = await Promise.all([
@@ -45,6 +51,7 @@ export async function getInstituteDashboardData(
       .get(),
     db.collection("fee_payments").where("instituteId", "==", instituteId).get(),
     db.collection("student_fee_plans").where("instituteId", "==", instituteId).get(),
+    db.collection("fee_refunds").where("instituteId", "==", instituteId).get(),
     db.collection("examinations").where("instituteId", "==", instituteId).get(),
     db.collection("certificates").where("instituteId", "==", instituteId).get(),
   ]);
@@ -55,10 +62,14 @@ export async function getInstituteDashboardData(
   const todayAttendance = attendanceSnap.docs.map(
     (d) => d.data() as Record<string, unknown>
   );
-  const feePayments = feePaymentsSnap.docs.map(
-    (d) => d.data() as Record<string, unknown>
+  const feePayments = feePaymentsSnap.docs.map((d) => d.data() as FeePaymentRecord);
+  const rawFeePlans = feePlansSnap.docs.map((d) => d.data() as StudentFeePlanRecord);
+  const feeRefunds = feeRefundsSnap.docs.map(
+    (d) => d.data() as { feePlanId?: string; amountPaise?: number; status?: string }
   );
-  const feePlans = feePlansSnap.docs.map((d) => d.data() as Record<string, unknown>);
+  const { reconciledPlans: feePlans, totalPendingPaise: pendingFeesPaise } =
+    reconcileFeePlansWithPayments(rawFeePlans, feePayments, feeRefunds);
+
   const exams = examsSnap.docs.map((d) => d.data() as Record<string, unknown>);
   const certificates = certificatesSnap.docs.map(
     (d) => d.data() as Record<string, unknown>
@@ -69,13 +80,12 @@ export async function getInstituteDashboardData(
   );
 
   const monthlyCollectionPaise = feePayments
-    .filter((p) => String(p.paidAt ?? p.createdAt ?? "").startsWith(currentMonthPrefix))
+    .filter(
+      (p) =>
+        isPostedFeePayment(p) &&
+        String(p.paidAt ?? p.createdAt ?? "").startsWith(currentMonthPrefix)
+    )
     .reduce((sum, p) => sum + Number(p.amountPaise ?? 0), 0);
-
-  const pendingFeesPaise = feePlans.reduce(
-    (sum, plan) => sum + Math.max(0, Number(plan.pendingPaise ?? 0)),
-    0
-  );
 
   const presentToday = todayAttendance.filter((a) => a.status === "present").length;
   const absentToday = todayAttendance.filter((a) => a.status === "absent").length;

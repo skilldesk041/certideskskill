@@ -62,6 +62,7 @@ export async function listInstituteStudentsPaginated(
       (s) =>
         s.fullName.toLowerCase().includes(q) ||
         s.studentCode.toLowerCase().includes(q) ||
+        s.phone.toLowerCase().includes(q) ||
         s.email.toLowerCase().includes(q) ||
         s.courseName.toLowerCase().includes(q) ||
         s.batchName.toLowerCase().includes(q)

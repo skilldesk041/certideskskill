@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { AlertTriangle, Bell, CheckCheck, IndianRupee, Megaphone, X } from "lucide-react";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
@@ -60,7 +61,21 @@ export function PopupNotificationCenter({
   );
   const [activeFeeReminder, setActiveFeeReminder] =
     React.useState<FeeReminderDeliveryRecord | null>(null);
+  const mounted = React.useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
   const containerRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (!activePopup && !activeFeeReminder) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [activePopup, activeFeeReminder]);
 
   const fetchNotifications = React.useCallback(async () => {
     try {
@@ -348,187 +363,193 @@ export function PopupNotificationCenter({
         )}
       </div>
 
-      {/* First-Time Popup Modal */}
-      {activePopup && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="first-time-popup-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
-        >
-          <div className="border-border bg-background w-full max-w-md rounded-2xl border p-6 shadow-2xl">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <span className="bg-primary-soft text-primary flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
-                  <Megaphone className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <div>
-                  <Badge variant={CATEGORY_VARIANT[activePopup.category]}>
-                    {CATEGORY_LABEL[activePopup.category]}
-                  </Badge>
-                  <p className="text-muted mt-1 text-[11px]">
-                    From {activePopup.senderName}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                aria-label="Dismiss popup"
-                onClick={dismissPopup}
-                className="text-muted hover:text-foreground cursor-pointer rounded-lg p-1"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <h2
-              id="first-time-popup-title"
-              className="text-foreground mt-4 text-lg font-bold tracking-tight"
-            >
-              {activePopup.title}
-            </h2>
-            <p className="text-muted mt-2 text-sm leading-relaxed whitespace-pre-line">
-              {activePopup.message}
-            </p>
-
-            <div className="mt-5 flex flex-wrap justify-end gap-2">
-              {activePopup.ctaHref && (
-                <Link
-                  href={activePopup.ctaHref}
-                  onClick={dismissPopup}
-                  className="bg-primary hover:bg-primary-dark inline-flex h-9 items-center rounded-lg px-4 text-xs font-semibold text-white"
-                >
-                  {activePopup.ctaLabel || "View Details"}
-                </Link>
-              )}
-              <Button type="button" variant="outline" size="sm" onClick={dismissPopup}>
-                Acknowledge &amp; Close
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Automated Fee Reminder Popup Modal */}
-      {activeFeeReminder && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="fee-reminder-popup-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
-        >
-          <div className="border-border bg-background w-full max-w-md rounded-2xl border p-6 shadow-2xl">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <span
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                    activeFeeReminder.reminderType === "overdue"
-                      ? "bg-danger-soft text-danger"
-                      : "bg-warning-soft text-warning"
-                  }`}
-                >
-                  {activeFeeReminder.reminderType === "overdue" ? (
-                    <AlertTriangle className="h-5 w-5" aria-hidden="true" />
-                  ) : (
-                    <IndianRupee className="h-5 w-5" aria-hidden="true" />
-                  )}
-                </span>
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <Badge
-                      variant={
-                        activeFeeReminder.reminderType === "overdue"
-                          ? "danger"
-                          : activeFeeReminder.reminderType === "due"
-                            ? "warning"
-                            : "primary"
-                      }
-                    >
-                      {activeFeeReminder.reminderType.toUpperCase()} FEE REMINDER
+      {/* First-Time Popup Modal (Portaled to body for true viewport centering) */}
+      {mounted &&
+        activePopup &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="first-time-popup-title"
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+          >
+            <div className="border-border bg-background max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border p-5 shadow-2xl sm:p-6">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="bg-primary-soft text-primary flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
+                    <Megaphone className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <Badge variant={CATEGORY_VARIANT[activePopup.category]}>
+                      {CATEGORY_LABEL[activePopup.category]}
                     </Badge>
+                    <p className="text-muted mt-1 text-[11px]">
+                      From {activePopup.senderName}
+                    </p>
                   </div>
-                  <p className="text-muted mt-1 text-[11px]">
-                    {activeFeeReminder.monthLabel} · Due {activeFeeReminder.dueDate}
-                  </p>
                 </div>
-              </div>
-              {activeFeeReminder.allowDismiss ? (
                 <button
                   type="button"
-                  aria-label="Close fee reminder"
-                  onClick={() =>
-                    void handleFeeReminderAction(activeFeeReminder.id, "mark_read")
-                  }
+                  aria-label="Dismiss popup"
+                  onClick={dismissPopup}
                   className="text-muted hover:text-foreground cursor-pointer rounded-lg p-1"
                 >
                   <X className="h-4 w-4" />
                 </button>
-              ) : null}
-            </div>
-
-            <h2
-              id="fee-reminder-popup-title"
-              className="text-foreground mt-4 text-lg font-bold tracking-tight"
-            >
-              {activeFeeReminder.title}
-            </h2>
-            <p className="text-muted mt-2 text-sm leading-relaxed whitespace-pre-line">
-              {activeFeeReminder.message}
-            </p>
-
-            <div className="border-border bg-surface mt-4 grid grid-cols-2 gap-2 rounded-xl border p-3 text-xs">
-              <div>
-                <p className="text-muted text-[10px]">Pending Amount</p>
-                <p className="text-danger text-base font-bold tabular-nums">
-                  ₹{(activeFeeReminder.pendingAmountPaise / 100).toFixed(0)}
-                </p>
               </div>
-              <div>
-                <p className="text-muted text-[10px]">Due Date</p>
-                <p className="text-foreground text-sm font-semibold">
-                  {activeFeeReminder.dueDate}
-                </p>
-              </div>
-            </div>
 
-            <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
-              <Link
-                href="/student/fees?pay=1"
-                onClick={() =>
-                  void handleFeeReminderAction(activeFeeReminder.id, "mark_read")
-                }
-                className="bg-primary hover:bg-primary-dark inline-flex h-9 items-center rounded-lg px-4 text-xs font-semibold text-white"
+              <h2
+                id="first-time-popup-title"
+                className="text-foreground mt-4 text-lg font-bold tracking-tight"
               >
-                Pay Now
-              </Link>
-              {activeFeeReminder.allowRemindLater ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() =>
-                    void handleFeeReminderAction(activeFeeReminder.id, "remind_later")
-                  }
-                >
-                  Remind Me Later
+                {activePopup.title}
+              </h2>
+              <p className="text-muted mt-2 text-sm leading-relaxed whitespace-pre-line">
+                {activePopup.message}
+              </p>
+
+              <div className="mt-5 flex flex-wrap justify-end gap-2">
+                {activePopup.ctaHref && (
+                  <Link
+                    href={activePopup.ctaHref}
+                    onClick={dismissPopup}
+                    className="bg-primary hover:bg-primary-dark inline-flex h-9 items-center rounded-lg px-4 text-xs font-semibold text-white"
+                  >
+                    {activePopup.ctaLabel || "View Details"}
+                  </Link>
+                )}
+                <Button type="button" variant="outline" size="sm" onClick={dismissPopup}>
+                  Acknowledge &amp; Close
                 </Button>
-              ) : null}
-              {activeFeeReminder.allowDismiss ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() =>
-                    void handleFeeReminderAction(activeFeeReminder.id, "dismiss")
-                  }
-                >
-                  Dismiss
-                </Button>
-              ) : null}
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
+
+      {/* Automated Fee Reminder Popup Modal (Portaled to body for true viewport centering) */}
+      {mounted &&
+        activeFeeReminder &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="fee-reminder-popup-title"
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+          >
+            <div className="border-border bg-background max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border p-5 shadow-2xl sm:p-6">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                      activeFeeReminder.reminderType === "overdue"
+                        ? "bg-danger-soft text-danger"
+                        : "bg-warning-soft text-warning"
+                    }`}
+                  >
+                    {activeFeeReminder.reminderType === "overdue" ? (
+                      <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+                    ) : (
+                      <IndianRupee className="h-5 w-5" aria-hidden="true" />
+                    )}
+                  </span>
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <Badge
+                        variant={
+                          activeFeeReminder.reminderType === "overdue"
+                            ? "danger"
+                            : activeFeeReminder.reminderType === "due"
+                              ? "warning"
+                              : "primary"
+                        }
+                      >
+                        {activeFeeReminder.reminderType.toUpperCase()} FEE REMINDER
+                      </Badge>
+                    </div>
+                    <p className="text-muted mt-1 text-[11px]">
+                      {activeFeeReminder.monthLabel} · Due {activeFeeReminder.dueDate}
+                    </p>
+                  </div>
+                </div>
+                {activeFeeReminder.allowDismiss ? (
+                  <button
+                    type="button"
+                    aria-label="Close fee reminder"
+                    onClick={() =>
+                      void handleFeeReminderAction(activeFeeReminder.id, "mark_read")
+                    }
+                    className="text-muted hover:text-foreground cursor-pointer rounded-lg p-1"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                ) : null}
+              </div>
+
+              <h2
+                id="fee-reminder-popup-title"
+                className="text-foreground mt-4 text-lg font-bold tracking-tight"
+              >
+                {activeFeeReminder.title}
+              </h2>
+              <p className="text-muted mt-2 text-sm leading-relaxed whitespace-pre-line">
+                {activeFeeReminder.message}
+              </p>
+
+              <div className="border-border bg-surface mt-4 grid grid-cols-2 gap-2 rounded-xl border p-3 text-xs">
+                <div>
+                  <p className="text-muted text-[10px]">Pending Amount</p>
+                  <p className="text-danger text-base font-bold tabular-nums">
+                    ₹{(activeFeeReminder.pendingAmountPaise / 100).toFixed(0)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-muted text-[10px]">Due Date</p>
+                  <p className="text-foreground text-sm font-semibold">
+                    {activeFeeReminder.dueDate}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
+                <Link
+                  href="/student/fees?pay=1"
+                  onClick={() =>
+                    void handleFeeReminderAction(activeFeeReminder.id, "mark_read")
+                  }
+                  className="bg-primary hover:bg-primary-dark inline-flex h-9 items-center rounded-lg px-4 text-xs font-semibold text-white"
+                >
+                  Pay Now
+                </Link>
+                {activeFeeReminder.allowRemindLater ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      void handleFeeReminderAction(activeFeeReminder.id, "remind_later")
+                    }
+                  >
+                    Remind Me Later
+                  </Button>
+                ) : null}
+                {activeFeeReminder.allowDismiss ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      void handleFeeReminderAction(activeFeeReminder.id, "dismiss")
+                    }
+                  >
+                    Dismiss
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </>
   );
 }

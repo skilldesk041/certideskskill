@@ -37,23 +37,32 @@ export default async function StudentPaymentsPage() {
                 </tr>
               </thead>
               <tbody className="divide-border/70 divide-y">
-                {payments.map((pmt) => (
-                  <tr key={pmt.id}>
-                    <td className="py-2.5 pr-4 font-mono text-xs font-medium">
-                      {pmt.receiptNo}
-                    </td>
-                    <td className="text-muted py-2.5 pr-4 font-mono text-xs">
-                      {pmt.paidAt.slice(0, 10)}
-                    </td>
-                    <td className="py-2.5 pr-4 text-xs uppercase">{pmt.paymentMode}</td>
-                    <td className="py-2.5 pr-4 font-semibold">
-                      ₹{(pmt.amountPaise / 100).toFixed(2)}
-                    </td>
-                    <td className="py-2.5">
-                      <Badge variant="success">Paid</Badge>
-                    </td>
-                  </tr>
-                ))}
+                {payments.map((pmt) => {
+                  const isReversed = pmt.status === "reversed";
+                  return (
+                    <tr key={pmt.id}>
+                      <td className="py-2.5 pr-4 font-mono text-xs font-medium">
+                        {pmt.receiptNo}
+                      </td>
+                      <td className="text-muted py-2.5 pr-4 font-mono text-xs">
+                        {pmt.paidAt.slice(0, 10)}
+                      </td>
+                      <td className="py-2.5 pr-4 text-xs uppercase">{pmt.paymentMode}</td>
+                      <td
+                        className={`py-2.5 pr-4 font-semibold ${
+                          isReversed ? "text-muted line-through" : ""
+                        }`}
+                      >
+                        ₹{(pmt.amountPaise / 100).toFixed(2)}
+                      </td>
+                      <td className="py-2.5">
+                        <Badge variant={isReversed ? "danger" : "success"}>
+                          {isReversed ? "Reversed" : "Paid"}
+                        </Badge>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
