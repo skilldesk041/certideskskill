@@ -1310,13 +1310,89 @@ export async function cancelInstituteReceipt(
     }
   }
 
+  const now = new Date().toISOString();
+  const reversalRef = `REV-${Date.now().toString().slice(-6)}`;
+
+  if (!targetReceiptId && input.paymentId) {
+    const paymentRef = feePaymentsCol().doc(input.paymentId);
+    const paymentResult = await db.runTransaction(async (tx) => {
+      const paymentSnap = await tx.get(paymentRef);
+      const payment = paymentSnap.data();
+      if (!paymentSnap.exists || !payment || payment.instituteId !== institute.id) {
+        throw new AuthError(404, "RECEIPT_NOT_FOUND", "Fee transaction not found.");
+      }
+      if (payment.status === "reversed") {
+        throw new AuthError(
+          409,
+          "ALREADY_REVERSED",
+          "This fee transaction has already been reversed."
+        );
+      }
+
+      const planRef = feePlansCol().doc(payment.feePlanId);
+      const planSnap = await tx.get(planRef);
+      const plan = planSnap.data();
+      if (!planSnap.exists || !plan || plan.instituteId !== institute.id) {
+        throw new AuthError(
+          404,
+          "FEE_PLAN_NOT_FOUND",
+          "Linked student fee plan not found."
+        );
+      }
+
+      const nextPaidPaise = Math.max(0, plan.paidPaise - payment.amountPaise);
+      const netPayable = Math.max(0, plan.totalFeePaise - plan.discountPaise);
+      const nextPendingPaise = Math.max(0, netPayable - nextPaidPaise);
+
+      tx.update(planRef, {
+        paidPaise: nextPaidPaise,
+        pendingPaise: nextPendingPaise,
+        updatedAt: now,
+      });
+
+      tx.update(paymentRef, {
+        status: "reversed",
+        reversalRef,
+        note: `${payment.note ?? ""} [REVERSED: ${reversalRef} - ${input.reason.trim()}]`.trim(),
+      });
+
+      return {
+        receiptId: payment.id,
+        paymentId: payment.id,
+        receiptNumber: payment.receiptNo,
+        studentId: payment.studentId,
+        studentName: payment.studentName,
+        amountPaise: payment.amountPaise,
+        reversalRef,
+        nextPaidPaise,
+        nextPendingPaise,
+      };
+    });
+
+    await recordAuditLog({
+      action: "FEE_RECEIPT_REVERSED",
+      actorUid: actor.uid,
+      actorRole: actor.role,
+      instituteId: institute.id,
+      targetId: paymentResult.paymentId,
+      metadata: {
+        receiptNumber: paymentResult.receiptNumber,
+        paymentId: paymentResult.paymentId,
+        reversalRef: paymentResult.reversalRef,
+        amountPaise: paymentResult.amountPaise,
+        reason: input.reason.trim(),
+        nextPendingPaise: paymentResult.nextPendingPaise,
+      },
+    });
+
+    return paymentResult;
+  }
+
   if (!targetReceiptId) {
     throw new AuthError(404, "RECEIPT_NOT_FOUND", "Linked fee receipt not found.");
   }
 
   const receiptRef = feeReceiptsCollection().doc(targetReceiptId);
-  const now = new Date().toISOString();
-  const reversalRef = `REV-${Date.now().toString().slice(-6)}`;
 
   const result = await db.runTransaction(async (tx) => {
     const receiptSnap = await tx.get(receiptRef);
