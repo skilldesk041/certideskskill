@@ -57,7 +57,7 @@ function DirectLoginInner() {
         const sessionRes = await fetch("/api/auth/session", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ idToken, expectedPortal: "student" }),
+          body: JSON.stringify({ idToken, portal: "student" }),
         });
 
         if (!sessionRes.ok) {
