@@ -87,7 +87,17 @@ export function CoursesClient({
     setDescription("");
     setStatus("active");
     setError(null);
-    setSubjects([{ id: "sub_1", name: "", code: "SUB-01", order: 1, maxMarks: 100 }]);
+    setSubjects([
+      {
+        id: "sub_1",
+        name: "",
+        code: "SUB-01",
+        order: 1,
+        theoryMaxMarks: 70,
+        practicalMaxMarks: 30,
+        maxMarks: 100,
+      },
+    ]);
   };
 
   const openCreateModal = () => {
@@ -112,8 +122,29 @@ export function CoursesClient({
     setStatus(course.status === "inactive" ? "inactive" : "active");
     setSubjects(
       course.subjects.length > 0
-        ? course.subjects
-        : [{ id: "sub_1", name: "", code: "SUB-01", order: 1, maxMarks: 100 }]
+        ? course.subjects.map((sub) => {
+            const hasSplit =
+              sub.theoryMaxMarks !== undefined || sub.practicalMaxMarks !== undefined;
+            const theoryMaxMarks = hasSplit ? (sub.theoryMaxMarks ?? 0) : sub.maxMarks;
+            const practicalMaxMarks = hasSplit ? (sub.practicalMaxMarks ?? 0) : 0;
+            return {
+              ...sub,
+              theoryMaxMarks,
+              practicalMaxMarks,
+              maxMarks: theoryMaxMarks + practicalMaxMarks || sub.maxMarks,
+            };
+          })
+        : [
+            {
+              id: "sub_1",
+              name: "",
+              code: "SUB-01",
+              order: 1,
+              theoryMaxMarks: 70,
+              practicalMaxMarks: 30,
+              maxMarks: 100,
+            },
+          ]
     );
     setError(null);
     setModalOpen(true);
@@ -126,8 +157,10 @@ export function CoursesClient({
       {
         id: `sub_${Date.now()}_${nextOrder}`,
         name: "",
-        code: `SUB-0${nextOrder}`,
+        code: `SUB-${String(nextOrder).padStart(2, "0")}`,
         order: nextOrder,
+        theoryMaxMarks: 70,
+        practicalMaxMarks: 30,
         maxMarks: 100,
       },
     ]);
@@ -135,9 +168,27 @@ export function CoursesClient({
 
   const saveCourse = async (addAnother: boolean) => {
     setError(null);
+    const validSubjects = subjects
+      .filter((s) => s.name.trim().length > 0)
+      .map((s, idx) => {
+        const theory = Math.max(0, Math.round(s.theoryMaxMarks ?? s.maxMarks ?? 0));
+        const practical = Math.max(0, Math.round(s.practicalMaxMarks ?? 0));
+        return {
+          ...s,
+          order: idx + 1,
+          theoryMaxMarks: theory,
+          practicalMaxMarks: practical,
+          maxMarks: theory + practical,
+        };
+      });
+
+    if (validSubjects.some((s) => s.maxMarks <= 0)) {
+      setError("Each subject must have a total maximum marks greater than 0.");
+      return;
+    }
+
     setLoading(true);
     try {
-      const validSubjects = subjects.filter((s) => s.name.trim().length > 0);
       const payload = {
         name,
         code,
@@ -710,45 +761,89 @@ export function CoursesClient({
                 Add Subject
               </Button>
             </div>
-            {subjects.map((sub, idx) => (
-              <div key={sub.id} className="flex items-center gap-2">
-                <Input
-                  placeholder={`Subject ${idx + 1}`}
-                  value={sub.name}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setSubjects((prev) =>
-                      prev.map((item, i) => (i === idx ? { ...item, name: val } : item))
-                    );
-                  }}
-                />
-                <Input
-                  type="number"
-                  className="w-20"
-                  value={String(sub.maxMarks)}
-                  onChange={(e) => {
-                    const val = Number(e.target.value) || 100;
-                    setSubjects((prev) =>
-                      prev.map((item, i) =>
-                        i === idx ? { ...item, maxMarks: val } : item
-                      )
-                    );
-                  }}
-                />
-                {subjects.length > 1 && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() =>
-                      setSubjects((prev) => prev.filter((_, i) => i !== idx))
-                    }
-                  >
-                    <Trash2 className="text-danger h-4 w-4" aria-hidden="true" />
-                  </Button>
-                )}
-              </div>
-            ))}
+            <div className="text-muted grid grid-cols-12 gap-2 px-1 text-[10px] font-semibold uppercase">
+              <span className="col-span-5">Subject Name</span>
+              <span className="col-span-2 text-center">Theory</span>
+              <span className="col-span-2 text-center">Practical</span>
+              <span className="col-span-2 text-center">Total</span>
+              <span className="col-span-1" />
+            </div>
+            {subjects.map((sub, idx) => {
+              const theoryVal = sub.theoryMaxMarks ?? sub.maxMarks ?? 0;
+              const practicalVal = sub.practicalMaxMarks ?? 0;
+              const totalVal = theoryVal + practicalVal;
+              return (
+                <div key={sub.id} className="grid grid-cols-12 items-center gap-2">
+                  <div className="col-span-5">
+                    <Input
+                      placeholder={`Subject ${idx + 1}`}
+                      value={sub.name}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setSubjects((prev) =>
+                          prev.map((item, i) =>
+                            i === idx ? { ...item, name: val } : item
+                          )
+                        );
+                      }}
+                    />
+                  </div>
+                  <div className="col-span-2">
+                    <Input
+                      type="number"
+                      min={0}
+                      max={1000}
+                      value={String(theoryVal)}
+                      onChange={(e) => {
+                        const t = Math.max(0, Math.round(Number(e.target.value) || 0));
+                        setSubjects((prev) =>
+                          prev.map((item, i) => {
+                            if (i !== idx) return item;
+                            const p = item.practicalMaxMarks ?? 0;
+                            return { ...item, theoryMaxMarks: t, maxMarks: t + p };
+                          })
+                        );
+                      }}
+                    />
+                  </div>
+                  <div className="col-span-2">
+                    <Input
+                      type="number"
+                      min={0}
+                      max={1000}
+                      value={String(practicalVal)}
+                      onChange={(e) => {
+                        const p = Math.max(0, Math.round(Number(e.target.value) || 0));
+                        setSubjects((prev) =>
+                          prev.map((item, i) => {
+                            if (i !== idx) return item;
+                            const t = item.theoryMaxMarks ?? item.maxMarks ?? 0;
+                            return { ...item, practicalMaxMarks: p, maxMarks: t + p };
+                          })
+                        );
+                      }}
+                    />
+                  </div>
+                  <div className="col-span-2 text-center text-xs font-semibold tabular-nums">
+                    {totalVal}
+                  </div>
+                  <div className="col-span-1 flex justify-end">
+                    {subjects.length > 1 && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          setSubjects((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                      >
+                        <Trash2 className="text-danger h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
           </div>
 
           <div className="border-border flex flex-wrap justify-end gap-2 border-t pt-4">

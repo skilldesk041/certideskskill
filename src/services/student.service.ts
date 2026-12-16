@@ -13,6 +13,7 @@ import { AuthError } from "@/lib/security/session";
 import { resolveAuthorizedInstitute } from "@/lib/security/tenant";
 import { generateId, generateStudentCode } from "@/lib/utils/ids";
 import { generateTemporaryPassword } from "@/lib/utils/password";
+import { resolveAuthoritativeAdmissionChargePaise } from "@/lib/utils/pricing";
 import { recordAuditLog } from "./audit.service";
 import {
   applyWalletDebitInTransaction,
@@ -73,8 +74,58 @@ export async function listInstituteStudentsPaginated(
   const page = Math.min(Math.max(filter.page ?? 1, 1), totalPages);
   const offset = (page - 1) * pageSize;
 
+  const pageItems = items.slice(offset, offset + pageSize);
+  const instId = pageItems[0]?.instituteId ?? actor.instituteId;
+
+  const marksheetByStudentId = new Map<string, { id: string; createdAt: string }>();
+  const certificateByStudentId = new Map<string, { id: string; issuedAt: string }>();
+
+  if (pageItems.length > 0 && instId) {
+    const db = getAdminFirestore();
+    const [msSnap, certSnap] = await Promise.all([
+      db.collection("marksheets").where("instituteId", "==", instId).get(),
+      db.collection("certificates").where("instituteId", "==", instId).get(),
+    ]);
+    for (const d of msSnap.docs) {
+      const data = d.data() as {
+        id?: string;
+        studentId?: string;
+        published?: boolean;
+        createdAt?: string;
+      };
+      if (!data.studentId) continue;
+      const msId = data.id ?? d.id;
+      const createdAt = data.createdAt ?? "";
+      const prev = marksheetByStudentId.get(data.studentId);
+      if (!prev || createdAt > prev.createdAt) {
+        marksheetByStudentId.set(data.studentId, { id: msId, createdAt });
+      }
+    }
+    for (const d of certSnap.docs) {
+      const data = d.data() as {
+        id?: string;
+        studentId?: string;
+        status?: string;
+        issuedAt?: string;
+      };
+      if (!data.studentId || data.status === "revoked") continue;
+      const certId = data.id ?? d.id;
+      const issuedAt = data.issuedAt ?? "";
+      const prev = certificateByStudentId.get(data.studentId);
+      if (!prev || issuedAt > prev.issuedAt) {
+        certificateByStudentId.set(data.studentId, { id: certId, issuedAt });
+      }
+    }
+  }
+
+  const enrichedItems = pageItems.map((s) => ({
+    ...s,
+    marksheetId: marksheetByStudentId.get(s.id)?.id ?? null,
+    certificateId: certificateByStudentId.get(s.id)?.id ?? null,
+  }));
+
   return {
-    items: items.slice(offset, offset + pageSize),
+    items: enrichedItems,
     total,
     page,
     pageSize,
@@ -190,18 +241,19 @@ export async function admitStudent(
   }
 
   const institute = await resolveAuthorizedInstitute(actor);
-  let admissionFeePaise = institute.pricing.admissionFeePaise;
+  let courseData: { defaultCourseKey?: string; admissionFeePaise?: number } | undefined;
   if (input.courseId) {
     const courseSnap = await getAdminFirestore()
       .collection("courses")
       .doc(input.courseId)
       .get();
-    const cData = courseSnap.data() as
+    courseData = courseSnap.data() as
       { defaultCourseKey?: string; admissionFeePaise?: number } | undefined;
-    if (cData?.defaultCourseKey && typeof cData.admissionFeePaise === "number") {
-      admissionFeePaise = cData.admissionFeePaise;
-    }
   }
+  const admissionFeePaise = resolveAuthoritativeAdmissionChargePaise(
+    institute.pricing.admissionFeePaise,
+    courseData
+  );
   const wallet = resolveWalletBuckets(institute);
 
   const idempotencyKey = input.idempotencyKey?.trim() || generateId("ADM_OP");
@@ -556,7 +608,10 @@ export async function updateStudentProfile(
     }
 
     chargeableChanges = detectChargeableProfileChanges(existing, input);
-    const feePaise = latestInst.pricing.profileUpdateFeePaise;
+    const isEditChargeEnabled =
+      latestInst.pricing.chargeForStudentEditing ??
+      latestInst.pricing.profileUpdateFeePaise > 0;
+    const feePaise = isEditChargeEnabled ? latestInst.pricing.profileUpdateFeePaise : 0;
 
     if (chargeableChanges.length > 0 && feePaise > 0) {
       if (input.confirmCharge === false) {

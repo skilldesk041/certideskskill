@@ -8,6 +8,7 @@ import {
   getInstituteStudentById,
   getInstituteStudentInsights,
 } from "@/services/student.service";
+import { listBatches, listCourses } from "@/services/academic.service";
 import { Badge, StatusChip } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StudentDetailClient } from "@/features/students/components/student-detail-client";
@@ -37,7 +38,11 @@ export default async function InstituteStudentProfilePage({
     notFound();
   }
 
-  const insights = await getInstituteStudentInsights(user, id);
+  const [insights, courses, batches] = await Promise.all([
+    getInstituteStudentInsights(user, id),
+    listCourses(user).catch(() => []),
+    listBatches(user).catch(() => []),
+  ]);
   const { feePlan, feeBreakdown, recentPayments, attendanceSummary, recentAttendance } =
     insights;
 
@@ -303,6 +308,12 @@ export default async function InstituteStudentProfilePage({
       <StudentDetailClient
         initialStudent={student}
         profileUpdateFeePaise={institute.pricing.profileUpdateFeePaise}
+        chargeForStudentEditing={
+          institute.pricing.chargeForStudentEditing ??
+          institute.pricing.profileUpdateFeePaise > 0
+        }
+        courses={courses}
+        batches={batches}
       />
     </div>
   );

@@ -8,6 +8,7 @@ import { Select } from "@/components/ui/select";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { resolveAuthoritativeAdmissionChargePaise } from "@/lib/utils/pricing";
 import type { BatchRecord, CourseRecord } from "@/types/academic";
 
 interface AdmittedCredentials {
@@ -78,17 +79,19 @@ export function AdmitStudentForm({
   const [loading, setLoading] = React.useState(false);
   const [admitted, setAdmitted] = React.useState<AdmittedCredentials | null>(null);
   const [copied, setCopied] = React.useState(false);
+  const [showConfirmModal, setShowConfirmModal] = React.useState(false);
+  const [idempotencyKey] = React.useState(
+    () => `adm_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`
+  );
 
   const activeCourseObj = activeCourses.find((c) => c.id === selectedCourseId);
   const activeBatchObj = eligibleBatches.find((b) => b.id === effectiveBatchId);
-  const isDefaultCourse = Boolean(
-    (activeCourseObj as (CourseRecord & { defaultCourseKey?: string }) | undefined)
-      ?.defaultCourseKey
+  const effectiveAdmissionFeePaise = resolveAuthoritativeAdmissionChargePaise(
+    admissionFeePaise,
+    activeCourseObj as
+      | (CourseRecord & { defaultCourseKey?: string; admissionFeePaise?: number })
+      | undefined
   );
-  const effectiveAdmissionFeePaise =
-    isDefaultCourse && typeof activeCourseObj?.admissionFeePaise === "number"
-      ? activeCourseObj.admissionFeePaise
-      : admissionFeePaise;
   const insufficientBalance = walletBalancePaise < effectiveAdmissionFeePaise;
 
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -154,6 +157,12 @@ export function AdmitStudentForm({
       return;
     }
 
+    setShowConfirmModal(true);
+  };
+
+  const executeAdmission = async () => {
+    if (loading) return;
+    setError(null);
     setLoading(true);
     try {
       const extraFields = {
@@ -166,6 +175,7 @@ export function AdmitStudentForm({
         idProofType: idProofType || undefined,
         idProofNumber: idProofNumber || undefined,
         photoDataUrl: photoDataUrl || undefined,
+        idempotencyKey,
       };
       const payload =
         activeCourses.length > 0
@@ -246,6 +256,7 @@ export function AdmitStudentForm({
         return;
       }
 
+      setShowConfirmModal(false);
       setAdmitted({
         studentId: json.data.student.id,
         fullName: json.data.student.fullName,
@@ -253,6 +264,7 @@ export function AdmitStudentForm({
       });
     } catch {
       setError("Network error while admitting student.");
+      setShowConfirmModal(false);
     } finally {
       setLoading(false);
     }
@@ -590,10 +602,127 @@ export function AdmitStudentForm({
               insufficientBalance || (activeCourses.length > 0 && !effectiveBatchId)
             }
           >
-            Admit Student &amp; Deduct ₹{(admissionFeePaise / 100).toFixed(2)}
+            Admit Student &amp; Deduct ₹{(effectiveAdmissionFeePaise / 100).toFixed(2)}
           </Button>
         </form>
       </CardContent>
+
+      {showConfirmModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="border-border bg-card w-full max-w-lg space-y-4 rounded-xl border p-6 shadow-xl">
+            <div className="flex items-center justify-between border-b pb-3">
+              <div>
+                <h3 className="text-foreground text-lg font-bold">
+                  Confirm Student Admission
+                </h3>
+                <p className="text-muted text-xs">
+                  Verify all details before creating student record and deducting wallet
+                  balance.
+                </p>
+              </div>
+              {photoDataUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={photoDataUrl}
+                  alt={fullName}
+                  className="h-14 w-14 rounded-lg border object-cover"
+                />
+              ) : (
+                <div className="bg-surface text-muted flex h-14 w-14 items-center justify-center rounded-lg border text-sm font-bold">
+                  {fullName.trim().slice(0, 2).toUpperCase() || "ST"}
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+              <div>
+                <span className="text-muted">Full Name:</span>{" "}
+                <strong className="text-foreground">{fullName}</strong>
+              </div>
+              <div>
+                <span className="text-muted">Email:</span>{" "}
+                <strong className="text-foreground">{email}</strong>
+              </div>
+              <div>
+                <span className="text-muted">Phone:</span>{" "}
+                <strong className="text-foreground">{phone}</strong>
+              </div>
+              <div>
+                <span className="text-muted">Father / Guardian:</span>{" "}
+                <strong className="text-foreground">{guardianName || "—"}</strong>
+              </div>
+              <div>
+                <span className="text-muted">Course:</span>{" "}
+                <strong className="text-foreground">
+                  {activeCourseObj?.name ?? courseName}
+                </strong>
+              </div>
+              <div>
+                <span className="text-muted">Batch &amp; Timing:</span>{" "}
+                <strong className="text-foreground">
+                  {activeBatchObj
+                    ? `${activeBatchObj.name} (${activeBatchObj.timing})`
+                    : batchName}
+                </strong>
+              </div>
+              <div>
+                <span className="text-muted">Admission Date:</span>{" "}
+                <strong className="text-foreground">{admissionDate}</strong>
+              </div>
+              <div>
+                <span className="text-muted">Session:</span>{" "}
+                <strong className="text-foreground">
+                  {sessionFromDate || "—"} to {sessionToDate || "—"}
+                </strong>
+              </div>
+            </div>
+
+            <div className="bg-surface border-border space-y-1.5 rounded-lg border p-3 text-xs">
+              <div className="flex justify-between">
+                <span className="text-muted">Total Course Fee</span>
+                <span className="font-semibold tabular-nums">
+                  ₹{((activeCourseObj?.feePaise ?? 0) / 100).toFixed(2)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted">Course Admission Fee</span>
+                <span className="font-semibold tabular-nums">
+                  ₹
+                  {(
+                    (activeCourseObj?.admissionFeePaise ?? effectiveAdmissionFeePaise) /
+                    100
+                  ).toFixed(2)}
+                </span>
+              </div>
+              <div className="border-border flex justify-between border-t pt-1.5 text-sm font-bold">
+                <span>Final Amount to be Deducted</span>
+                <span className="text-primary tabular-nums">
+                  ₹{(effectiveAdmissionFeePaise / 100).toFixed(2)}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={loading}
+                onClick={() => setShowConfirmModal(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                loading={loading}
+                onClick={() => void executeAdmission()}
+              >
+                Confirm Admission &amp; Deduct ₹
+                {(effectiveAdmissionFeePaise / 100).toFixed(2)}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </Card>
   );
 }

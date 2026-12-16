@@ -109,7 +109,7 @@ export function DirectMarksheetEntry({
 }: {
   students: StudentOption[];
   courses?: CourseRecord[];
-  defaultStudentId?: string;
+  defaultStudentId?: string | undefined;
 }) {
   const router = useRouter();
   const [studentId, setStudentId] = React.useState(

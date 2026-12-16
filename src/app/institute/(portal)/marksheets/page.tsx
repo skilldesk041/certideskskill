@@ -17,7 +17,11 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function InstituteMarksheetsPage() {
+export default async function InstituteMarksheetsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ studentId?: string }>;
+}) {
   const user = await getInstitutePortalSessionUser();
   if (!user) {
     redirect("/institute/login");
@@ -25,6 +29,8 @@ export default async function InstituteMarksheetsPage() {
   if (!hasStaffPermission(user, "exams:read")) {
     redirect("/institute/dashboard");
   }
+
+  const { studentId } = await searchParams;
 
   const [institute, examData, students, courses] = await Promise.all([
     resolveAuthorizedInstitute(user),
@@ -61,6 +67,7 @@ export default async function InstituteMarksheetsPage() {
           courseName: s.courseName,
         }))}
         courses={courses}
+        defaultStudentId={studentId}
       />
 
       {examData.marksheets.length === 0 ? (

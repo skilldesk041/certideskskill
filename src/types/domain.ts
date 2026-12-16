@@ -8,6 +8,7 @@ export type SpendOrderPolicy = "bonus_first" | "paid_first";
 export interface InstitutePricingConfig {
   admissionFeePaise: number;
   profileUpdateFeePaise: number;
+  chargeForStudentEditing?: boolean | undefined;
   certificateFeePaise: number;
 }
 

@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { getInstitutePortalSessionUser } from "@/lib/security/session";
 import { resolveAuthorizedInstitute } from "@/lib/security/tenant";
 import { getInstituteStudentById } from "@/services/student.service";
+import { listBatches, listCourses } from "@/services/academic.service";
 import { Badge } from "@/components/ui/badge";
 import { StudentDetailClient } from "@/features/students/components/student-detail-client";
 
@@ -33,6 +34,11 @@ export default async function EditInstituteStudentPage({
     notFound();
   }
 
+  const [courses, batches] = await Promise.all([
+    listCourses(user).catch(() => []),
+    listBatches(user).catch(() => []),
+  ]);
+
   return (
     <div className="space-y-6">
       <div className="border-border border-b pb-4">
@@ -54,6 +60,12 @@ export default async function EditInstituteStudentPage({
       <StudentDetailClient
         initialStudent={student}
         profileUpdateFeePaise={institute.pricing.profileUpdateFeePaise}
+        chargeForStudentEditing={
+          institute.pricing.chargeForStudentEditing ??
+          institute.pricing.profileUpdateFeePaise > 0
+        }
+        courses={courses}
+        batches={batches}
       />
     </div>
   );

@@ -23,6 +23,9 @@ export function PricingClient({
   const [profileUpdateFeeRupees, setProfileUpdateFeeRupees] = React.useState(
     String(initialCurrent.profileUpdateFeePaise / 100)
   );
+  const [chargeForStudentEditing, setChargeForStudentEditing] = React.useState(
+    initialCurrent.chargeForStudentEditing ?? initialCurrent.profileUpdateFeePaise > 0
+  );
   const [certificateFeeRupees, setCertificateFeeRupees] = React.useState(
     String(initialCurrent.certificateFeePaise / 100)
   );
@@ -44,6 +47,7 @@ export function PricingClient({
         body: JSON.stringify({
           admissionFeeRupees: Number(admissionFeeRupees),
           profileUpdateFeeRupees: Number(profileUpdateFeeRupees),
+          chargeForStudentEditing,
           certificateFeeRupees: Number(certificateFeeRupees),
           effectiveDate,
         }),
@@ -106,14 +110,44 @@ export function PricingClient({
               onChange={(e) => setAdmissionFeeRupees(e.target.value)}
               required
             />
-            <Input
-              label="Chargeable Profile Update Fee (₹)"
-              type="number"
-              min="0"
-              value={profileUpdateFeeRupees}
-              onChange={(e) => setProfileUpdateFeeRupees(e.target.value)}
-              required
-            />
+            <div className="border-border space-y-3 rounded-lg border p-3">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-foreground text-xs font-semibold">
+                    Charge for Student Editing
+                  </p>
+                  <p className="text-muted text-[11px]">
+                    When OFF, student profile &amp; course editing is free for all
+                    institutes.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={chargeForStudentEditing}
+                  onClick={() => setChargeForStudentEditing((prev) => !prev)}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+                    chargeForStudentEditing ? "bg-primary" : "bg-slate-300"
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+                      chargeForStudentEditing ? "translate-x-5" : "translate-x-0"
+                    }`}
+                  />
+                </button>
+              </div>
+              {chargeForStudentEditing && (
+                <Input
+                  label="Student Edit Charge Amount (₹)"
+                  type="number"
+                  min="0"
+                  value={profileUpdateFeeRupees}
+                  onChange={(e) => setProfileUpdateFeeRupees(e.target.value)}
+                  required
+                />
+              )}
+            </div>
             <Input
               label="Certificate Generation Fee (₹)"
               type="number"

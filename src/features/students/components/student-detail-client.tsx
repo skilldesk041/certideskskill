@@ -20,21 +20,33 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import type { BatchRecord, CourseRecord } from "@/types/academic";
 import type { StudentRecord } from "@/types/domain";
 
 export function StudentDetailClient({
   initialStudent,
   profileUpdateFeePaise,
+  chargeForStudentEditing = profileUpdateFeePaise > 0,
+  courses = [],
+  batches = [],
 }: {
   initialStudent: StudentRecord;
   profileUpdateFeePaise: number;
+  chargeForStudentEditing?: boolean;
+  courses?: CourseRecord[];
+  batches?: BatchRecord[];
 }) {
   const router = useRouter();
   const [student, setStudent] = React.useState(initialStudent);
   const [fullName, setFullName] = React.useState(initialStudent.fullName);
   const [phone, setPhone] = React.useState(initialStudent.phone);
+  const activeCourses = courses.filter((c) => c.status === "active");
+  const activeBatches = batches.filter((b) => b.status === "active");
+  const [courseId, setCourseId] = React.useState(initialStudent.courseId ?? "");
+  const [batchId, setBatchId] = React.useState(initialStudent.batchId ?? "");
   const [courseName, setCourseName] = React.useState(initialStudent.courseName);
   const [batchName, setBatchName] = React.useState(initialStudent.batchName);
+  const [showEditChargeConfirm, setShowEditChargeConfirm] = React.useState(false);
   const [guardianName, setGuardianName] = React.useState(
     initialStudent.guardianName ?? ""
   );
@@ -73,8 +85,23 @@ export function StudentDetailClient({
   const [msgBody, setMsgBody] = React.useState("");
   const [sendingMsg, setSendingMsg] = React.useState(false);
 
-  const handleUpdate = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const filteredBatches = React.useMemo(() => {
+    if (!courseId) return activeBatches;
+    const matched = activeBatches.filter((b) => b.courseId === courseId);
+    return matched.length > 0 ? matched : activeBatches;
+  }, [activeBatches, courseId]);
+
+  const hasChargeableChanges =
+    fullName.trim() !== student.fullName.trim() ||
+    phone.trim() !== student.phone.trim() ||
+    courseName.trim() !== student.courseName.trim() ||
+    batchName.trim() !== student.batchName.trim() ||
+    guardianName.trim() !== (student.guardianName ?? "").trim() ||
+    address.trim() !== (student.address ?? "").trim();
+
+  const effectiveEditFeePaise = chargeForStudentEditing ? profileUpdateFeePaise : 0;
+
+  const executeUpdate = async (confirmCharge: boolean) => {
     setLoading(true);
     setError(null);
     setMessage(null);
@@ -85,6 +112,8 @@ export function StudentDetailClient({
         body: JSON.stringify({
           fullName,
           phone,
+          courseId: courseId || undefined,
+          batchId: batchId || undefined,
           courseName,
           batchName,
           guardianName: guardianName || undefined,
@@ -98,6 +127,7 @@ export function StudentDetailClient({
           idProofType: idProofType || undefined,
           idProofNumber: idProofNumber || undefined,
           address: address || undefined,
+          confirmCharge,
         }),
       });
       const json = (await res.json()) as {
@@ -110,11 +140,21 @@ export function StudentDetailClient({
         return;
       }
       setStudent(json.data.student);
+      setShowEditChargeConfirm(false);
       setMessage("Student profile updated successfully.");
       router.refresh();
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleUpdate = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (effectiveEditFeePaise > 0 && hasChargeableChanges) {
+      setShowEditChargeConfirm(true);
+      return;
+    }
+    await executeUpdate(false);
   };
 
   const runAction = async (action: "activate" | "disable" | "reset_password") => {
@@ -374,23 +414,109 @@ export function StudentDetailClient({
                 />
               </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Input
-                  label="Course Name"
-                  value={courseName}
-                  onChange={(e) => setCourseName(e.target.value)}
-                  required
-                />
-                <Input
-                  label="Batch Name"
-                  value={batchName}
-                  onChange={(e) => setBatchName(e.target.value)}
-                  required
-                />
+                {activeCourses.length > 0 ? (
+                  <>
+                    <Select
+                      label="Course"
+                      value={courseId}
+                      onChange={(e) => {
+                        const nextId = e.target.value;
+                        setCourseId(nextId);
+                        const c = activeCourses.find((item) => item.id === nextId);
+                        if (c) setCourseName(c.name);
+                        const nextBatches = activeBatches.filter(
+                          (b) => b.courseId === nextId
+                        );
+                        const firstBatch = nextBatches[0] ?? activeBatches[0];
+                        if (firstBatch) {
+                          setBatchId(firstBatch.id);
+                          setBatchName(firstBatch.name);
+                        }
+                      }}
+                      options={[
+                        ...(courseId ? [] : [{ label: courseName, value: "" }]),
+                        ...activeCourses.map((c) => ({
+                          label: `${c.name} (${c.code})`,
+                          value: c.id,
+                        })),
+                      ]}
+                    />
+                    <Select
+                      label="Batch & Timing"
+                      value={batchId}
+                      onChange={(e) => {
+                        const nextBatchId = e.target.value;
+                        setBatchId(nextBatchId);
+                        const b = activeBatches.find((item) => item.id === nextBatchId);
+                        if (b) setBatchName(b.name);
+                      }}
+                      options={[
+                        ...(batchId ? [] : [{ label: batchName, value: "" }]),
+                        ...filteredBatches.map((b) => ({
+                          label: `${b.name} (${b.timing})`,
+                          value: b.id,
+                        })),
+                      ]}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <Input
+                      label="Course Name"
+                      value={courseName}
+                      onChange={(e) => setCourseName(e.target.value)}
+                      required
+                    />
+                    <Input
+                      label="Batch Name"
+                      value={batchName}
+                      onChange={(e) => setBatchName(e.target.value)}
+                      required
+                    />
+                  </>
+                )}
               </div>
               <Button type="submit" loading={loading}>
-                Update Profile (₹{(profileUpdateFeePaise / 100).toFixed(2)})
+                {effectiveEditFeePaise > 0 && hasChargeableChanges
+                  ? `Update Profile (₹${(effectiveEditFeePaise / 100).toFixed(2)})`
+                  : "Save Changes (Free)"}
               </Button>
             </form>
+
+            {showEditChargeConfirm && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                <div className="border-border bg-card w-full max-w-md space-y-4 rounded-xl border p-6 shadow-xl">
+                  <h3 className="text-foreground text-base font-bold">
+                    Confirm Student Profile Edit Charge
+                  </h3>
+                  <p className="text-muted text-xs">
+                    Updating core student details incurs an edit charge of{" "}
+                    <strong className="text-foreground">
+                      ₹{(effectiveEditFeePaise / 100).toFixed(2)}
+                    </strong>{" "}
+                    from your institute wallet. Existing fees, attendance, marks, and
+                    issued documents will remain preserved.
+                  </p>
+                  <div className="flex justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={loading}
+                      onClick={() => setShowEditChargeConfirm(false)}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="button"
+                      loading={loading}
+                      onClick={() => void executeUpdate(true)}
+                    >
+                      Confirm &amp; Deduct ₹{(effectiveEditFeePaise / 100).toFixed(2)}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
 

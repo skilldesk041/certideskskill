@@ -124,7 +124,7 @@ export async function GET(
         items.push({
           template,
           placeholders,
-          verifyUrl: `${baseUrl}/verify/${cert.verificationId}`,
+          verifyUrl: `${baseUrl}/verify/certificate/${encodeURIComponent(cert.verificationId)}`,
         });
       }
 
@@ -163,7 +163,7 @@ export async function GET(
 
     const template = await getActiveCertificateTemplate();
     const placeholders = await buildPlaceholdersForCert(cert, db);
-    const verifyUrl = `${baseUrl}/verify/${cert.verificationId}`;
+    const verifyUrl = `${baseUrl}/verify/certificate/${encodeURIComponent(cert.verificationId)}`;
 
     const validation = validateCertificateBeforeExport({
       template,

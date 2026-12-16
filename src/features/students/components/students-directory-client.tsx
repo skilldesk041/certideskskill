@@ -195,33 +195,33 @@ export function StudentsDirectoryClient({
                         View
                       </Link>
                       {(stu as { marksheetId?: string | null }).marksheetId ? (
-                        <Link
+                        <a
                           href={`/api/institute/marksheets/${(stu as { marksheetId?: string }).marksheetId}/pdf`}
-                          target="_blank"
-                          className="inline-flex h-8 items-center justify-center rounded-lg bg-emerald-600 px-3 text-xs font-medium text-white transition hover:bg-emerald-700"
+                          download
+                          className="bg-primary text-primary-foreground inline-flex h-8 items-center justify-center rounded-lg px-3 text-xs font-medium transition hover:opacity-90"
                         >
                           Marksheet
-                        </Link>
+                        </a>
                       ) : (
                         <Link
                           href={`/institute/marksheets?studentId=${encodeURIComponent(stu.id)}`}
-                          className="bg-primary text-primary-foreground inline-flex h-8 items-center justify-center rounded-lg px-3 text-xs font-medium transition hover:opacity-90"
+                          className="inline-flex h-8 items-center justify-center rounded-lg bg-slate-200 px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-300"
                         >
                           Marksheet
                         </Link>
                       )}
                       {(stu as { certificateId?: string | null }).certificateId ? (
-                        <Link
-                          href={`/api/institute/certificates/${(stu as { certificateId?: string }).certificateId}/pdf?format=html`}
-                          target="_blank"
-                          className="inline-flex h-8 items-center justify-center rounded-lg bg-emerald-600 px-3 text-xs font-medium text-white transition hover:bg-emerald-700"
+                        <a
+                          href={`/api/institute/certificates/${(stu as { certificateId?: string }).certificateId}/pdf`}
+                          download
+                          className="bg-primary text-primary-foreground inline-flex h-8 items-center justify-center rounded-lg px-3 text-xs font-medium transition hover:opacity-90"
                         >
                           Certificate
-                        </Link>
+                        </a>
                       ) : (
                         <Link
                           href={`/institute/certificates?studentId=${encodeURIComponent(stu.id)}`}
-                          className="bg-primary text-primary-foreground inline-flex h-8 items-center justify-center rounded-lg px-3 text-xs font-medium transition hover:opacity-90"
+                          className="inline-flex h-8 items-center justify-center rounded-lg bg-slate-200 px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-300"
                         >
                           Certificate
                         </Link>
