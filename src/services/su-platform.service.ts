@@ -20,6 +20,10 @@ export interface PlatformPricingConfig {
   profileUpdateFeePaise: number;
   chargeForStudentEditing?: boolean | undefined;
   certificateFeePaise: number;
+  earlyCertificateChargeEnabled?: boolean | undefined;
+  earlyCertificateChargePaise?: number | undefined;
+  earlyCertificateDisabledPolicy?: "block" | "free" | undefined;
+  activationTokenExpiryHours?: number | undefined;
   effectiveDate: string;
   updatedAt: string;
   updatedByUid: string;
@@ -31,6 +35,10 @@ export interface PricingHistoryRecord {
   profileUpdateFeePaise: number;
   chargeForStudentEditing?: boolean | undefined;
   certificateFeePaise: number;
+  earlyCertificateChargeEnabled?: boolean | undefined;
+  earlyCertificateChargePaise?: number | undefined;
+  earlyCertificateDisabledPolicy?: "block" | "free" | undefined;
+  activationTokenExpiryHours?: number | undefined;
   effectiveDate: string;
   actorUid: string;
   createdAt: string;
@@ -213,6 +221,10 @@ export async function updateCentralPricingConfig(
     profileUpdateFeeRupees: number;
     chargeForStudentEditing?: boolean | undefined;
     certificateFeeRupees: number;
+    earlyCertificateChargeEnabled?: boolean | undefined;
+    earlyCertificateChargeRupees?: number | undefined;
+    earlyCertificateDisabledPolicy?: "block" | "free" | undefined;
+    activationTokenExpiryHours?: number | undefined;
     effectiveDate: string;
   }
 ): Promise<PlatformPricingConfig> {
@@ -222,6 +234,15 @@ export async function updateCentralPricingConfig(
 
   const chargeForStudentEditing =
     input.chargeForStudentEditing ?? input.profileUpdateFeeRupees > 0;
+  const earlyCertificateChargeEnabled = input.earlyCertificateChargeEnabled ?? true;
+  const earlyCertificateChargePaise = Math.round(
+    (input.earlyCertificateChargeRupees ?? 1000) * 100
+  );
+  const earlyCertificateDisabledPolicy = input.earlyCertificateDisabledPolicy ?? "free";
+  const activationTokenExpiryHours = Math.max(
+    1,
+    Math.min(168, Math.round(input.activationTokenExpiryHours ?? 24))
+  );
 
   const record: PlatformPricingConfig = {
     id: "pricing",
@@ -229,6 +250,10 @@ export async function updateCentralPricingConfig(
     profileUpdateFeePaise: Math.round(input.profileUpdateFeeRupees * 100),
     chargeForStudentEditing,
     certificateFeePaise: Math.round(input.certificateFeeRupees * 100),
+    earlyCertificateChargeEnabled,
+    earlyCertificateChargePaise,
+    earlyCertificateDisabledPolicy,
+    activationTokenExpiryHours,
     effectiveDate: input.effectiveDate,
     updatedAt: now,
     updatedByUid: actor.uid,
@@ -243,6 +268,10 @@ export async function updateCentralPricingConfig(
     profileUpdateFeePaise: record.profileUpdateFeePaise,
     chargeForStudentEditing,
     certificateFeePaise: record.certificateFeePaise,
+    earlyCertificateChargeEnabled,
+    earlyCertificateChargePaise,
+    earlyCertificateDisabledPolicy,
+    activationTokenExpiryHours,
     effectiveDate: record.effectiveDate,
     actorUid: actor.uid,
     createdAt: now,
@@ -262,6 +291,10 @@ export async function updateCentralPricingConfig(
           "pricing.profileUpdateFeePaise": record.profileUpdateFeePaise,
           "pricing.chargeForStudentEditing": chargeForStudentEditing,
           "pricing.certificateFeePaise": record.certificateFeePaise,
+          "pricing.earlyCertificateChargeEnabled": earlyCertificateChargeEnabled,
+          "pricing.earlyCertificateChargePaise": earlyCertificateChargePaise,
+          "pricing.earlyCertificateDisabledPolicy": earlyCertificateDisabledPolicy,
+          "pricing.activationTokenExpiryHours": activationTokenExpiryHours,
           updatedAt: now,
         });
       }

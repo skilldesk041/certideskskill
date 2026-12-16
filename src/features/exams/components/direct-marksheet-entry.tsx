@@ -9,7 +9,11 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { normalizeMarksInput, validateSubjectMarksEntry } from "@/lib/utils/marks";
+import {
+  allocateMarksByTargetPercentage,
+  normalizeMarksInput,
+  validateSubjectMarksEntry,
+} from "@/lib/utils/marks";
 import type { CourseRecord } from "@/types/academic";
 
 interface StudentOption {
@@ -18,6 +22,7 @@ interface StudentOption {
   studentCode: string;
   courseId?: string | null;
   courseName: string;
+  certificateIssued?: boolean;
 }
 
 interface SubjectRow {
@@ -116,6 +121,7 @@ export function DirectMarksheetEntry({
     defaultStudentId || students[0]?.id || ""
   );
   const [examTitle, setExamTitle] = React.useState("");
+  const [targetPct, setTargetPct] = React.useState("");
   const findCourseForStudent = (student: StudentOption | undefined) => {
     if (!student) return undefined;
     if (student.courseId) {
@@ -150,7 +156,38 @@ export function DirectMarksheetEntry({
     text: string;
   } | null>(null);
 
-  const selectedStudentRef = selectedStudent;
+  const handleAutoAllocate = () => {
+    setFeedback(null);
+    const pct = Number(targetPct);
+    if (!targetPct.trim() || Number.isNaN(pct)) {
+      setFeedback({
+        type: "error",
+        text: "Enter a valid Target Percentage (e.g. 91).",
+      });
+      return;
+    }
+    const hasManualEntries = rows.some(
+      (r) => r.theoryObtained.trim() !== "" || r.labObtained.trim() !== ""
+    );
+    if (
+      hasManualEntries &&
+      !window.confirm(
+        "Some marks are already entered. Replace them with auto-calculated marks?"
+      )
+    ) {
+      return;
+    }
+    const allocated = allocateMarksByTargetPercentage(rows, pct);
+    if (!allocated.ok) {
+      setFeedback({ type: "error", text: allocated.error });
+      return;
+    }
+    setRows(allocated.rows);
+    setFeedback({
+      type: "success",
+      text: `Auto-allocated ${allocated.totalObtained}/${allocated.totalMax} (${allocated.actualPercentage}%). Review and click Add Marksheet to issue.`,
+    });
+  };
 
   const summary = React.useMemo(() => {
     let totalMax = 0;
@@ -227,7 +264,7 @@ export function DirectMarksheetEntry({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           studentId,
-          examTitle: examTitle.trim() || selectedStudentRef?.courseName || "Final Exam",
+          examTitle: examTitle.trim() || selectedStudent?.courseName || "Final Exam",
           subjects: validatedSubjects,
         }),
       });
@@ -295,7 +332,7 @@ export function DirectMarksheetEntry({
               onChange={(e) => handleStudentChange(e.target.value)}
               options={students.map((s) => ({
                 value: s.id,
-                label: `${s.fullName} (${s.studentCode}) — ${s.courseName}`,
+                label: `${s.fullName} (${s.studentCode}) — ${s.courseName}${s.certificateIssued ? " [Cert Issued]" : ""}`,
               }))}
             />
             <Input
@@ -304,6 +341,30 @@ export function DirectMarksheetEntry({
               value={examTitle}
               onChange={(e) => setExamTitle(e.target.value)}
             />
+          </div>
+
+          <div className="bg-surface border-border flex flex-wrap items-end gap-2 rounded-lg border p-3">
+            <div className="w-44">
+              <Input
+                label="Auto Calculate by Target %"
+                type="number"
+                min={0}
+                max={100}
+                step="0.1"
+                placeholder="e.g. 91"
+                value={targetPct}
+                onChange={(e) => setTargetPct(e.target.value)}
+              />
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={rows.length === 0}
+              onClick={handleAutoAllocate}
+            >
+              Auto Calculate Marks
+            </Button>
           </div>
 
           <div className="border-border overflow-x-auto rounded-xl border">

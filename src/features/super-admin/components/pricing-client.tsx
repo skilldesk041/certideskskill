@@ -29,6 +29,18 @@ export function PricingClient({
   const [certificateFeeRupees, setCertificateFeeRupees] = React.useState(
     String(initialCurrent.certificateFeePaise / 100)
   );
+  const [earlyCertificateChargeEnabled, setEarlyCertificateChargeEnabled] =
+    React.useState(initialCurrent.earlyCertificateChargeEnabled ?? true);
+  const [earlyCertificateChargeRupees, setEarlyCertificateChargeRupees] = React.useState(
+    String((initialCurrent.earlyCertificateChargePaise ?? 100000) / 100)
+  );
+  const [earlyCertificateDisabledPolicy, setEarlyCertificateDisabledPolicy] =
+    React.useState<"block" | "free">(
+      initialCurrent.earlyCertificateDisabledPolicy ?? "free"
+    );
+  const [activationTokenExpiryHours, setActivationTokenExpiryHours] = React.useState(
+    String(initialCurrent.activationTokenExpiryHours ?? 24)
+  );
   const [effectiveDate, setEffectiveDate] = React.useState(initialCurrent.effectiveDate);
   const [history, setHistory] = React.useState(initialHistory);
   const [loading, setLoading] = React.useState(false);
@@ -49,6 +61,10 @@ export function PricingClient({
           profileUpdateFeeRupees: Number(profileUpdateFeeRupees),
           chargeForStudentEditing,
           certificateFeeRupees: Number(certificateFeeRupees),
+          earlyCertificateChargeEnabled,
+          earlyCertificateChargeRupees: Number(earlyCertificateChargeRupees),
+          earlyCertificateDisabledPolicy,
+          activationTokenExpiryHours: Number(activationTokenExpiryHours),
           effectiveDate,
         }),
       });
@@ -154,7 +170,73 @@ export function PricingClient({
               min="0"
               value={certificateFeeRupees}
               onChange={(e) => setCertificateFeeRupees(e.target.value)}
-              helperText="Default ₹0 (Included)."
+              helperText="Default ₹0 (Included after course completion)."
+              required
+            />
+            <div className="border-border space-y-3 rounded-lg border p-3">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-foreground text-xs font-semibold">
+                    Early Certificate Generation Charge
+                  </p>
+                  <p className="text-muted text-[11px]">
+                    Charge deducted when issuing a certificate before course completion
+                    countdown ends.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={earlyCertificateChargeEnabled}
+                  onClick={() => setEarlyCertificateChargeEnabled((prev) => !prev)}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+                    earlyCertificateChargeEnabled ? "bg-primary" : "bg-slate-300"
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+                      earlyCertificateChargeEnabled ? "translate-x-5" : "translate-x-0"
+                    }`}
+                  />
+                </button>
+              </div>
+              {earlyCertificateChargeEnabled ? (
+                <Input
+                  label="Early Certificate Charge Amount (₹)"
+                  type="number"
+                  min="0"
+                  value={earlyCertificateChargeRupees}
+                  onChange={(e) => setEarlyCertificateChargeRupees(e.target.value)}
+                  required
+                />
+              ) : (
+                <div>
+                  <label className="text-foreground block text-xs font-medium">
+                    When Early Charge is Disabled
+                  </label>
+                  <select
+                    value={earlyCertificateDisabledPolicy}
+                    onChange={(e) =>
+                      setEarlyCertificateDisabledPolicy(
+                        e.target.value as "block" | "free"
+                      )
+                    }
+                    className="border-border bg-background mt-1 w-full rounded-lg border px-3 py-2 text-xs"
+                  >
+                    <option value="free">Allow Early Issuance Free</option>
+                    <option value="block">Block Early Issuance</option>
+                  </select>
+                </div>
+              )}
+            </div>
+            <Input
+              label="Student Activation Link Expiry (Hours)"
+              type="number"
+              min="1"
+              max="168"
+              value={activationTokenExpiryHours}
+              onChange={(e) => setActivationTokenExpiryHours(e.target.value)}
+              helperText="Single-use student welcome link expiry (default 24 hours)."
               required
             />
             <Input

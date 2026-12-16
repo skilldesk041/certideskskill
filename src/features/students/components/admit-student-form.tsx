@@ -8,6 +8,10 @@ import { Select } from "@/components/ui/select";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import {
+  computeCourseEndDate,
+  parseCourseDurationMonths,
+} from "@/lib/utils/course-countdown";
 import { resolveAuthoritativeAdmissionChargePaise } from "@/lib/utils/pricing";
 import type { BatchRecord, CourseRecord } from "@/types/academic";
 
@@ -17,6 +21,7 @@ interface AdmittedCredentials {
   studentCode: string;
   loginEmail: string;
   temporaryPassword: string;
+  activationUrl?: string | null;
 }
 
 export function AdmitStudentForm({
@@ -86,6 +91,33 @@ export function AdmitStudentForm({
 
   const activeCourseObj = activeCourses.find((c) => c.id === selectedCourseId);
   const activeBatchObj = eligibleBatches.find((b) => b.id === effectiveBatchId);
+
+  const recalcSessionEndDate = (
+    nextCourse: CourseRecord | undefined,
+    nextFromDate: string
+  ) => {
+    if (!nextCourse || !nextFromDate) return;
+    const months = parseCourseDurationMonths(
+      nextCourse.durationMonths,
+      nextCourse.duration
+    );
+    if (!months) return;
+    const computed = computeCourseEndDate(nextFromDate, months);
+    if (computed) {
+      setSessionToDate(computed);
+    }
+  };
+
+  const handleCourseChange = (nextCourseId: string) => {
+    setSelectedCourseId(nextCourseId);
+    const nextCourse = activeCourses.find((c) => c.id === nextCourseId);
+    recalcSessionEndDate(nextCourse, sessionFromDate);
+  };
+
+  const handleSessionFromChange = (nextFromDate: string) => {
+    setSessionFromDate(nextFromDate);
+    recalcSessionEndDate(activeCourseObj, nextFromDate);
+  };
   const effectiveAdmissionFeePaise = resolveAuthoritativeAdmissionChargePaise(
     admissionFeePaise,
     activeCourseObj as
@@ -220,6 +252,7 @@ export function AdmitStudentForm({
                 studentCode: string;
                 loginEmail: string;
                 temporaryPassword: string;
+                activationUrl?: string | null;
               };
             };
           }
@@ -304,6 +337,16 @@ export function AdmitStudentForm({
                 {admitted.temporaryPassword}
               </span>
             </div>
+            {admitted.activationUrl && (
+              <div className="pt-1">
+                <span className="text-muted">One-Click Activation Link: </span>
+                <span className="text-primary font-semibold break-all">
+                  {typeof window !== "undefined"
+                    ? `${window.location.origin}${admitted.activationUrl}`
+                    : admitted.activationUrl}
+                </span>
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap gap-3">
@@ -311,13 +354,18 @@ export function AdmitStudentForm({
               variant="outline"
               leftIcon={<Copy className="h-4 w-4" aria-hidden="true" />}
               onClick={async () => {
+                const origin =
+                  typeof window !== "undefined" ? window.location.origin : "";
+                const linkLine = admitted.activationUrl
+                  ? `\nActivate & Set Password: ${origin}${admitted.activationUrl}`
+                  : "";
                 await navigator.clipboard.writeText(
-                  `Student ID: ${admitted.studentCode}\nPassword: ${admitted.temporaryPassword}`
+                  `Welcome ${admitted.fullName}!\nStudent ID: ${admitted.studentCode}${linkLine}`
                 );
                 setCopied(true);
               }}
             >
-              {copied ? "Copied!" : "Copy Credentials"}
+              {copied ? "Copied!" : "Copy Welcome Message"}
             </Button>
             <Link
               href={`/institute/students/${admitted.studentId}`}
@@ -444,7 +492,7 @@ export function AdmitStudentForm({
               label="Session: From Date"
               type="date"
               value={sessionFromDate}
-              onChange={(e) => setSessionFromDate(e.target.value)}
+              onChange={(e) => handleSessionFromChange(e.target.value)}
             />
             <Input
               label="Session: To Date"
@@ -532,7 +580,7 @@ export function AdmitStudentForm({
               <Select
                 label="Course *"
                 value={selectedCourseId}
-                onChange={(e) => setSelectedCourseId(e.target.value)}
+                onChange={(e) => handleCourseChange(e.target.value)}
                 options={activeCourses.map((c) => ({
                   label: `${c.name} (${c.code})`,
                   value: c.id,

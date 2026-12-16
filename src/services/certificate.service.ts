@@ -6,10 +6,11 @@ import { institutesCollection, studentsCollection } from "@/lib/firebase/firesto
 import { hasStaffPermission } from "@/lib/security/permissions";
 import { AuthError } from "@/lib/security/session";
 import { resolveAuthorizedInstitute } from "@/lib/security/tenant";
-import { generateId } from "@/lib/utils/ids";
+import { generateId, generateVerificationId } from "@/lib/utils/ids";
+import { computeCourseCountdown } from "@/lib/utils/course-countdown";
 import { applyWalletDebitInTransaction } from "./wallet.service";
 import { recordAuditLog } from "./audit.service";
-import { assertCertificateEligibility } from "./certificate-eligibility.service";
+import { getEffectivePlatformPricing } from "./su-platform.service";
 import type { SessionUser } from "@/types/auth";
 import type { CertificateRecord } from "@/types/academic";
 
@@ -39,7 +40,9 @@ export async function issueCertificate(
     studentId: string;
     templateId: "classic" | "modern" | "merit";
     grade: string;
-    overrideReason?: string;
+    overrideReason?: string | undefined;
+    confirmEarlyCharge?: boolean | undefined;
+    idempotencyKey?: string | undefined;
   }
 ): Promise<CertificateRecord> {
   if (!hasStaffPermission(actor, "certificates:issue")) {
@@ -48,22 +51,75 @@ export async function issueCertificate(
   const institute = await resolveAuthorizedInstitute(actor);
   const db = getAdminFirestore();
 
-  const studentSnap = await studentsCollection().doc(input.studentId).get();
+  const [studentSnap, existingCertSnap, platformPricing] = await Promise.all([
+    studentsCollection().doc(input.studentId).get(),
+    certificatesCol()
+      .where("instituteId", "==", institute.id)
+      .where("studentId", "==", input.studentId)
+      .get(),
+    getEffectivePlatformPricing().catch(() => null),
+  ]);
+
   const student = studentSnap.data();
   if (!studentSnap.exists || !student || student.instituteId !== institute.id) {
     throw new AuthError(404, "STUDENT_NOT_FOUND", "Student not found.");
   }
 
-  await assertCertificateEligibility(institute.id, student, {
-    overrideReason: input.overrideReason,
-    actor,
-  });
+  const existingIssued = existingCertSnap.docs
+    .map((d) => d.data())
+    .find((c) => c.status === "issued");
+  if (existingIssued) {
+    if (input.idempotencyKey) {
+      return existingIssued;
+    }
+    throw new AuthError(
+      409,
+      "DUPLICATE_CERTIFICATE",
+      `Certificate ${existingIssued.certificateNumber} is already issued for this student.`
+    );
+  }
+
+  const countdown = computeCourseCountdown(student);
+  const isEarlyIssuance = countdown.hasValidEndDate && !countdown.isCompleted;
+
+  const earlyEnabled =
+    platformPricing?.earlyCertificateChargeEnabled ??
+    institute.pricing.earlyCertificateChargeEnabled ??
+    true;
+  const earlyChargePaise =
+    platformPricing?.earlyCertificateChargePaise ??
+    institute.pricing.earlyCertificateChargePaise ??
+    100000;
+  const disabledPolicy =
+    platformPricing?.earlyCertificateDisabledPolicy ??
+    institute.pricing.earlyCertificateDisabledPolicy ??
+    "free";
+
+  let applicableFeePaise = institute.pricing.certificateFeePaise;
+
+  if (isEarlyIssuance) {
+    if (!earlyEnabled && disabledPolicy === "block") {
+      throw new AuthError(
+        403,
+        "EARLY_ISSUANCE_BLOCKED",
+        `Early certificate issuance is blocked until course completion (${countdown.endDate}).`
+      );
+    }
+    applicableFeePaise = earlyEnabled ? Math.max(0, earlyChargePaise) : 0;
+    if (applicableFeePaise > 0 && !input.confirmEarlyCharge) {
+      throw new AuthError(
+        409,
+        "EARLY_CHARGE_CONFIRMATION_REQUIRED",
+        `Course ends on ${countdown.endDate}. Early issuance incurs ₹${(applicableFeePaise / 100).toFixed(2)}.`
+      );
+    }
+  }
 
   const certId = generateId("CRT");
   const year = new Date().getUTCFullYear();
   const serial = randomBytes(3).toString("hex").toUpperCase();
   const certificateNumber = `CERT-${year}-${serial}`;
-  const verificationId = `VER-${randomBytes(4).toString("hex").toUpperCase()}`;
+  const verificationId = generateVerificationId("VER");
   const now = new Date().toISOString();
 
   const record: CertificateRecord = {
@@ -93,15 +149,22 @@ export async function issueCertificate(
       throw new AuthError(423, "INSTITUTE_SUSPENDED", "Institute is not active.");
     }
 
-    const certFeePaise = latestInst.pricing.certificateFeePaise;
-    if (certFeePaise > 0) {
-      applyWalletDebitInTransaction(tx, latestInst.walletBalancePaise, {
+    if (applicableFeePaise > 0) {
+      applyWalletDebitInTransaction(tx, latestInst, {
         instituteId: institute.id,
-        amountPaise: certFeePaise,
-        reason: "manual_adjustment",
+        amountPaise: applicableFeePaise,
+        reason: isEarlyIssuance ? "early_certificate_issue" : "certificate_issue",
+        ledgerType: "certificate_debit",
         referenceId: certId,
         actorUid: actor.uid,
-        note: `Certificate issuance fee (${certificateNumber})`,
+        note: isEarlyIssuance
+          ? `Early certificate issuance (${certificateNumber}) for ${student.studentCode}`
+          : `Certificate issuance (${certificateNumber}) for ${student.studentCode}`,
+        metadata: {
+          studentId: student.id,
+          certificateId: certId,
+          earlyIssuance: isEarlyIssuance ? "true" : "false",
+        },
       });
     }
 

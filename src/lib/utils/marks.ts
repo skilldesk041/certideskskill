@@ -65,3 +65,103 @@ export function validateSubjectMarksEntry(params: {
 
   return { ok: true, theoryObtained: tVal, labObtained: lVal };
 }
+
+export interface AutoAllocatedSubjectMarks {
+  subjectName: string;
+  theoryMax: number;
+  labMax: number;
+  theoryObtained: string;
+  labObtained: string;
+}
+
+/**
+ * Deterministically allocates subject-wise Theory & Practical marks to match
+ * `targetPercentage` (within <= 1 percentage point) without exceeding any max limit.
+ */
+export function allocateMarksByTargetPercentage(
+  subjects: { subjectName: string; theoryMax: number; labMax: number }[],
+  targetPercentage: number
+):
+  | {
+      ok: true;
+      rows: AutoAllocatedSubjectMarks[];
+      totalObtained: number;
+      totalMax: number;
+      actualPercentage: number;
+    }
+  | { ok: false; error: string } {
+  if (
+    !Number.isFinite(targetPercentage) ||
+    targetPercentage < 0 ||
+    targetPercentage > 100
+  ) {
+    return { ok: false, error: "Target percentage must be between 0 and 100." };
+  }
+  if (subjects.length === 0) {
+    return { ok: false, error: "No subjects available for marks allocation." };
+  }
+
+  const totalMax = subjects.reduce((sum, s) => sum + s.theoryMax + s.labMax, 0);
+  if (totalMax <= 0) {
+    return { ok: false, error: "Total maximum marks must be greater than 0." };
+  }
+
+  const targetTotal = Math.round((targetPercentage / 100) * totalMax);
+  const ratio = targetTotal / totalMax;
+
+  const theoryVals = subjects.map((s) =>
+    Math.min(s.theoryMax, Math.max(0, Math.round(s.theoryMax * ratio)))
+  );
+  const labVals = subjects.map((s) =>
+    Math.min(s.labMax, Math.max(0, Math.round(s.labMax * ratio)))
+  );
+
+  let currentTotal =
+    theoryVals.reduce((a, b) => a + b, 0) + labVals.reduce((a, b) => a + b, 0);
+
+  let guard = 0;
+  while (currentTotal !== targetTotal && guard < totalMax * 2) {
+    guard += 1;
+    let changed = false;
+    for (let i = 0; i < subjects.length && currentTotal !== targetTotal; i++) {
+      const sub = subjects[i]!;
+      if (currentTotal < targetTotal) {
+        if ((theoryVals[i] ?? 0) < sub.theoryMax) {
+          theoryVals[i] = (theoryVals[i] ?? 0) + 1;
+          currentTotal += 1;
+          changed = true;
+        } else if ((labVals[i] ?? 0) < sub.labMax) {
+          labVals[i] = (labVals[i] ?? 0) + 1;
+          currentTotal += 1;
+          changed = true;
+        }
+      } else {
+        if ((theoryVals[i] ?? 0) > 0) {
+          theoryVals[i] = (theoryVals[i] ?? 0) - 1;
+          currentTotal -= 1;
+          changed = true;
+        } else if ((labVals[i] ?? 0) > 0) {
+          labVals[i] = (labVals[i] ?? 0) - 1;
+          currentTotal -= 1;
+          changed = true;
+        }
+      }
+    }
+    if (!changed) break;
+  }
+
+  const actualPercentage = Math.round((currentTotal / totalMax) * 10000) / 100;
+  return {
+    ok: true,
+    rows: subjects.map((s, idx) => ({
+      subjectName: s.subjectName,
+      theoryMax: s.theoryMax,
+      labMax: s.labMax,
+      theoryObtained: String(theoryVals[idx] ?? 0),
+      labObtained: String(labVals[idx] ?? 0),
+    })),
+    totalObtained: currentTotal,
+    totalMax,
+    actualPercentage,
+  };
+}

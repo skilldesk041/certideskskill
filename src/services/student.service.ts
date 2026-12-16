@@ -232,6 +232,7 @@ export async function admitStudent(
     studentCode: string;
     loginEmail: string;
     temporaryPassword: string;
+    activationUrl?: string | null;
   } | null;
   walletBalancePaise: number;
   alreadyProcessed?: boolean;
@@ -530,12 +531,38 @@ export async function admitStudent(
       ctaHref: "/student/fees",
     }).catch(() => undefined);
 
+    if (
+      input.sessionFromDate &&
+      input.sessionToDate &&
+      input.sessionToDate <= input.sessionFromDate
+    ) {
+      throw new AuthError(
+        400,
+        "INVALID_SESSION_DATES",
+        "Session To Date must be after Session From Date."
+      );
+    }
+
+    const { createStudentActivationToken } = await import("./student-activation.service");
+    const activationTokenRes = await createStudentActivationToken({
+      studentId,
+      instituteId: institute.id,
+      authUid: createdUid,
+      studentCode,
+      studentName: input.fullName.trim(),
+      expiryHours: institute.pricing.activationTokenExpiryHours ?? 24,
+    }).catch(() => null);
+    const activationUrl = activationTokenRes
+      ? `/student/activate?token=${encodeURIComponent(activationTokenRes.rawToken)}`
+      : null;
+
     return {
       student: studentRecord,
       credentials: {
         studentCode,
         loginEmail: normalizedEmail,
         temporaryPassword,
+        activationUrl,
       },
       walletBalancePaise: debitTx.balanceAfterPaise,
     };

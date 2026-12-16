@@ -10,6 +10,10 @@ export interface InstitutePricingConfig {
   profileUpdateFeePaise: number;
   chargeForStudentEditing?: boolean | undefined;
   certificateFeePaise: number;
+  earlyCertificateChargeEnabled?: boolean | undefined;
+  earlyCertificateChargePaise?: number | undefined;
+  earlyCertificateDisabledPolicy?: "block" | "free" | undefined;
+  activationTokenExpiryHours?: number | undefined;
 }
 
 export interface InstituteWalletSummary {
@@ -110,6 +114,7 @@ export type WalletLedgerType =
   | "promotional_bonus"
   | "admission_debit"
   | "profile_edit_debit"
+  | "certificate_debit"
   | "administrative_credit"
   | "administrative_debit"
   | "refund_credit"
@@ -121,6 +126,8 @@ export type WalletTransactionReason =
   | "promotional_bonus"
   | "student_admission"
   | "student_profile_update"
+  | "certificate_issue"
+  | "early_certificate_issue"
   | "manual_adjustment"
   | "payment_refund"
   | "promotional_expiry";

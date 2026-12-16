@@ -104,65 +104,85 @@ export function PublicVerificationView({
                     )}
                   </div>
 
-                  <div className="flex justify-between">
+                  <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between">
                     <span className="text-muted">Student Name</span>
-                    <span className="text-foreground font-semibold">
+                    <span className="text-foreground font-semibold break-words">
                       {record.studentName}
                     </span>
                   </div>
-                  <div className="flex justify-between">
+                  <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between">
                     <span className="text-muted">Enrollment / Student ID</span>
-                    <span className="font-mono text-xs font-medium">
+                    <span className="font-mono text-xs font-medium break-all">
                       {record.studentCode}
                     </span>
                   </div>
-                  <div className="flex justify-between">
+                  <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between">
                     <span className="text-muted">Course</span>
-                    <span className="text-foreground font-medium">
+                    <span className="text-foreground font-medium break-words">
                       {record.courseName}
                     </span>
                   </div>
                   {record.sessionLabel && (
-                    <div className="flex justify-between">
+                    <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between">
                       <span className="text-muted">Session</span>
                       <span className="text-foreground text-xs font-medium">
                         {record.sessionLabel}
                       </span>
                     </div>
                   )}
-                  <div className="flex justify-between">
+                  <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between">
                     <span className="text-muted">Issuing Institute</span>
-                    <span className="text-foreground font-medium">
+                    <span className="text-foreground font-medium break-words">
                       {record.instituteName}
                     </span>
                   </div>
-                  <div className="flex justify-between">
+                  <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between">
                     <span className="text-muted">Issue Date</span>
                     <span className="font-mono text-xs">
                       {record.issuedAt.slice(0, 10)}
                     </span>
                   </div>
-                  <div className="flex justify-between">
+                  <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between">
                     <span className="text-muted">Grade</span>
                     <span className="text-foreground font-semibold">{record.grade}</span>
                   </div>
 
                   {record.documentType === "marksheet" && (
                     <>
-                      <div className="flex justify-between">
+                      <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between">
                         <span className="text-muted">Examination</span>
-                        <span className="text-foreground font-medium">
+                        <span className="text-foreground font-medium break-words">
                           {record.examTitle}
                         </span>
                       </div>
-                      <div className="flex justify-between">
+                      <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between">
                         <span className="text-muted">Total &amp; Percentage</span>
                         <span className="text-foreground font-semibold tabular-nums">
                           {record.totalObtained} / {record.totalMax} ({record.percentage}
                           %) &bull; {record.result}
                         </span>
                       </div>
-                      <div className="border-border overflow-x-auto rounded-lg border bg-white">
+                      {/* Mobile stacked cards */}
+                      <div className="space-y-2 sm:hidden">
+                        {record.marks.map((m, idx) => (
+                          <div
+                            key={`mob-${m.subjectName}-${idx}`}
+                            className="border-border rounded-lg border bg-white p-2.5 text-xs"
+                          >
+                            <p className="font-semibold text-slate-800">
+                              {m.subjectName}
+                            </p>
+                            <div className="mt-1 flex justify-between text-slate-600">
+                              <span>Max: {m.maxMarks}</span>
+                              <span className="font-bold text-slate-900">
+                                Obtained: {m.obtainedMarks}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      {/* Desktop table */}
+                      <div className="border-border hidden overflow-x-auto rounded-lg border bg-white sm:block">
                         <table className="w-full text-left text-xs">
                           <thead className="bg-slate-50 text-[10px] text-slate-500 uppercase">
                             <tr>
