@@ -7,6 +7,7 @@ import {
 } from "@/services/template-studio.service";
 import { handleApiError, jsonError, jsonOk } from "@/lib/utils/api-response";
 import type { CertificatePresetKey, TemplateFontFamily } from "@/types/templates";
+import { validateCertificateBeforeExport } from "@/lib/pdf/certificate-validation";
 
 const saveSchema = z.object({
   id: z.string().optional(),
@@ -20,9 +21,12 @@ const saveSchema = z.object({
   accentColorHex: z.string().optional(),
   secondaryColorHex: z.string().optional(),
   showDoubleGoldBorder: z.boolean().optional(),
+  showPageBorder: z.boolean().optional(),
   showCornerDecorations: z.boolean().optional(),
   showGuillocheBg: z.boolean().optional(),
+  showSealWatermark: z.boolean().optional(),
   watermarkText: z.string().max(60).default(""),
+  watermarkOpacity: z.number().min(0).max(1).optional(),
   marginTopMm: z.number().min(0).max(50).optional(),
   marginRightMm: z.number().min(0).max(50).optional(),
   marginBottomMm: z.number().min(0).max(50).optional(),
@@ -65,6 +69,11 @@ const saveSchema = z.object({
       rotationDeg: z.number().min(-360).max(360).optional(),
       opacity: z.number().min(0).max(1).optional(),
       borderRadiusPx: z.number().min(0).max(500).optional(),
+      imageFit: z.enum(["contain", "cover", "fill"]).optional(),
+      imageZoom: z.number().finite().min(0.01).optional(),
+      showImageBorder: z.boolean().optional(),
+      imagePositionX: z.number().min(0).max(100).optional(),
+      imagePositionY: z.number().min(0).max(100).optional(),
     })
   ),
 });
@@ -103,8 +112,7 @@ export async function POST(request: NextRequest) {
 
     const sanitizedData = JSON.parse(JSON.stringify(parsed.data)) as typeof parsed.data;
     const { id, ...rest } = sanitizedData;
-    const saved = await saveCertificateTemplate(actor, {
-      ...(id ? { id } : {}),
+    const template = {
       ...rest,
       widthMm: rest.orientation === "landscape" ? 297 : 210,
       heightMm: rest.orientation === "landscape" ? 210 : 297,
@@ -112,6 +120,14 @@ export async function POST(request: NextRequest) {
         ...el,
         locked: el.locked ?? false,
       })),
+    };
+    if (template.status === "published") {
+      const { valid, errors } = validateCertificateBeforeExport({ template });
+      if (!valid) return jsonError(400, "PRINT_VALIDATION_FAILED", errors.join(" "));
+    }
+    const saved = await saveCertificateTemplate(actor, {
+      ...(id ? { id } : {}),
+      ...template,
     });
     return jsonOk({ template: saved }, 201);
   } catch (error) {

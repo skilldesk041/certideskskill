@@ -5,10 +5,9 @@ import type { CertificatePlaceholderValues } from "@/lib/pdf/certificate-placeho
 import type { CertificateTemplateRecord } from "@/types/templates";
 
 function findChromiumExecutable(): string | undefined {
-  const envPath = process.env.CHROMIUM_EXECUTABLE_PATH?.trim();
-  if (envPath && fs.existsSync(envPath)) return envPath;
-
   const candidates = [
+    process.env.CHROMIUM_EXECUTABLE_PATH?.trim(),
+    process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?.trim(),
     "/usr/bin/chromium",
     "/usr/bin/chromium-browser",
     "/usr/bin/google-chrome",
@@ -17,7 +16,7 @@ function findChromiumExecutable(): string | undefined {
     "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
     "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
   ];
-  return candidates.find((p) => fs.existsSync(p));
+  return candidates.find((p): p is string => Boolean(p && fs.existsSync(p)));
 }
 
 export async function renderCertificateChromiumPdfBuffer(params: {
@@ -32,7 +31,7 @@ export async function renderCertificateChromiumPdfBuffer(params: {
     "--disable-dev-shm-usage",
   ];
 
-  if (!executablePath) {
+  if (!executablePath && process.platform === "linux") {
     try {
       const sparticuz = (await import("@sparticuz/chromium")).default;
       executablePath = await sparticuz.executablePath();
@@ -48,7 +47,7 @@ export async function renderCertificateChromiumPdfBuffer(params: {
 
   const qrDataUrl = await QRCode.toDataURL(params.verifyUrl, {
     width: 480,
-    margin: 1,
+    margin: 4,
   });
   const html = buildCertificateDocumentHtml({
     template: params.template,
@@ -61,15 +60,19 @@ export async function renderCertificateChromiumPdfBuffer(params: {
     executablePath,
     headless: true,
     args: launchArgs,
+    timeout: 8000,
   });
 
   try {
     const page = await browser.newPage({
       viewport: { width: 1123, height: 794 },
     });
-    await page.setContent(html, { waitUntil: "networkidle", timeout: 20000 });
+    await page.setContent(html, { waitUntil: "load", timeout: 10000 });
     await page.evaluate(async () => {
-      await document.fonts.ready;
+      await Promise.race([
+        document.fonts.ready,
+        new Promise((resolve) => setTimeout(resolve, 4000)),
+      ]);
       const imgs = Array.from(document.querySelectorAll("img"));
       await Promise.all(
         imgs.map((img) =>
@@ -83,10 +86,9 @@ export async function renderCertificateChromiumPdfBuffer(params: {
       );
     });
 
-    const isLandscape = params.template.orientation !== "portrait";
     const pdfBuffer = await page.pdf({
-      width: isLandscape ? "297mm" : "210mm",
-      height: isLandscape ? "210mm" : "297mm",
+      width: `${params.template.widthMm}mm`,
+      height: `${params.template.heightMm}mm`,
       printBackground: true,
       preferCSSPageSize: true,
       margin: { top: "0mm", right: "0mm", bottom: "0mm", left: "0mm" },

@@ -304,6 +304,16 @@ export function FeeCollectClient({
     return `${base}?text=${encodeURIComponent(msg)}`;
   };
 
+  const collectionError = error ? (
+    <div
+      role="alert"
+      className="bg-danger-soft text-danger flex items-start gap-2 rounded-lg border border-red-200 p-3 text-xs dark:border-red-800/70 dark:text-red-300"
+    >
+      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+      <span>{error}</span>
+    </div>
+  ) : null;
+
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
       <Card className="lg:col-span-8">
@@ -311,15 +321,7 @@ export function FeeCollectClient({
           <CardTitle>Collect Student Fee &amp; Issue Receipt</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          {error ? (
-            <div
-              role="alert"
-              className="bg-danger-soft text-danger flex items-start gap-2 rounded-lg border border-red-200 p-3 text-xs dark:border-red-800/70 dark:text-red-300"
-            >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{error}</span>
-            </div>
-          ) : null}
+          {!showConfirmModal && collectionError}
 
           {receipt ? (
             <div
@@ -652,7 +654,7 @@ export function FeeCollectClient({
               aria-labelledby="fee-collect-confirm-title"
               className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
             >
-              <div className="border-border bg-background w-full max-w-md rounded-2xl border p-6 shadow-2xl">
+              <div className="border-border bg-background max-h-full w-full max-w-md overflow-y-auto rounded-2xl border p-6 shadow-2xl">
                 <h3
                   id="fee-collect-confirm-title"
                   className="text-foreground text-lg font-bold"
@@ -670,9 +672,9 @@ export function FeeCollectClient({
                       {selectedEntry.studentName} ({selectedEntry.studentCode})
                     </span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted">Month / Period</span>
-                    <span className="font-medium">
+                  <div className="flex justify-between gap-3">
+                    <span className="text-muted shrink-0">Month / Period</span>
+                    <span className="min-w-0 text-right font-medium">
                       {effectiveFeePeriod || "Installment"}
                     </span>
                   </div>
@@ -691,6 +693,8 @@ export function FeeCollectClient({
                     </span>
                   </div>
                 </div>
+
+                {collectionError && <div className="mt-4">{collectionError}</div>}
 
                 <div className="mt-5 flex justify-end gap-2">
                   <Button
