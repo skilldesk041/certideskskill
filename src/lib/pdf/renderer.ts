@@ -1,13 +1,31 @@
 import "server-only";
-import { existsSync } from "node:fs";
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { renderCertificateChromiumPdfBuffer } from "./chromium-certificate-pdf";
+import {
+  PDFDocument,
+  StandardFonts,
+  rgb,
+  clip,
+  concatTransformationMatrix,
+  endPath,
+  popGraphicsState,
+  pushGraphicsState,
+  rectangle,
+  type PDFImage,
+  type PDFPage,
+} from "pdf-lib";
 import QRCode from "qrcode";
 import {
+  hasMissingAcademicData,
+  isStudentPhotoFrame,
   resolveApprovedPlaceholders,
   type CertificatePlaceholderValues,
 } from "./certificate-placeholders";
-import { buildCertificateDocumentHtml } from "./certificate-html";
+import {
+  certificateGuillochePaths,
+  certificateImageStyle,
+} from "./certificate-print-style";
 import type {
+  CertificateTemplateElement,
   CertificateTemplateRecord,
   MarksheetTemplateRecord,
 } from "@/types/templates";
@@ -17,84 +35,69 @@ export { resolveApprovedPlaceholders };
 
 const MM_TO_PT = 2.83465;
 
-function findChromiumExecutable(): string | undefined {
-  const candidates = [
-    process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
-    "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
-    "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
-    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
-    "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
-    "/usr/bin/chromium",
-    "/usr/bin/chromium-browser",
-    "/usr/bin/google-chrome",
-  ].filter((p): p is string => Boolean(p));
-
-  return candidates.find((p) => existsSync(p));
-}
-
-async function renderCertificateWithChromium(params: {
-  template: CertificateTemplateRecord;
-  placeholders: CertificatePlaceholderValues;
-  verifyUrl: string;
-}): Promise<Uint8Array | null> {
-  const executablePath = findChromiumExecutable();
-  if (!executablePath) return null;
-
+async function embedCertificateImage(pdf: PDFDocument, source: string) {
   try {
-    const { chromium } = await import("playwright-core");
-    const qrDataUrl = await QRCode.toDataURL(params.verifyUrl, {
-      width: 480,
-      margin: 1,
-      errorCorrectionLevel: "M",
-    });
-    const html = buildCertificateDocumentHtml({
-      template: params.template,
-      placeholders: params.placeholders,
-      qrDataUrl,
-    });
-
-    const browser = await chromium.launch({
-      executablePath,
-      headless: true,
-      args: ["--no-sandbox", "--disable-setuid-sandbox"],
-    });
-    try {
-      const page = await browser.newPage({
-        viewport: { width: 1123, height: 794 },
-        deviceScaleFactor: 2,
-      });
-      await page.setContent(html, { waitUntil: "load", timeout: 10000 });
-      await page.evaluate(async () => {
-        await Promise.race([
-          document.fonts.ready,
-          new Promise((resolve) => setTimeout(resolve, 4000)),
-        ]);
-        const imgs = Array.from(document.images);
-        await Promise.all(
-          imgs.map((img) =>
-            img.complete
-              ? Promise.resolve()
-              : new Promise<void>((resolve) => {
-                  img.onload = () => resolve();
-                  img.onerror = () => resolve();
-                })
-          )
-        );
-      });
-      const pdfBuffer = await page.pdf({
-        width: `${params.template.widthMm}mm`,
-        height: `${params.template.heightMm}mm`,
-        printBackground: true,
-        preferCSSPageSize: true,
-        margin: { top: "0mm", right: "0mm", bottom: "0mm", left: "0mm" },
-      });
-      return new Uint8Array(pdfBuffer);
-    } finally {
-      await browser.close();
+    let bytes: Uint8Array;
+    if (source.startsWith("data:image/") && source.includes(",")) {
+      bytes = Buffer.from(source.slice(source.indexOf(",") + 1), "base64");
+    } else if (/^https?:\/\//i.test(source)) {
+      const response = await fetch(source, { signal: AbortSignal.timeout(4000) });
+      if (!response.ok) return null;
+      bytes = new Uint8Array(await response.arrayBuffer());
+    } else {
+      return null;
     }
+    return await pdf.embedJpg(bytes).catch(() => pdf.embedPng(bytes));
   } catch {
     return null;
   }
+}
+
+function drawCertificateImage(
+  page: PDFPage,
+  image: PDFImage,
+  el: CertificateTemplateElement,
+  pageHeight: number
+) {
+  const { fit, x: focusX, y: focusY, zoom } = certificateImageStyle(el);
+  const width = el.widthMm * MM_TO_PT;
+  const height = el.heightMm * MM_TO_PT;
+  const x = el.xMm * MM_TO_PT;
+  const y = pageHeight - el.yMm * MM_TO_PT - height;
+  const factor =
+    fit === "cover"
+      ? Math.max(width / image.width, height / image.height)
+      : Math.min(width / image.width, height / image.height);
+  const imageWidth = (fit === "fill" ? width : image.width * factor) * zoom;
+  const imageHeight = (fit === "fill" ? height : image.height * factor) * zoom;
+  const angle = -((el.rotationDeg ?? 0) * Math.PI) / 180;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+
+  page.pushOperators(
+    pushGraphicsState(),
+    concatTransformationMatrix(cos, sin, -sin, cos, x + width / 2, y + height / 2),
+    rectangle(-width / 2, -height / 2, width, height),
+    clip(),
+    endPath()
+  );
+  page.drawImage(image, {
+    x: -width / 2 + ((width - imageWidth) * focusX) / 100,
+    y: -height / 2 + (height - imageHeight) * (1 - focusY / 100),
+    width: imageWidth,
+    height: imageHeight,
+  });
+  if (el.showImageBorder) {
+    page.drawRectangle({
+      x: -width / 2,
+      y: -height / 2,
+      width,
+      height,
+      borderColor: parseHexColor(el.borderColorHex || "#D4AF37"),
+      borderWidth: 1,
+    });
+  }
+  page.pushOperators(popGraphicsState());
 }
 
 function parseHexColor(hex: string) {
@@ -130,7 +133,7 @@ export async function renderCertificatePdfBuffer(params: {
   verifyUrl: string;
 }): Promise<Uint8Array> {
   // Primary: Pixel-perfect Chromium HTML/CSS + Vector SVG + Google Fonts PDF
-  const chromiumPdf = await renderCertificateWithChromium(params);
+  const chromiumPdf = await renderCertificateChromiumPdfBuffer(params).catch(() => null);
   if (chromiumPdf) {
     return chromiumPdf;
   }
@@ -138,8 +141,8 @@ export async function renderCertificatePdfBuffer(params: {
   // Fallback: Vector pdf-lib renderer (used when no Chromium binary is available)
   const { template, placeholders, verifyUrl } = params;
   const pdfDoc = await PDFDocument.create();
-  const pageWidthPt = (template.orientation === "landscape" ? 297 : 210) * MM_TO_PT;
-  const pageHeightPt = (template.orientation === "landscape" ? 210 : 297) * MM_TO_PT;
+  const pageWidthPt = template.widthMm * MM_TO_PT;
+  const pageHeightPt = template.heightMm * MM_TO_PT;
   const page = pdfDoc.addPage([pageWidthPt, pageHeightPt]);
 
   const helvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
@@ -163,9 +166,31 @@ export async function renderCertificatePdfBuffer(params: {
     height: pageHeightPt,
     color: parseHexColor(template.backgroundColorHex),
   });
+  if (template.showPageBorder !== false && template.showGuillocheBg !== false) {
+    page.drawSvgPath(certificateGuillochePaths(template.widthMm, template.heightMm), {
+      x: 0,
+      y: pageHeightPt,
+      scale: MM_TO_PT,
+      borderColor: goldColor,
+      borderWidth: 0.16,
+      borderOpacity: 0.5,
+    });
+  }
+  if (template.showSealWatermark) {
+    for (const radius of [77, 92]) {
+      page.drawCircle({
+        x: pageWidthPt / 2,
+        y: pageHeightPt / 2,
+        size: radius,
+        borderWidth: 1,
+        borderColor: navyColor,
+        borderOpacity: 0.12,
+      });
+    }
+  }
 
   // Sweeping Corner Accents (Top-Right & Bottom-Left)
-  if (template.showCornerDecorations !== false) {
+  if (template.showPageBorder !== false && template.showCornerDecorations !== false) {
     page.drawCircle({
       x: pageWidthPt - 10 * MM_TO_PT,
       y: pageHeightPt - 10 * MM_TO_PT,
@@ -194,35 +219,45 @@ export async function renderCertificatePdfBuffer(params: {
     });
   }
 
-  page.drawRectangle({
-    x: 8 * MM_TO_PT,
-    y: 8 * MM_TO_PT,
-    width: pageWidthPt - 16 * MM_TO_PT,
-    height: pageHeightPt - 16 * MM_TO_PT,
-    borderColor: goldColor,
-    borderWidth: 2,
-  });
-  page.drawRectangle({
-    x: 10.5 * MM_TO_PT,
-    y: 10.5 * MM_TO_PT,
-    width: pageWidthPt - 21 * MM_TO_PT,
-    height: pageHeightPt - 21 * MM_TO_PT,
-    borderColor: goldColor,
-    borderWidth: 0.9,
-  });
+  if (template.showPageBorder !== false) {
+    const double = template.showDoubleGoldBorder !== false;
+    for (const inset of double ? [8, 10.5] : [8]) {
+      page.drawRectangle({
+        x: inset * MM_TO_PT,
+        y: inset * MM_TO_PT,
+        width: pageWidthPt - 2 * inset * MM_TO_PT,
+        height: pageHeightPt - 2 * inset * MM_TO_PT,
+        borderColor: double ? goldColor : parseHexColor(template.borderColorHex),
+        borderWidth: inset === 8 ? 2 : 0.9,
+      });
+    }
+  }
 
-  if (template.watermarkText) {
-    page.drawText(toWinAnsiSafe(template.watermarkText), {
-      x: pageWidthPt * 0.28,
+  const watermark = toWinAnsiSafe(
+    resolveApprovedPlaceholders(template.watermarkText ?? "", placeholders)
+  );
+  if (watermark) {
+    const size = Math.min(
+      38,
+      (pageWidthPt * 0.7) / Math.max(1, helveticaBold.widthOfTextAtSize(watermark, 1))
+    );
+    page.drawText(watermark, {
+      x: (pageWidthPt - helveticaBold.widthOfTextAtSize(watermark, size)) / 2,
       y: pageHeightPt * 0.48,
-      size: 38,
+      size,
       font: helveticaBold,
-      color: rgb(0.92, 0.94, 0.97),
+      color: navyColor,
+      opacity: template.watermarkOpacity ?? 0.08,
     });
   }
 
   for (const el of template.elements) {
-    if (el.visible === false) continue;
+    const studentPhoto = isStudentPhotoFrame(el);
+    if (
+      el.visible === false ||
+      (!studentPhoto && hasMissingAcademicData(el.content, placeholders))
+    )
+      continue;
     const xPt = el.xMm * MM_TO_PT;
     const widthPt = el.widthMm * MM_TO_PT;
     const heightPt = el.heightMm * MM_TO_PT;
@@ -241,16 +276,10 @@ export async function renderCertificatePdfBuffer(params: {
     if (el.type === "qr_code") {
       const qrPng = await QRCode.toBuffer(verifyUrl, {
         width: 300,
-        margin: 1,
+        margin: 4,
       });
       const qrImage = await pdfDoc.embedPng(qrPng);
-      const sizePt = Math.max(18, el.widthMm) * MM_TO_PT;
-      page.drawImage(qrImage, {
-        x: xPt,
-        y: pageHeightPt - yPtTop - sizePt,
-        width: sizePt,
-        height: sizePt,
-      });
+      drawCertificateImage(page, qrImage, el, pageHeightPt);
       continue;
     }
 
@@ -286,6 +315,17 @@ export async function renderCertificatePdfBuffer(params: {
       continue;
     }
 
+    if (el.type === "seal" || el.type === "image" || studentPhoto) {
+      const source = studentPhoto
+        ? (placeholders.student_photo?.trim() ?? "")
+        : resolveApprovedPlaceholders(el.content, placeholders).trim();
+      const image = await embedCertificateImage(pdfDoc, source);
+      if (image) {
+        drawCertificateImage(page, image, el, pageHeightPt);
+        continue;
+      }
+    }
+
     if (el.type === "seal") {
       const cx = xPt + widthPt / 2;
       const cy = pageHeightPt - yPtTop - heightPt / 2;
@@ -306,43 +346,28 @@ export async function renderCertificatePdfBuffer(params: {
       continue;
     }
 
-    if (el.type === "image") {
-      const rawSrc = resolveApprovedPlaceholders(el.content, placeholders).trim();
-      let embedded = false;
-      try {
-        let imgBytes: Uint8Array | null = null;
-        let isPng = false;
-        if (rawSrc.startsWith("data:image/")) {
-          const commaIdx = rawSrc.indexOf(",");
-          if (commaIdx !== -1) {
-            const header = rawSrc.slice(0, commaIdx).toLowerCase();
-            isPng = header.includes("image/png");
-            imgBytes = Buffer.from(rawSrc.slice(commaIdx + 1), "base64");
-          }
-        } else if (rawSrc.startsWith("https://") || rawSrc.startsWith("http://")) {
-          const res = await fetch(rawSrc);
-          if (res.ok) {
-            const ct = (res.headers.get("content-type") ?? "").toLowerCase();
-            isPng = ct.includes("png") || rawSrc.toLowerCase().endsWith(".png");
-            imgBytes = new Uint8Array(await res.arrayBuffer());
-          }
-        }
-        if (imgBytes && imgBytes.byteLength > 0) {
-          const pdfImg = isPng
-            ? await pdfDoc.embedPng(imgBytes).catch(() => pdfDoc.embedJpg(imgBytes!))
-            : await pdfDoc.embedJpg(imgBytes).catch(() => pdfDoc.embedPng(imgBytes!));
-          page.drawImage(pdfImg, {
-            x: xPt,
-            y: pageHeightPt - yPtTop - heightPt,
-            width: widthPt,
-            height: heightPt,
-          });
-          embedded = true;
-        }
-      } catch {
-        // Fallback below if image cannot be embedded
-      }
-      if (!embedded && !el.content.includes("institute_logo")) {
+    if (el.type === "image" || studentPhoto) {
+      if (studentPhoto) {
+        page.drawRectangle({
+          x: xPt,
+          y: pageHeightPt - yPtTop - heightPt,
+          width: widthPt,
+          height: heightPt,
+          color: rgb(0.95, 0.96, 0.98),
+        });
+        page.drawText("PHOTO", {
+          x:
+            xPt +
+            Math.max(1, (widthPt - helveticaBold.widthOfTextAtSize("PHOTO", 6)) / 2),
+          y: pageHeightPt - yPtTop - heightPt / 2,
+          size: 6,
+          font: helveticaBold,
+          color: navyColor,
+        });
+      } else if (
+        el.content.includes("signature") ||
+        el.content.includes("authorized_signatory")
+      ) {
         page.drawLine({
           start: { x: xPt, y: pageHeightPt - yPtTop - heightPt + 2 },
           end: { x: xPt + widthPt, y: pageHeightPt - yPtTop - heightPt + 2 },
@@ -397,7 +422,14 @@ export async function renderCertificatePdfBuffer(params: {
           ? helveticaBold
           : helvetica;
 
-    const textWidth = font.widthOfTextAtSize(resolvedText, el.fontSizePt);
+    const fontSize = /\{\{\s*(student_name|course_full_name)\s*\}\}/.test(el.content)
+      ? Math.min(
+          el.fontSizePt,
+          heightPt / 1.28,
+          widthPt / Math.max(1, font.widthOfTextAtSize(resolvedText, 1))
+        )
+      : el.fontSizePt;
+    const textWidth = font.widthOfTextAtSize(resolvedText, fontSize);
     const drawX =
       el.align === "center"
         ? xPt + Math.max(0, (widthPt - textWidth) / 2)
@@ -407,13 +439,13 @@ export async function renderCertificatePdfBuffer(params: {
 
     const drawY =
       el.type === "banner" || el.type === "ribbon" || el.type === "pill"
-        ? pageHeightPt - yPtTop - (heightPt + el.fontSizePt * 0.72) / 2
-        : pageHeightPt - yPtTop - el.fontSizePt;
+        ? pageHeightPt - yPtTop - (heightPt + fontSize * 0.72) / 2
+        : pageHeightPt - yPtTop - (heightPt + fontSize * 0.72) / 2;
 
     page.drawText(resolvedText, {
       x: drawX,
       y: drawY,
-      size: el.fontSizePt,
+      size: fontSize,
       font,
       color: parseHexColor(el.colorHex),
     });

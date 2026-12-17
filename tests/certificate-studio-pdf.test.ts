@@ -80,6 +80,7 @@ describe("CertiDesk Pro: Certificate Studio & Pixel-Perfect PDF Engine", () => {
         {
           ...sbci.elements[0]!,
           id: "el_oob",
+          type: "text" as const,
           label: "Out of Bounds",
           xMm: 280,
           widthMm: 40,

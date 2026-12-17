@@ -272,6 +272,11 @@ export function CertificatesClient({
                               <p className="text-muted font-mono text-[11px]">
                                 {stu.studentCode}
                               </p>
+                              {!photo && !issuedCert && (
+                                <p className="text-xs text-amber-700 dark:text-amber-300">
+                                  No profile photo
+                                </p>
+                              )}
                             </div>
                           </div>
                         </td>
@@ -456,7 +461,7 @@ export function CertificatesClient({
                   options={
                     students.length > 0
                       ? students.map((s) => ({
-                          label: `${s.fullName} (${s.courseName})`,
+                          label: `${s.fullName} (${s.courseName})${s.photoUrl?.trim() || s.photoDataUrl?.trim() ? "" : " · No profile photo"}`,
                           value: s.id,
                         }))
                       : [{ label: "Admit a student first", value: "" }]

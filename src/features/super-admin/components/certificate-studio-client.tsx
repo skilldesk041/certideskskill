@@ -24,6 +24,7 @@ import {
   Plus,
   Printer,
   Redo2,
+  RotateCw,
   Save,
   ShieldCheck,
   Sparkles,
@@ -54,10 +55,19 @@ import {
 import {
   CERTIFICATE_SAMPLE_PROFILES,
   CATEGORIZED_PLACEHOLDERS,
+  isStudentPhotoPlaceholder,
+  isStudentPhotoFrame,
   type CertificatePlaceholderValues,
   type SampleProfileItem,
 } from "@/lib/pdf/certificate-placeholders";
 import { validateCertificateBeforeExport } from "@/lib/pdf/certificate-validation";
+import {
+  alignCertificateAxis,
+  certificateBoxBounds,
+  certificateSelectionBounds,
+  resizeCertificateBox,
+  type ResizeCorner,
+} from "@/lib/pdf/certificate-geometry";
 import type {
   CertificateElementType,
   CertificateTemplateElement,
@@ -92,6 +102,16 @@ const FONT_OPTIONS: Array<{ label: string; value: TemplateFontFamily }> = [
 ];
 
 type StudioTab = "inspector" | "layers" | "design" | "placeholders";
+type CanvasGesture = "move" | "rotate" | ResizeCorner;
+const PX_PER_MM = 96 / 25.4;
+const canBleed = (el: CertificateTemplateElement) =>
+  ["image", "seal", "medal"].includes(el.type) || isStudentPhotoFrame(el);
+const RESIZE_CORNERS = [
+  ["nw", "top-0 left-0 cursor-nwse-resize"],
+  ["ne", "top-0 left-full cursor-nesw-resize"],
+  ["sw", "top-full left-0 cursor-nesw-resize"],
+  ["se", "top-full left-full cursor-nwse-resize"],
+] as const;
 
 export function CertificateStudioClient({
   initialTemplate,
@@ -101,22 +121,52 @@ export function CertificateStudioClient({
   documentType?: "certificate" | "marksheet";
 }) {
   const router = useRouter();
-  const [template, setTemplate] =
-    React.useState<CertificateTemplateRecord>(initialTemplate);
-  const [history, setHistory] = React.useState<CertificateTemplateRecord[]>([
-    initialTemplate,
-  ]);
-  const [historyIdx, setHistoryIdx] = React.useState(0);
-
-  const [selectedId, setSelectedId] = React.useState<string>(
-    initialTemplate.elements[0]?.id ?? ""
+  const [{ template, history, historyIdx }, setEditor] = React.useState({
+    template: initialTemplate,
+    history: [initialTemplate],
+    historyIdx: 0,
+  });
+  const setTemplate = React.useCallback(
+    (update: React.SetStateAction<CertificateTemplateRecord>) =>
+      setEditor((prev) => ({
+        ...prev,
+        template: typeof update === "function" ? update(prev.template) : update,
+      })),
+    []
   );
+
+  const [selection, setSelection] = React.useState<string[]>(() =>
+    initialTemplate.elements.slice(0, 1).map(({ id }) => id)
+  );
+  const selectedIds = React.useMemo(
+    () =>
+      new Set(
+        template.elements
+          .filter(({ id, visible }) => visible !== false && selection.includes(id))
+          .map(({ id }) => id)
+      ),
+    [selection, template.elements]
+  );
+  const [selectedId] = selectedIds.size === 1 ? selectedIds : [];
+  const setSelectedId = React.useCallback(
+    (id: string) => setSelection(id ? [id] : []),
+    []
+  );
+  const toggleSelected = (id: string) =>
+    setSelection((ids) =>
+      ids.includes(id) ? ids.filter((selected) => selected !== id) : [...ids, id]
+    );
 
   // Active persona for preview
   const [activeProfileId, setActiveProfileId] = React.useState<string>("profile_rahul");
   const [previewMode, setPreviewMode] = React.useState<"sample" | "placeholders">(
     "sample"
   );
+  const [showStudentPreview, setShowStudentPreview] = React.useState(false);
+  const [studentCode, setStudentCode] = React.useState("");
+  const [studentPreview, setStudentPreview] =
+    React.useState<CertificatePlaceholderValues | null>(null);
+  const [loadingStudent, setLoadingStudent] = React.useState(false);
 
   // Canvas Viewport & Designer Helpers
   const [zoomMode, setZoomMode] = React.useState<"fit" | number>("fit");
@@ -139,14 +189,24 @@ export function CertificateStudioClient({
   const [error, setError] = React.useState<string | null>(null);
 
   const canvasContainerRef = React.useRef<HTMLDivElement>(null);
+  const canvasRef = React.useRef<HTMLDivElement>(null);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
-
+  const [gestureElements, setGestureElements] = React.useState<Map<
+    string,
+    CertificateTemplateElement
+  > | null>(null);
+  const [alignment, setAlignment] = React.useState<{
+    x?: number | undefined;
+    y?: number | undefined;
+  }>({});
   const dragStateRef = React.useRef<{
-    id: string;
-    startX: number;
-    startY: number;
-    origXMm: number;
-    origYMm: number;
+    pointerId: number;
+    mode: CanvasGesture;
+    template: CertificateTemplateRecord;
+    element: CertificateTemplateElement;
+    moving: CertificateTemplateElement[];
+    next: Map<string, CertificateTemplateElement> | null;
+    start: { x: number; y: number };
   } | null>(null);
 
   // Load Google Fonts stylesheet in the editor so canvas preview matches PDF 100%
@@ -184,38 +244,44 @@ export function CertificateStudioClient({
   }, []);
 
   const fitScale = React.useMemo(() => {
-    // 297mm at 96dpi ≈ 1122.52px + 24px padding margin
     const availableW = Math.max(300, containerWidth - 28);
-    return Math.min(1, Math.max(0.3, availableW / 1122.52));
-  }, [containerWidth]);
+    return Math.min(1, Math.max(0.3, availableW / (template.widthMm * PX_PER_MM)));
+  }, [containerWidth, template.widthMm]);
 
   const effectiveScale = typeof zoomMode === "number" ? zoomMode : fitScale;
 
   const commitTemplate = React.useCallback(
     (updater: (prev: CertificateTemplateRecord) => CertificateTemplateRecord) => {
-      setTemplate((prev) => {
-        const next = updater(prev);
-        setHistory((h) => [...h.slice(0, historyIdx + 1), next].slice(-30));
-        setHistoryIdx((idx) => Math.min(29, idx + 1));
-        return next;
+      setEditor((prev) => {
+        const next = updater(prev.template);
+        if (next === prev.template) return prev;
+        return {
+          template: next,
+          history: [...prev.history.slice(0, prev.historyIdx), prev.template, next].slice(
+            -30
+          ),
+          historyIdx: Math.min(29, prev.historyIdx + 1),
+        };
       });
     },
-    [historyIdx]
+    []
   );
 
   const handleUndo = React.useCallback(() => {
-    if (historyIdx <= 0) return;
-    const nextIdx = historyIdx - 1;
-    setHistoryIdx(nextIdx);
-    setTemplate(history[nextIdx]!);
-  }, [historyIdx, history]);
+    setEditor((prev) => {
+      const historyIdx = prev.historyIdx - 1;
+      const template = prev.history[historyIdx];
+      return template ? { ...prev, historyIdx, template } : prev;
+    });
+  }, []);
 
   const handleRedo = React.useCallback(() => {
-    if (historyIdx >= history.length - 1) return;
-    const nextIdx = historyIdx + 1;
-    setHistoryIdx(nextIdx);
-    setTemplate(history[nextIdx]!);
-  }, [historyIdx, history]);
+    setEditor((prev) => {
+      const historyIdx = prev.historyIdx + 1;
+      const template = prev.history[historyIdx];
+      return template ? { ...prev, historyIdx, template } : prev;
+    });
+  }, []);
 
   const selectedEl = template.elements.find((e) => e.id === selectedId);
 
@@ -229,9 +295,11 @@ export function CertificateStudioClient({
   const addElement = (
     type: CertificateElementType,
     presetContent?: string,
-    label?: string
+    label?: string,
+    imageSize?: { width: number; height: number }
   ) => {
-    const id = `el_${Date.now()}`;
+    const id = `el_${crypto.randomUUID?.() ?? `${Date.now()}_${Math.random().toString(36).slice(2)}`}`;
+    const scale = imageSize ? 48 / Math.max(imageSize.width, imageSize.height) : 1;
     const newEl: CertificateTemplateElement = {
       id,
       type,
@@ -275,8 +343,9 @@ export function CertificateStudioClient({
                       : "Custom Text"),
       xMm: 60,
       yMm: 95,
-      widthMm:
-        type === "qr_code" || type === "seal"
+      widthMm: imageSize
+        ? Math.max(2, imageSize.width * scale)
+        : type === "qr_code" || type === "seal"
           ? 28
           : type === "image"
             ? 30
@@ -285,8 +354,9 @@ export function CertificateStudioClient({
               : type === "marks_table"
                 ? 170
                 : 140,
-      heightMm:
-        type === "qr_code" || type === "seal"
+      heightMm: imageSize
+        ? Math.max(2, imageSize.height * scale)
+        : type === "qr_code" || type === "seal"
           ? 28
           : type === "image"
             ? 40
@@ -305,7 +375,10 @@ export function CertificateStudioClient({
         type === "pill" || type === "banner"
           ? template.secondaryColorHex || "#0C2340"
           : undefined,
-      borderColorHex: template.accentColorHex || "#D4AF37",
+      ...(type === "image" || type === "seal" || type === "medal"
+        ? {}
+        : { borderColorHex: template.accentColorHex || "#D4AF37" }),
+      ...(imageSize ? { imageFit: "fill" as const } : {}),
       align: "center",
       zIndex: 8,
       visible: true,
@@ -313,6 +386,31 @@ export function CertificateStudioClient({
     };
     commitTemplate((prev) => ({ ...prev, elements: [...prev.elements, newEl] }));
     setSelectedId(id);
+    setActiveTab("inspector");
+  };
+
+  const insertStudentPhoto = () => {
+    if (
+      !selectedEl ||
+      (selectedEl.type !== "image" && !isStudentPhotoFrame(selectedEl))
+    ) {
+      addElement("image", "{{student_photo}}", "Student Photo");
+      return;
+    }
+    commitTemplate((prev) => ({
+      ...prev,
+      elements: prev.elements.map((el) =>
+        el.id === selectedEl.id
+          ? {
+              ...el,
+              type: "image",
+              content: "{{student_photo}}",
+              imageFit: "cover",
+              label: "Student Photo",
+            }
+          : el
+      ),
+    }));
     setActiveTab("inspector");
   };
 
@@ -329,7 +427,7 @@ export function CertificateStudioClient({
     };
     commitTemplate((prev) => ({ ...prev, elements: [...prev.elements, copy] }));
     setSelectedId(id);
-  }, [commitTemplate, selectedEl, template.heightMm, template.widthMm]);
+  }, [commitTemplate, selectedEl, setSelectedId, template.heightMm, template.widthMm]);
 
   const moveLayer = (direction: "up" | "down" | "top" | "bottom") => {
     if (!selectedEl) return;
@@ -382,129 +480,207 @@ export function CertificateStudioClient({
         return;
       }
 
-      if (!selectedId) return;
-      const step = e.shiftKey ? 2.0 : 0.5;
-
-      if (e.key === "ArrowLeft") {
-        e.preventDefault();
-        setTemplate((prev) => ({
-          ...prev,
-          elements: prev.elements.map((el) =>
-            el.id === selectedId
-              ? { ...el, xMm: Math.max(0, Number((el.xMm - step).toFixed(1))) }
-              : el
-          ),
-        }));
-      } else if (e.key === "ArrowRight") {
-        e.preventDefault();
-        setTemplate((prev) => ({
-          ...prev,
-          elements: prev.elements.map((el) =>
-            el.id === selectedId
-              ? {
-                  ...el,
-                  xMm: Math.min(
-                    prev.widthMm - el.widthMm,
-                    Number((el.xMm + step).toFixed(1))
-                  ),
-                }
-              : el
-          ),
-        }));
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        setTemplate((prev) => ({
-          ...prev,
-          elements: prev.elements.map((el) =>
-            el.id === selectedId
-              ? { ...el, yMm: Math.max(0, Number((el.yMm - step).toFixed(1))) }
-              : el
-          ),
-        }));
-      } else if (e.key === "ArrowDown") {
-        e.preventDefault();
-        setTemplate((prev) => ({
-          ...prev,
-          elements: prev.elements.map((el) =>
-            el.id === selectedId
-              ? {
-                  ...el,
-                  yMm: Math.min(
-                    prev.heightMm - el.heightMm,
-                    Number((el.yMm + step).toFixed(1))
-                  ),
-                }
-              : el
-          ),
-        }));
-      } else if (e.key === "Delete" || e.key === "Backspace") {
+      if (!selectedIds.size) return;
+      if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
         commitTemplate((prev) => ({
           ...prev,
-          elements: prev.elements.filter((el) => el.id !== selectedId),
+          elements: prev.elements.filter((el) => !selectedIds.has(el.id) || el.locked),
         }));
         setSelectedId("");
+        return;
       }
+
+      const step = e.shiftKey ? 2 : 0.5;
+      const dx = e.key === "ArrowRight" ? step : e.key === "ArrowLeft" ? -step : 0;
+      const dy = e.key === "ArrowDown" ? step : e.key === "ArrowUp" ? -step : 0;
+      if (!dx && !dy) return;
+      e.preventDefault();
+      commitTemplate((prev) => {
+        const moving = prev.elements.filter((el) => selectedIds.has(el.id) && !el.locked);
+        if (!moving.length) return prev;
+        const bounds = certificateSelectionBounds(moving);
+        const constrain = !moving.every(canBleed);
+        const x = alignCertificateAxis(
+          bounds.left,
+          bounds.right,
+          prev.widthMm,
+          dx,
+          [],
+          0,
+          constrain
+        ).delta;
+        const y = alignCertificateAxis(
+          bounds.top,
+          bounds.bottom,
+          prev.heightMm,
+          dy,
+          [],
+          0,
+          constrain
+        ).delta;
+        return {
+          ...prev,
+          elements: prev.elements.map((el) =>
+            selectedIds.has(el.id) && !el.locked
+              ? { ...el, xMm: el.xMm + x, yMm: el.yMm + y }
+              : el
+          ),
+        };
+      });
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [selectedId, handleRedo, handleUndo, duplicateSelected, commitTemplate]);
+  }, [
+    selectedId,
+    selectedIds,
+    setSelectedId,
+    handleRedo,
+    handleUndo,
+    duplicateSelected,
+    commitTemplate,
+  ]);
 
-  // Drag-and-drop pointer handlers
-  const handlePointerDown = (e: React.PointerEvent, el: CertificateTemplateElement) => {
-    e.stopPropagation();
-    setSelectedId(el.id);
-    setActiveTab("inspector");
-    if (el.locked) return;
-    dragStateRef.current = {
-      id: el.id,
-      startX: e.clientX,
-      startY: e.clientY,
-      origXMm: el.xMm,
-      origYMm: el.yMm,
+  const getCanvasPoint = (e: React.PointerEvent) => {
+    const rect = canvasRef.current!.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * template.widthMm,
+      y: ((e.clientY - rect.top) / rect.height) * template.heightMm,
     };
   };
 
-  React.useEffect(() => {
-    const onMove = (e: PointerEvent) => {
-      const drag = dragStateRef.current;
-      if (!drag) return;
-      const pxToMm = 297 / (1122.52 * effectiveScale);
-      const dxMm = (e.clientX - drag.startX) * pxToMm;
-      const dyMm = (e.clientY - drag.startY) * pxToMm;
-      setTemplate((prev) => ({
+  const startGesture = (
+    e: React.PointerEvent,
+    el: CertificateTemplateElement,
+    mode: CanvasGesture
+  ) => {
+    if (e.button !== 0 || dragStateRef.current || !canvasRef.current) return;
+    e.stopPropagation();
+    setActiveTab("inspector");
+    if (mode === "move" && e.shiftKey) {
+      toggleSelected(el.id);
+      return;
+    }
+    const alreadySelected = selectedIds.has(el.id);
+    if (!alreadySelected) setSelectedId(el.id);
+    if (el.locked) return;
+    canvasRef.current.setPointerCapture(e.pointerId);
+    dragStateRef.current = {
+      pointerId: e.pointerId,
+      mode,
+      template,
+      element: el,
+      moving:
+        mode === "move" && alreadySelected
+          ? template.elements.filter((item) => selectedIds.has(item.id) && !item.locked)
+          : [el],
+      next: null,
+      start: getCanvasPoint(e),
+    };
+  };
+
+  const moveGesture = (e: React.PointerEvent) => {
+    const drag = dragStateRef.current;
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    const { element, mode, start } = drag;
+    const point = getCanvasPoint(e);
+    const delta = { x: point.x - start.x, y: point.y - start.y };
+    if (!drag.next && Math.hypot(delta.x, delta.y) * PX_PER_MM * effectiveScale < 2)
+      return;
+
+    let patch: Partial<CertificateTemplateElement>;
+    if (mode === "move") {
+      const bounds = certificateSelectionBounds(drag.moving);
+      const { widthMm, heightMm, elements } = drag.template;
+      const movingIds = new Set(drag.moving.map(({ id }) => id));
+      const neighbors = elements
+        .filter((item) => !movingIds.has(item.id) && item.visible !== false)
+        .map(certificateBoxBounds);
+      const tolerance = e.altKey ? 0 : 5 / (PX_PER_MM * effectiveScale);
+      const constrain = !drag.moving.every(canBleed);
+      const x = alignCertificateAxis(
+        bounds.left,
+        bounds.right,
+        widthMm,
+        delta.x,
+        [
+          widthMm / 2,
+          ...neighbors.flatMap(({ left, right }) => [left, (left + right) / 2, right]),
+        ],
+        tolerance,
+        constrain
+      );
+      const y = alignCertificateAxis(
+        bounds.top,
+        bounds.bottom,
+        heightMm,
+        delta.y,
+        [
+          heightMm / 2,
+          ...neighbors.flatMap(({ top, bottom }) => [top, (top + bottom) / 2, bottom]),
+        ],
+        tolerance,
+        constrain
+      );
+      drag.next = new Map(
+        drag.moving.map((item) => [
+          item.id,
+          { ...item, xMm: item.xMm + x.delta, yMm: item.yMm + y.delta },
+        ])
+      );
+      setGestureElements(drag.next);
+      setAlignment({ x: x.guide, y: y.guide });
+      return;
+    } else if (mode === "rotate") {
+      const cx = element.xMm + element.widthMm / 2;
+      const cy = element.yMm + element.heightMm / 2;
+      const angle = (p: typeof point) => Math.atan2(p.y - cy, p.x - cx);
+      const degrees =
+        (element.rotationDeg ?? 0) + ((angle(point) - angle(start)) * 180) / Math.PI;
+      const step = e.shiftKey ? 15 : 1;
+      const rounded = Math.round(degrees / step) * step;
+      patch = { rotationDeg: (((rounded % 360) + 540) % 360) - 180 };
+    } else {
+      const keepRatio = element.type === "qr_code" || e.shiftKey;
+      patch = resizeCertificateBox(
+        element,
+        mode,
+        delta,
+        keepRatio,
+        canBleed(element) ? undefined : drag.template
+      );
+    }
+    drag.next = new Map([[element.id, { ...element, ...patch }]]);
+    setGestureElements(drag.next);
+  };
+
+  const finishGesture = (e: React.PointerEvent) => {
+    const drag = dragStateRef.current;
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    dragStateRef.current = null;
+    setGestureElements(null);
+    setAlignment({});
+    const next = drag.next;
+    if (e.type === "pointerup" && next && template === drag.template) {
+      const round = (mm: number) => Math.round(mm * 100) / 100;
+      commitTemplate((prev) => ({
         ...prev,
-        elements: prev.elements.map((item) => {
-          if (item.id !== drag.id) return item;
-          const nextX = Math.max(
-            0,
-            Math.min(
-              prev.widthMm - item.widthMm,
-              Number((drag.origXMm + dxMm).toFixed(1))
-            )
-          );
-          const nextY = Math.max(
-            0,
-            Math.min(
-              prev.heightMm - item.heightMm,
-              Number((drag.origYMm + dyMm).toFixed(1))
-            )
-          );
-          return { ...item, xMm: nextX, yMm: nextY };
+        elements: prev.elements.map((el) => {
+          const updated = next.get(el.id);
+          return updated
+            ? {
+                ...updated,
+                xMm: round(updated.xMm),
+                yMm: round(updated.yMm),
+                widthMm: round(updated.widthMm),
+                heightMm: round(updated.heightMm),
+              }
+            : el;
         }),
       }));
-    };
-    const onUp = () => {
-      dragStateRef.current = null;
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    return () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-    };
-  }, [effectiveScale]);
+    }
+  };
 
   // Current active sample data
   const currentProfile = React.useMemo<SampleProfileItem>(() => {
@@ -523,6 +699,7 @@ export function CertificateStudioClient({
         issue_date: "{{issue_date}}",
         student_name: "{{student_name}}",
         student_id: "{{student_id}}",
+        student_photo: "{{student_photo}}",
         course_name: "{{course_name}}",
         course_full_name: "{{course_full_name}}",
         duration: "{{duration}}",
@@ -531,12 +708,53 @@ export function CertificateStudioClient({
         grade: "{{grade}}",
         grade_text: "{{grade_text}}",
         result: "{{result}}",
+        exam_name: "{{exam_name}}",
         certificate_number: "{{certificate_number}}",
         director_name: "{{director_name}}",
       };
     }
-    return currentProfile.values;
-  }, [previewMode, currentProfile]);
+    return studentPreview ?? currentProfile.values;
+  }, [previewMode, currentProfile, studentPreview]);
+
+  const loadStudentPreview = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError(null);
+    setLoadingStudent(true);
+    try {
+      const response = await fetch(
+        `/api/su/templates/certificates/student-preview?code=${encodeURIComponent(studentCode.trim())}`,
+        { cache: "no-store" }
+      );
+      const json = (await response.json()) as {
+        data?: CertificatePlaceholderValues;
+        error?: { message?: string };
+      };
+      if (!response.ok || !json.data) {
+        setError(json.error?.message ?? "Could not load the student preview.");
+        return;
+      }
+      setStudentPreview(json.data);
+      setPreviewMode("sample");
+    } catch {
+      setError("Could not load the student preview.");
+    } finally {
+      setLoadingStudent(false);
+    }
+  };
+
+  const previewTemplate = React.useMemo(() => {
+    const elements = gestureElements
+      ? template.elements.map((el) => gestureElements.get(el.id) ?? el)
+      : template.elements;
+    return studentPreview
+      ? {
+          ...template,
+          elements,
+          watermarkText: "PREVIEW — NOT ISSUED",
+          watermarkOpacity: 0.14,
+        }
+      : { ...template, elements };
+  }, [gestureElements, studentPreview, template]);
 
   const validation = React.useMemo(
     () =>
@@ -551,14 +769,18 @@ export function CertificateStudioClient({
   const previewInnerHtml = React.useMemo(
     () =>
       buildCertificateCanvasInnerHtml({
-        template,
+        template: previewTemplate,
         placeholders: activePlaceholders,
         qrDataUrl,
       }),
-    [activePlaceholders, qrDataUrl, template]
+    [activePlaceholders, previewTemplate, qrDataUrl]
   );
 
   const saveTemplate = async (status: "draft" | "published", asNewCopy = false) => {
+    if (status === "published" && !validation.valid) {
+      setError(validation.errors.join(" "));
+      return;
+    }
     setSaving(true);
     setMessage(null);
     setError(null);
@@ -609,7 +831,10 @@ export function CertificateStudioClient({
       const res = await fetch("/api/su/templates/certificates/preview-pdf", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ template, placeholders: activePlaceholders }),
+        body: JSON.stringify({
+          template: previewTemplate,
+          placeholders: activePlaceholders,
+        }),
       });
       if (!res.ok) {
         const errJson = (await res.json().catch(() => null)) as {
@@ -638,7 +863,7 @@ export function CertificateStudioClient({
       return;
     }
     const html = buildCertificateDocumentHtml({
-      template,
+      template: previewTemplate,
       placeholders: activePlaceholders,
       qrDataUrl,
     });
@@ -730,7 +955,10 @@ export function CertificateStudioClient({
           file.type === "image/png"
             ? canvas.toDataURL("image/png")
             : canvas.toDataURL("image/jpeg", 0.85);
-        addElement("image", compressed, file.name.replace(/\.[^.]+$/, ""));
+        addElement("image", compressed, file.name.replace(/\.[^.]+$/, ""), {
+          width,
+          height,
+        });
         setMessage(`Added image "${file.name}" to canvas.`);
       };
       img.onerror = () => setError("Failed to decode the selected image.");
@@ -760,7 +988,10 @@ export function CertificateStudioClient({
     setError(null);
     const img = new window.Image();
     img.onload = () => {
-      addElement("image", trimmed, "External Image");
+      addElement("image", trimmed, "External Image", {
+        width: img.naturalWidth,
+        height: img.naturalHeight,
+      });
       setMessage("Added external image URL to canvas.");
     };
     img.onerror = () => {
@@ -845,14 +1076,39 @@ export function CertificateStudioClient({
           {/* Test Profile Persona Switcher */}
           <div className="hidden sm:block">
             <Select
-              value={activeProfileId}
-              onChange={(e) => setActiveProfileId(e.target.value)}
-              options={CERTIFICATE_SAMPLE_PROFILES.map((p) => ({
-                label: `Test: ${p.name}`,
-                value: p.id,
-              }))}
+              value={studentPreview ? "" : activeProfileId}
+              onChange={(e) => {
+                setActiveProfileId(e.target.value);
+                setStudentPreview(null);
+                setShowStudentPreview(false);
+                setPreviewMode("sample");
+              }}
+              options={[
+                ...(studentPreview
+                  ? [
+                      {
+                        label: studentPreview.student_name ?? "Student preview",
+                        value: "",
+                      },
+                    ]
+                  : []),
+                ...CERTIFICATE_SAMPLE_PROFILES.map((p) => ({
+                  label: `Test: ${p.name}`,
+                  value: p.id,
+                })),
+              ]}
             />
           </div>
+          {documentType === "certificate" && (
+            <Button
+              size="sm"
+              variant="outline"
+              aria-expanded={showStudentPreview}
+              onClick={() => setShowStudentPreview(!showStudentPreview)}
+            >
+              Preview Student
+            </Button>
+          )}
 
           <Button
             size="sm"
@@ -871,7 +1127,7 @@ export function CertificateStudioClient({
             variant="outline"
             leftIcon={<Printer className="h-3.5 w-3.5" aria-hidden="true" />}
             onClick={handleDirectPrint}
-            title="Direct Browser Print (A4 Landscape)"
+            title="Direct Browser Print"
           >
             Print
           </Button>
@@ -939,6 +1195,44 @@ export function CertificateStudioClient({
           </button>
         </div>
       ) : null}
+
+      {showStudentPreview && (
+        <Card className="space-y-2 p-3">
+          <form className="flex flex-wrap items-end gap-2" onSubmit={loadStudentPreview}>
+            <Input
+              label="Student Code"
+              value={studentCode}
+              maxLength={80}
+              required
+              onChange={(e) => setStudentCode(e.target.value)}
+            />
+            <Button type="submit" size="sm" loading={loadingStudent}>
+              Load Preview
+            </Button>
+            {studentPreview && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={loadingStudent}
+                onClick={() => {
+                  setStudentPreview(null);
+                  setStudentCode("");
+                }}
+              >
+                Clear Student
+              </Button>
+            )}
+          </form>
+          {studentPreview && (
+            <p className="text-muted text-xs">
+              {studentPreview.student_name} · {studentPreview.institute_name}
+              {!studentPreview.student_photo && " · No profile photo"}
+              {!studentPreview.percentage && " · No unambiguous published result"}
+            </p>
+          )}
+        </Card>
+      )}
 
       {/* Main Studio Grid */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
@@ -1009,7 +1303,7 @@ export function CertificateStudioClient({
                     addElement("image", "{{student_photo}}", "Student Photo")
                   }
                 >
-                  + Photo
+                  + Student Photo
                 </Button>
                 <label className="border-border bg-background hover:bg-surface inline-flex h-7 cursor-pointer items-center rounded-md border px-2.5 text-xs font-medium">
                   + Upload Image
@@ -1315,17 +1609,23 @@ export function CertificateStudioClient({
           >
             <div
               style={{
-                width: `${1122.52 * effectiveScale}px`,
-                height: `${793.7 * effectiveScale}px`,
+                width: `${template.widthMm * PX_PER_MM * effectiveScale}px`,
+                height: `${template.heightMm * PX_PER_MM * effectiveScale}px`,
                 position: "relative",
                 margin: "0 auto",
                 transition: "width 0.15s ease-out, height 0.15s ease-out",
               }}
             >
               <div
+                ref={canvasRef}
+                onPointerDown={() => setSelectedId("")}
+                onPointerMove={moveGesture}
+                onPointerUp={finishGesture}
+                onPointerCancel={finishGesture}
+                onLostPointerCapture={finishGesture}
                 style={{
-                  width: "297mm",
-                  height: "210mm",
+                  width: `${template.widthMm}mm`,
+                  height: `${template.heightMm}mm`,
                   transform: `scale(${effectiveScale})`,
                   transformOrigin: "top left",
                   position: "relative",
@@ -1341,7 +1641,7 @@ export function CertificateStudioClient({
                     <div
                       style={{
                         position: "absolute",
-                        left: "148.5mm",
+                        left: "50%",
                         top: 0,
                         bottom: 0,
                         width: "1px",
@@ -1353,7 +1653,7 @@ export function CertificateStudioClient({
                     <div
                       style={{
                         position: "absolute",
-                        top: "105mm",
+                        top: "50%",
                         left: 0,
                         right: 0,
                         height: "1px",
@@ -1380,43 +1680,78 @@ export function CertificateStudioClient({
                   />
                 ) : null}
 
-                {/* Interactive Selection, Resizing & Drag Handles */}
-                {template.elements.map((el) => {
+                {alignment.x !== undefined && (
+                  <div
+                    className="pointer-events-none absolute inset-y-0 z-[1000] border-l border-cyan-600"
+                    style={{ left: `${alignment.x}mm` }}
+                  />
+                )}
+                {alignment.y !== undefined && (
+                  <div
+                    className="pointer-events-none absolute inset-x-0 z-[1000] border-t border-cyan-600"
+                    style={{ top: `${alignment.y}mm` }}
+                  />
+                )}
+
+                {template.elements.map((item) => {
+                  const el = gestureElements?.get(item.id) ?? item;
                   if (el.visible === false) return null;
-                  const isSel = el.id === selectedId;
+                  const isSel = selectedIds.has(el.id);
                   return (
                     <div
                       key={el.id}
-                      role="button"
-                      tabIndex={0}
-                      onPointerDown={(e) => handlePointerDown(e, el)}
-                      onClick={() => setSelectedId(el.id)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") setSelectedId(el.id);
-                      }}
                       style={{
                         position: "absolute",
                         left: `${el.xMm}mm`,
                         top: `${el.yMm}mm`,
                         width: `${el.widthMm}mm`,
                         height: `${el.heightMm}mm`,
-                        zIndex: (el.zIndex ?? 5) + 30,
-                        cursor: el.locked ? "pointer" : "move",
+                        zIndex: isSel
+                          ? 999
+                          : Math.min(998, Math.max(0, el.zIndex ?? 5) + 30),
+                        transform: `rotate(${el.rotationDeg ?? 0}deg)`,
                       }}
-                      className={`group transition-all ${
-                        isSel
-                          ? "ring-2 ring-blue-600 ring-offset-1 ring-offset-white/80 dark:ring-blue-400"
-                          : "hover:ring-1 hover:ring-blue-400/80"
-                      }`}
-                      title={`${el.label} (${el.xMm}mm, ${el.yMm}mm)`}
                     >
-                      {/* Corner Drag Indicator dots on selected element */}
-                      {isSel && !el.locked ? (
+                      <button
+                        type="button"
+                        aria-label={`Select ${el.label}`}
+                        aria-pressed={isSel}
+                        title={el.label}
+                        onPointerDown={(e) => startGesture(e, item, "move")}
+                        onClick={(e) => {
+                          if (e.detail === 0) {
+                            if (e.shiftKey) toggleSelected(el.id);
+                            else setSelectedId(el.id);
+                          }
+                        }}
+                        className={`absolute inset-0 w-full touch-none ${
+                          el.locked ? "cursor-pointer" : "cursor-move"
+                        } ${
+                          isSel
+                            ? "ring-2 ring-blue-600 ring-offset-1 ring-offset-white/80 dark:ring-blue-400"
+                            : "hover:ring-1 hover:ring-blue-400/80"
+                        }`}
+                      />
+                      {isSel && selectedIds.size === 1 && !el.locked ? (
                         <>
-                          <div className="absolute -top-1 -left-1 h-2 w-2 rounded-full border border-white bg-blue-600 shadow-sm" />
-                          <div className="absolute -top-1 -right-1 h-2 w-2 rounded-full border border-white bg-blue-600 shadow-sm" />
-                          <div className="absolute -bottom-1 -left-1 h-2 w-2 rounded-full border border-white bg-blue-600 shadow-sm" />
-                          <div className="absolute -right-1 -bottom-1 h-2 w-2 rounded-full border border-white bg-blue-600 shadow-sm" />
+                          {RESIZE_CORNERS.map(([corner, position]) => (
+                            <div
+                              key={corner}
+                              title="Drag to resize. Hold Shift to keep proportions."
+                              onPointerDown={(e) => startGesture(e, item, corner)}
+                              className={`absolute z-10 grid size-5 -translate-x-1/2 -translate-y-1/2 touch-none place-items-center ${position}`}
+                            >
+                              <span className="size-2.5 rounded-sm border border-white bg-blue-600 shadow-sm" />
+                            </div>
+                          ))}
+                          <span className="pointer-events-none absolute -top-7 left-1/2 h-7 border-l border-blue-600" />
+                          <div
+                            title="Drag to rotate. Shift snaps to 15°."
+                            onPointerDown={(e) => startGesture(e, item, "rotate")}
+                            className="absolute -top-10 left-1/2 z-10 grid size-7 -translate-x-1/2 cursor-grab touch-none place-items-center rounded-full border border-blue-600 bg-white text-blue-700 shadow-sm active:cursor-grabbing"
+                          >
+                            <RotateCw className="size-4" />
+                          </div>
                         </>
                       ) : null}
                     </div>
@@ -1437,18 +1772,14 @@ export function CertificateStudioClient({
                   </CardTitle>
                 </div>
                 <Badge variant={validation.valid ? "success" : "danger"}>
-                  {validation.valid
-                    ? "Ready for A4 Chromium Export"
-                    : "Compliance Issues Found"}
+                  {validation.valid ? "Ready for A4 Export" : "Print Issues Found"}
                 </Badge>
               </div>
             </CardHeader>
             <CardContent className="space-y-1.5 pt-0 text-xs">
               {validation.errors.length === 0 && validation.warnings.length === 0 ? (
                 <p className="text-muted text-[11px]">
-                  All certificate elements are positioned within A4 Landscape margins
-                  (297×210mm). Font scaling, QR verification code, and responsive line
-                  lengths validated.
+                  Page bounds and verification QR checks passed.
                 </p>
               ) : null}
               {validation.errors.map((err) => (
@@ -1703,6 +2034,114 @@ export function CertificateStudioClient({
                       />
                     </div>
 
+                    {selectedEl.type === "image" &&
+                      !isStudentPhotoPlaceholder(selectedEl.content) && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={insertStudentPhoto}
+                        >
+                          Use Student Profile Photo
+                        </Button>
+                      )}
+
+                    {isStudentPhotoFrame(selectedEl) &&
+                      !activePlaceholders.student_photo && (
+                        <p className="text-muted">
+                          {studentPreview
+                            ? "This student has no saved profile photo."
+                            : "Load a student with Preview Student to see their photo here."}
+                        </p>
+                      )}
+                    {selectedEl.type === "image" ||
+                    selectedEl.type === "seal" ||
+                    isStudentPhotoFrame(selectedEl) ? (
+                      <div className="grid grid-cols-2 gap-2 pt-1">
+                        <Select
+                          label="Image Fit"
+                          value={
+                            selectedEl.imageFit ??
+                            (isStudentPhotoPlaceholder(selectedEl.content)
+                              ? "cover"
+                              : "contain")
+                          }
+                          options={[
+                            { label: "Fit whole image", value: "contain" },
+                            { label: "Fill frame", value: "cover" },
+                            { label: "Stretch to frame", value: "fill" },
+                          ]}
+                          onChange={(e) =>
+                            updateElement(selectedEl.id, {
+                              imageFit: e.target
+                                .value as CertificateTemplateElement["imageFit"],
+                            })
+                          }
+                        />
+                        <Input
+                          key={`${selectedEl.id}-zoom-${selectedEl.imageZoom ?? 1}`}
+                          label="Image Zoom (%)"
+                          type="number"
+                          min={1}
+                          step="any"
+                          defaultValue={(selectedEl.imageZoom ?? 1) * 100}
+                          onBlur={(e) => {
+                            const percent = e.target.valueAsNumber;
+                            const zoom = Number.isFinite(percent)
+                              ? Math.max(0.01, percent / 100)
+                              : 1;
+                            e.target.value = String(zoom * 100);
+                            updateElement(selectedEl.id, { imageZoom: zoom });
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") e.currentTarget.blur();
+                          }}
+                        />
+                        <label className="col-span-2 flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={selectedEl.showImageBorder === true}
+                            onChange={(e) =>
+                              updateElement(selectedEl.id, {
+                                showImageBorder: e.target.checked,
+                              })
+                            }
+                          />
+                          Show image border
+                        </label>
+                        <Input
+                          label="Horizontal Focus (%)"
+                          type="number"
+                          min={0}
+                          max={100}
+                          value={selectedEl.imagePositionX ?? 50}
+                          onChange={(e) =>
+                            updateElement(selectedEl.id, {
+                              imagePositionX: Math.min(
+                                100,
+                                Math.max(0, Number(e.target.value))
+                              ),
+                            })
+                          }
+                        />
+                        <Input
+                          label="Vertical Focus (%)"
+                          type="number"
+                          min={0}
+                          max={100}
+                          value={selectedEl.imagePositionY ?? 50}
+                          onChange={(e) =>
+                            updateElement(selectedEl.id, {
+                              imagePositionY: Math.min(
+                                100,
+                                Math.max(0, Number(e.target.value))
+                              ),
+                            })
+                          }
+                        />
+                      </div>
+                    ) : null}
+
                     {/* Typography Grid */}
                     <div className="space-y-2 pt-1">
                       <Select
@@ -1842,8 +2281,9 @@ export function CertificateStudioClient({
                 ) : (
                   <div className="py-12 text-center">
                     <p className="text-muted text-xs">
-                      No element selected. Click any element on the certificate canvas to
-                      edit its properties or drag its position.
+                      {selectedIds.size > 1
+                        ? `${selectedIds.size} layers selected. Drag to move them together.`
+                        : "Select a layer to edit it. Shift-click to select multiple layers."}
                     </p>
                   </div>
                 )
@@ -1863,11 +2303,13 @@ export function CertificateStudioClient({
                     {[...template.elements]
                       .sort((a, b) => (b.zIndex ?? 5) - (a.zIndex ?? 5))
                       .map((el) => {
-                        const isSel = el.id === selectedId;
+                        const isSel = selectedIds.has(el.id);
                         return (
                           <div
                             key={el.id}
-                            onClick={() => setSelectedId(el.id)}
+                            onClick={(e) =>
+                              e.shiftKey ? toggleSelected(el.id) : setSelectedId(el.id)
+                            }
                             className={`flex cursor-pointer items-center justify-between rounded-lg border p-2 transition-colors ${
                               isSel
                                 ? "bg-primary/10 border-primary font-medium"
@@ -1979,6 +2421,17 @@ export function CertificateStudioClient({
                       <label className="flex cursor-pointer items-center gap-2">
                         <input
                           type="checkbox"
+                          checked={template.showPageBorder !== false}
+                          onChange={(e) => {
+                            const showPageBorder = e.target.checked;
+                            commitTemplate((prev) => ({ ...prev, showPageBorder }));
+                          }}
+                        />
+                        <span>Show page border</span>
+                      </label>
+                      <label className="flex cursor-pointer items-center gap-2">
+                        <input
+                          type="checkbox"
                           checked={template.showDoubleGoldBorder !== false}
                           onChange={(e) =>
                             setTemplate((prev) => ({
@@ -2013,7 +2466,20 @@ export function CertificateStudioClient({
                             }))
                           }
                         />
-                        <span>Guilloche Anti-Counterfeit Waves</span>
+                        <span>Guilloché border pattern</span>
+                      </label>
+                      <label className="flex cursor-pointer items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={template.showSealWatermark === true}
+                          onChange={(e) =>
+                            setTemplate((prev) => ({
+                              ...prev,
+                              showSealWatermark: e.target.checked,
+                            }))
+                          }
+                        />
+                        <span>Institute seal watermark</span>
                       </label>
                     </div>
                   </div>
@@ -2184,8 +2650,7 @@ export function CertificateStudioClient({
               {activeTab === "placeholders" ? (
                 <div className="space-y-3 text-xs">
                   <p className="text-muted text-[11px]">
-                    Click any variable to append it to the selected element, or copy the
-                    key to your clipboard.
+                    Insert a variable or copy its key.
                   </p>
 
                   <div className="max-h-[500px] space-y-3 overflow-y-auto pr-1">
@@ -2212,7 +2677,9 @@ export function CertificateStudioClient({
                                   variant="ghost"
                                   className="h-6 px-1.5 text-[10px]"
                                   onClick={() => {
-                                    if (selectedEl) {
+                                    if (isStudentPhotoPlaceholder(item.key)) {
+                                      insertStudentPhoto();
+                                    } else if (selectedEl) {
                                       updateElement(selectedEl.id, {
                                         content:
                                           `${selectedEl.content} ${item.key}`.trim(),

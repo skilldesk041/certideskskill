@@ -66,6 +66,7 @@ export const CERTIFICATE_SAMPLE_PROFILES: SampleProfileItem[] = [
       percentage: "85",
       grade: "A+",
       grade_text: "Distinction with Honours",
+      exam_name: "Final Examination",
       result: "PASS",
       certificate_number: "CERT-SBCI-2026-0001",
       director_name: "Vinkal Prajapati",
@@ -93,6 +94,7 @@ export const CERTIFICATE_SAMPLE_PROFILES: SampleProfileItem[] = [
       percentage: "96",
       grade: "A++",
       grade_text: "First Class with Distinction",
+      exam_name: "Final Examination",
       result: "PASS",
       certificate_number: "CERT-ETA-2026-0084",
       director_name: "Dr. A. K. Verma",
@@ -123,6 +125,7 @@ export const CERTIFICATE_SAMPLE_PROFILES: SampleProfileItem[] = [
       percentage: "87",
       grade: "A+",
       grade_text: "First Division with Star Honours",
+      exam_name: "Final Examination",
       result: "PASS",
       certificate_number: "CERT-MAIAITR-2026-987621-PRO",
       director_name: "Prof. Narendra Pratap Singh",
@@ -192,13 +195,37 @@ export function resolveApprovedPlaceholders(
   templateText: string,
   values: CertificatePlaceholderValues
 ): string {
-  return templateText.replace(/\{\{([a-z_]+)\}\}/g, (_match, key: string) => {
-    if ((APPROVED_CERTIFICATE_PLACEHOLDER_KEYS as readonly string[]).includes(key)) {
-      const val = values[key as CertificatePlaceholderKey];
-      return val !== undefined && val !== null ? String(val) : "";
+  return templateText.replace(
+    /\{\{\s*(studentPhotoUrl|[a-z_]+)\s*\}\}/g,
+    (_match, token: string) => {
+      const key = token === "studentPhotoUrl" ? "student_photo" : token;
+      if ((APPROVED_CERTIFICATE_PLACEHOLDER_KEYS as readonly string[]).includes(key)) {
+        const val = values[key as CertificatePlaceholderKey];
+        return val !== undefined && val !== null ? String(val) : "";
+      }
+      return "";
     }
-    return "";
-  });
+  );
+}
+
+export function isStudentPhotoPlaceholder(content: string) {
+  return /\{\{\s*(student_photo|studentPhotoUrl)\s*\}\}/.test(content);
+}
+
+export function isStudentPhotoFrame(element: { type: string; content: string }) {
+  return (
+    ["image", "text", "placeholder"].includes(element.type) &&
+    isStudentPhotoPlaceholder(element.content)
+  );
+}
+
+export function hasMissingAcademicData(
+  content: string,
+  values: CertificatePlaceholderValues
+) {
+  return [...content.matchAll(/\{\{\s*(percentage|marks|exam_name|result)\s*\}\}/g)].some(
+    ([, key]) => !values[key as "percentage" | "marks" | "exam_name" | "result"]?.trim()
+  );
 }
 
 export function buildCertificateDownloadFilename(params: {

@@ -60,6 +60,11 @@ export interface CertificateTemplateElement {
   rotationDeg?: number | undefined;
   opacity?: number | undefined;
   borderRadiusPx?: number | undefined;
+  imageFit?: "contain" | "cover" | "fill" | undefined;
+  imageZoom?: number | undefined;
+  showImageBorder?: boolean | undefined;
+  imagePositionX?: number | undefined;
+  imagePositionY?: number | undefined;
 }
 
 export type CertificatePresetKey =
@@ -86,8 +91,10 @@ export interface CertificateTemplateRecord {
   accentColorHex?: string | undefined;
   secondaryColorHex?: string | undefined;
   showDoubleGoldBorder?: boolean | undefined;
+  showPageBorder?: boolean | undefined;
   showCornerDecorations?: boolean | undefined;
   showGuillocheBg?: boolean | undefined;
+  showSealWatermark?: boolean | undefined;
   watermarkText: string;
   watermarkOpacity?: number | undefined;
   marginTopMm?: number | undefined;
