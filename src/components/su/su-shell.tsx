@@ -3,7 +3,6 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { signOut } from "firebase/auth";
 import {
   Activity,
   AlertTriangle,
@@ -60,7 +59,6 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { suNavGroups, suRouteTitles, type SuNavIcon } from "@/config/su-nav";
-import { getClientAuth, isFirebaseClientConfigured } from "@/lib/firebase/client";
 import { Logo } from "@/components/layout/logo";
 import { SidebarMenu, type SidebarMenuGroup } from "@/components/portal/sidebar-menu";
 import { SignOutConfirmModal } from "@/components/portal/sign-out-confirm-modal";
@@ -216,9 +214,11 @@ export function SuShell({
     setLoggingOut(true);
     try {
       await fetch("/api/auth/logout", { method: "POST" });
-      if (isFirebaseClientConfigured()) {
-        await signOut(getClientAuth()).catch(() => undefined);
-      }
+      await import("@/lib/firebase/client")
+        .then(({ getClientAuth, isFirebaseClientConfigured }) => {
+          if (isFirebaseClientConfigured()) return getClientAuth().signOut();
+        })
+        .catch(() => undefined);
       router.push("/");
     } finally {
       setLoggingOut(false);

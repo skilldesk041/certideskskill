@@ -73,9 +73,22 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
     window.addEventListener("appinstalled", onAppInstalled);
 
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker
-        .register("/sw.js")
+    const serviceWorker = navigator.serviceWorker;
+    if (serviceWorker && process.env.NODE_ENV === "development") {
+      // A worker installed by a previous local production run can survive next dev.
+      void serviceWorker
+        .getRegistration("/")
+        .then((registration) => {
+          const worker =
+            registration?.active ?? registration?.waiting ?? registration?.installing;
+          if (worker?.scriptURL === new URL("/sw.js", window.location.origin).href) {
+            return registration?.unregister();
+          }
+        })
+        .catch(() => undefined);
+    } else if (serviceWorker) {
+      serviceWorker
+        .register("/sw.js", { updateViaCache: "none" })
         .then((reg) => {
           if (reg.waiting) {
             setUpdateWaiting(reg.waiting);

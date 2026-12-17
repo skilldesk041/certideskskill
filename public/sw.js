@@ -1,4 +1,5 @@
-const CACHE_NAME = "certidesk-pwa-v1";
+const CACHE_PREFIX = "certidesk-pwa-";
+const CACHE_NAME = `${CACHE_PREFIX}v2`;
 const OFFLINE_URL = "/offline";
 
 const PRECACHE_ASSETS = ["/", "/offline", "/download", "/pwa-icon/192", "/pwa-icon/512"];
@@ -28,7 +29,11 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+        Promise.all(
+          keys
+            .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+            .map((key) => caches.delete(key))
+        )
       )
       .then(() => self.clients.claim())
   );
@@ -46,6 +51,9 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+
+  // Next.js must load matching chunks and manifests from its own build.
+  if (url.pathname.startsWith("/_next/")) return;
 
   // Never cache authenticated portals, APIs, or login flows
   if (PRIVATE_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) {
@@ -65,11 +73,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // Stale-while-revalidate for static public assets
-  if (
-    url.pathname.startsWith("/_next/static/") ||
-    url.pathname.startsWith("/images/") ||
-    url.pathname.startsWith("/pwa-icon/")
-  ) {
+  if (url.pathname.startsWith("/images/") || url.pathname.startsWith("/pwa-icon/")) {
     event.respondWith(
       caches.match(request).then((cached) => {
         const networkFetch = fetch(request)
