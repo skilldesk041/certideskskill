@@ -82,7 +82,7 @@ describe("CertiDesk Pro: Certificate Studio & Pixel-Perfect PDF Engine", () => {
           id: "el_oob",
           type: "text" as const,
           label: "Out of Bounds",
-          xMm: 280,
+          xMm: 300,
           widthMm: 40,
         },
       ],

@@ -2007,19 +2007,6 @@ export function CertificateStudioClient({
                         }
                       />
                       <Input
-                        label="Opacity (0-1)"
-                        type="number"
-                        min={0}
-                        max={1}
-                        step="0.05"
-                        value={String(selectedEl.opacity ?? 1)}
-                        onChange={(e) =>
-                          updateElement(selectedEl.id, {
-                            opacity: Number(e.target.value),
-                          })
-                        }
-                      />
-                      <Input
                         label="Radius (px)"
                         type="number"
                         min={0}
@@ -2032,6 +2019,27 @@ export function CertificateStudioClient({
                           })
                         }
                       />
+                      <label className="col-span-2 grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1">
+                        <span className="text-foreground font-medium">Opacity</span>
+                        <span aria-hidden="true" className="text-muted tabular-nums">
+                          {Math.round((selectedEl.opacity ?? 1) * 100)}%
+                        </span>
+                        <input
+                          aria-label="Opacity"
+                          aria-valuetext={`${Math.round((selectedEl.opacity ?? 1) * 100)}%`}
+                          className="accent-primary col-span-2 w-full"
+                          type="range"
+                          min={0}
+                          max={100}
+                          step={1}
+                          value={Math.round((selectedEl.opacity ?? 1) * 100)}
+                          onChange={(e) =>
+                            updateElement(selectedEl.id, {
+                              opacity: e.currentTarget.valueAsNumber / 100,
+                            })
+                          }
+                        />
+                      </label>
                     </div>
 
                     {selectedEl.type === "image" &&
