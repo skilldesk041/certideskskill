@@ -1,5 +1,6 @@
 import type { CertificateTemplateRecord } from "@/types/templates";
 import { certificateBoxBounds } from "./certificate-geometry";
+import { certificateElementOpacity } from "./certificate-print-style";
 import {
   hasMissingAcademicData,
   isStudentPhotoFrame,
@@ -34,7 +35,18 @@ export function validateCertificateBeforeExport(params: {
 
   let hasQr = false;
   for (const el of template.elements) {
-    if (el.visible === false) continue;
+    const studentPhoto = isStudentPhotoFrame(el);
+    if (el.visible === false || certificateElementOpacity(el.opacity) === 0) continue;
+    if (
+      !studentPhoto &&
+      placeholders &&
+      hasMissingAcademicData(el.content, placeholders)
+    ) {
+      warnings.push(
+        `"${el.label}" will be hidden because its result data is unavailable.`
+      );
+      continue;
+    }
     if (el.type === "qr_code") {
       hasQr = true;
       if (Math.min(el.widthMm, el.heightMm) < 22) {
@@ -45,7 +57,6 @@ export function validateCertificateBeforeExport(params: {
     }
 
     const bounds = certificateBoxBounds(el);
-    const studentPhoto = isStudentPhotoFrame(el);
     const image = studentPhoto || ["image", "seal", "medal"].includes(el.type);
     const clipped =
       bounds.left < -0.15 ||
@@ -57,12 +68,14 @@ export function validateCertificateBeforeExport(params: {
       bounds.bottom <= 0 ||
       bounds.left >= width ||
       bounds.top >= height;
-    if (el.widthMm <= 0 || el.heightMm <= 0 || outside || (clipped && !image)) {
+    if (el.widthMm <= 0 || el.heightMm <= 0 || outside) {
       errors.push(
         `Element "${el.label}" (${el.xMm}mm, ${el.yMm}mm, ${el.widthMm}×${el.heightMm}mm) extends outside the A4 page boundary.`
       );
     } else if (clipped) {
-      warnings.push(`Image "${el.label}" will be cropped at the paper edge.`);
+      warnings.push(
+        `${image ? "Image" : "Element"} "${el.label}" will be cropped at the paper edge.`
+      );
     } else if (
       bounds.left < 5 ||
       bounds.top < 5 ||
@@ -72,16 +85,6 @@ export function validateCertificateBeforeExport(params: {
       warnings.push(`Element "${el.label}" is within 5 mm of the paper edge.`);
     }
 
-    if (
-      !studentPhoto &&
-      placeholders &&
-      hasMissingAcademicData(el.content, placeholders)
-    ) {
-      warnings.push(
-        `"${el.label}" will be hidden because its result data is unavailable.`
-      );
-      continue;
-    }
     if (placeholders && studentPhoto && !placeholders.student_photo?.trim()) {
       warnings.push(`"${el.label}" is using an empty photo frame.`);
     }

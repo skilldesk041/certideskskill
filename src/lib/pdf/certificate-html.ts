@@ -10,6 +10,7 @@ import {
   type CertificatePlaceholderValues,
 } from "./certificate-placeholders";
 import {
+  certificateElementOpacity,
   certificateGuillochePaths,
   certificateImageStyle,
 } from "./certificate-print-style";
@@ -207,8 +208,10 @@ export function renderCertificateElementHtml(params: {
 }): string {
   const { el, placeholders, qrDataUrl, navyHex, goldHex } = params;
   const studentPhoto = isStudentPhotoFrame(el);
+  const opacity = certificateElementOpacity(el.opacity);
   if (
     el.visible === false ||
+    opacity === 0 ||
     (!studentPhoto && hasMissingAcademicData(el.content, placeholders))
   )
     return "";
@@ -222,7 +225,6 @@ export function renderCertificateElementHtml(params: {
   const resolved = resolveApprovedPlaceholders(el.content, placeholders);
 
   const rotation = el.rotationDeg ?? 0;
-  const opacity = el.opacity ?? 1;
   const radius = el.borderRadiusPx ?? 0;
   const baseBoxStyle = `position:absolute;left:${left};top:${top};width:${width};height:${height};z-index:${zIndex};box-sizing:border-box;${rotation ? `transform:rotate(${rotation}deg);` : ""}${opacity !== 1 ? `opacity:${opacity};` : ""}${radius ? `border-radius:${radius}px;overflow:hidden;` : ""}`;
   if (el.type === "image" || el.type === "seal" || studentPhoto) {

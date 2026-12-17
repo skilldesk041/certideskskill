@@ -21,6 +21,7 @@ import {
   type CertificatePlaceholderValues,
 } from "./certificate-placeholders";
 import {
+  certificateElementOpacity,
   certificateGuillochePaths,
   certificateImageStyle,
 } from "./certificate-print-style";
@@ -86,6 +87,7 @@ function drawCertificateImage(
     y: -height / 2 + (height - imageHeight) * (1 - focusY / 100),
     width: imageWidth,
     height: imageHeight,
+    opacity: certificateElementOpacity(el.opacity),
   });
   if (el.showImageBorder) {
     page.drawRectangle({
@@ -95,6 +97,7 @@ function drawCertificateImage(
       height,
       borderColor: parseHexColor(el.borderColorHex || "#D4AF37"),
       borderWidth: 1,
+      borderOpacity: certificateElementOpacity(el.opacity),
     });
   }
   page.pushOperators(popGraphicsState());
@@ -253,8 +256,10 @@ export async function renderCertificatePdfBuffer(params: {
 
   for (const el of template.elements) {
     const studentPhoto = isStudentPhotoFrame(el);
+    const opacity = certificateElementOpacity(el.opacity);
     if (
       el.visible === false ||
+      opacity === 0 ||
       (!studentPhoto && hasMissingAcademicData(el.content, placeholders))
     )
       continue;
@@ -269,6 +274,7 @@ export async function renderCertificatePdfBuffer(params: {
         end: { x: xPt + widthPt, y: pageHeightPt - yPtTop },
         thickness: 1.2,
         color: parseHexColor(el.colorHex),
+        opacity,
       });
       continue;
     }
@@ -291,12 +297,14 @@ export async function renderCertificatePdfBuffer(params: {
         y: cy,
         size: (widthPt / 2) * 0.88,
         color: goldColor,
+        opacity,
       });
       page.drawCircle({
         x: cx,
         y: cy,
         size: (widthPt / 2) * 0.72,
         color: navyColor,
+        opacity,
       });
       page.drawText("CERTIFIED", {
         x: cx - 18,
@@ -304,6 +312,7 @@ export async function renderCertificatePdfBuffer(params: {
         size: 6.5,
         font: helveticaBold,
         color: rgb(1, 1, 1),
+        opacity,
       });
       page.drawText("STUDENT", {
         x: cx - 15,
@@ -311,6 +320,7 @@ export async function renderCertificatePdfBuffer(params: {
         size: 6.5,
         font: helveticaBold,
         color: goldColor,
+        opacity,
       });
       continue;
     }
@@ -335,6 +345,7 @@ export async function renderCertificatePdfBuffer(params: {
         size: (Math.min(widthPt, heightPt) / 2) * 0.9,
         borderColor: navyColor,
         borderWidth: 1.6,
+        borderOpacity: opacity,
       });
       page.drawText("VERIFIED SEAL", {
         x: cx - 22,
@@ -342,6 +353,7 @@ export async function renderCertificatePdfBuffer(params: {
         size: 6,
         font: helveticaBold,
         color: navyColor,
+        opacity,
       });
       continue;
     }
@@ -354,6 +366,7 @@ export async function renderCertificatePdfBuffer(params: {
           width: widthPt,
           height: heightPt,
           color: rgb(0.95, 0.96, 0.98),
+          opacity,
         });
         page.drawText("PHOTO", {
           x:
@@ -363,6 +376,7 @@ export async function renderCertificatePdfBuffer(params: {
           size: 6,
           font: helveticaBold,
           color: navyColor,
+          opacity,
         });
       } else if (
         el.content.includes("signature") ||
@@ -373,6 +387,7 @@ export async function renderCertificatePdfBuffer(params: {
           end: { x: xPt + widthPt, y: pageHeightPt - yPtTop - heightPt + 2 },
           thickness: 0.8,
           color: navyColor,
+          opacity,
         });
       }
       continue;
@@ -395,6 +410,8 @@ export async function renderCertificatePdfBuffer(params: {
         color: bg,
         borderColor: el.borderColorHex ? parseHexColor(el.borderColorHex) : goldColor,
         borderWidth: el.type === "banner" ? 1.5 : 0.8,
+        opacity,
+        borderOpacity: opacity,
       });
     }
 
@@ -448,6 +465,7 @@ export async function renderCertificatePdfBuffer(params: {
       size: fontSize,
       font,
       color: parseHexColor(el.colorHex),
+      opacity,
     });
   }
 

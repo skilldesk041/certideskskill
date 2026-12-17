@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { PDFDocument } from "pdf-lib";
+import { PDFDict, PDFDocument, PDFName } from "pdf-lib";
 import {
   alignCertificateAxis,
   certificateBoxBounds,
@@ -50,7 +50,7 @@ describe("certificate editor transforms", () => {
     });
   });
 
-  it("checks the rotated bounds rather than just the unrotated box", () => {
+  it("warns when rotation takes a visible layer past the paper edge", () => {
     const template = buildSbciNavyGoldTemplate();
     template.elements[0] = {
       ...template.elements[0]!,
@@ -58,9 +58,11 @@ describe("certificate editor transforms", () => {
       yMm: 0,
       rotationDeg: 45,
     };
-    expect(validateCertificateBeforeExport({ template }).errors).toEqual([
-      expect.stringContaining("Institute Logo"),
-    ]);
+    const validation = validateCertificateBeforeExport({ template });
+    expect(validation.valid).toBe(true);
+    expect(validation.warnings).toContain(
+      'Element "Institute Logo" will be cropped at the paper edge.'
+    );
   });
 
   it("allows a picture to bleed off the page without allowing it to disappear entirely", () => {
@@ -74,6 +76,71 @@ describe("certificate editor transforms", () => {
     );
     template.elements[0] = { ...logo, xMm: -100 };
     expect(validateCertificateBeforeExport({ template }).valid).toBe(false);
+  });
+
+  it("exports oversized decorative layers and preserves image and text opacity", async () => {
+    const preset = buildSbciNavyGoldTemplate();
+    const template = {
+      ...preset,
+      showPageBorder: false,
+      showSealWatermark: false,
+      elements: [
+        {
+          ...preset.elements[0]!,
+          type: "image" as const,
+          content: photo,
+          xMm: -5.26,
+          yMm: -6.12,
+          widthMm: 309.55,
+          heightMm: 222.25,
+          opacity: 0.35,
+        },
+        {
+          ...preset.elements[0]!,
+          id: "decorative-banner",
+          type: "banner" as const,
+          content: "Decoration",
+          xMm: -3,
+          yMm: 0.31,
+          widthMm: 355.55,
+          heightMm: 219.03,
+          opacity: 0.6,
+        },
+      ],
+    };
+    expect(validateCertificateBeforeExport({ template }).valid).toBe(true);
+    const placeholders = { student_name: "Test Student" };
+    const html = buildCertificateCanvasInnerHtml({
+      template,
+      placeholders,
+      qrDataUrl: photo,
+    });
+    expect(html).toContain("opacity:0.35;");
+    expect(html).toContain("opacity:0.6;");
+
+    const file = await PDFDocument.load(
+      await renderCertificatePdfBuffer({ template, placeholders, verifyUrl })
+    );
+    const page = file.getPage(0);
+    expect(page.getWidth()).toBeCloseTo(297 * (72 / 25.4), 1);
+    expect(page.getHeight()).toBeCloseTo(210 * (72 / 25.4), 1);
+    const graphics = page.node.Resources()?.lookup(PDFName.of("ExtGState"), PDFDict);
+    const states = graphics
+      ?.keys()
+      .map((key) => graphics.lookup(key, PDFDict).toString());
+    expect(states).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("/ca 0.35"),
+        expect.stringContaining("/ca 0.6"),
+        expect.stringContaining("/CA 0.6"),
+      ])
+    );
+  });
+
+  it("ignores fully transparent layers in print validation", () => {
+    const template = buildSbciNavyGoldTemplate();
+    template.elements[0] = { ...template.elements[0]!, yMm: -100, opacity: 0 };
+    expect(validateCertificateBeforeExport({ template }).valid).toBe(true);
   });
 });
 

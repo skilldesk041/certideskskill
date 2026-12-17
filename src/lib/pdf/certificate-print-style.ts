@@ -1,6 +1,12 @@
 import type { CertificateTemplateElement } from "@/types/templates";
 import { isStudentPhotoFrame } from "./certificate-placeholders";
 
+export function certificateElementOpacity(opacity: number | undefined): number {
+  return typeof opacity === "number" && Number.isFinite(opacity)
+    ? Math.min(1, Math.max(0, opacity))
+    : 1;
+}
+
 export function certificateImageStyle(element: CertificateTemplateElement) {
   const percent = (value: number | undefined) =>
     typeof value === "number" && Number.isFinite(value)
