@@ -397,6 +397,7 @@ export async function admitStudent(
 
     let admittedCourse: CourseRecord | undefined;
     let admittedBatch: BatchRecord | undefined;
+    let nextBatchEnrolledCount = 0;
 
     const debitTx = await db.runTransaction(async (tx) => {
       const instRef = institutesCollection().doc(institute.id);
@@ -442,9 +443,22 @@ export async function admitStudent(
             `Batch "${validated.batch.name}" is full (${occupiedSeats}/${validated.batch.capacity} seats occupied).`
           );
         }
+        nextBatchEnrolledCount = occupiedSeats + 1;
+      }
 
+      // All Firestore transaction reads MUST happen before any tx.set / tx.update
+      const feePlanId = `FPL_${studentId}`;
+      const feePlanRef = db.collection("student_fee_plans").doc(feePlanId);
+      const shouldCreateFeePlan =
+        Boolean(admittedCourse) &&
+        ((admittedCourse?.feePaise ?? 0) > 0 ||
+          (admittedCourse?.monthlyFeePaise ?? 0) > 0);
+      const existingPlanSnap = shouldCreateFeePlan ? await tx.get(feePlanRef) : null;
+
+      if (input.batchId && admittedBatch) {
+        const batchRef = db.collection("batches").doc(input.batchId);
         tx.update(batchRef, {
-          enrolledCount: occupiedSeats + 1,
+          enrolledCount: nextBatchEnrolledCount,
           updatedAt: now,
         });
       }
@@ -463,41 +477,35 @@ export async function admitStudent(
       tx.set(studentsCollection().doc(studentId), studentRecord);
 
       if (
+        shouldCreateFeePlan &&
         admittedCourse &&
-        (admittedCourse.feePaise > 0 || (admittedCourse.monthlyFeePaise ?? 0) > 0)
+        existingPlanSnap &&
+        !existingPlanSnap.exists
       ) {
-        const feePlanId = `FPL_${studentId}`;
-        const feePlanRef = db.collection("student_fee_plans").doc(feePlanId);
-        const existingPlan = await tx.get(feePlanRef);
-        if (!existingPlan.exists) {
-          const feeStartMonth =
-            input.feeStartMonth?.trim() ||
-            (input.sessionFromDate || input.admissionDate || now.slice(0, 10)).slice(
-              0,
-              7
-            );
-          const startDate = `${feeStartMonth}-01`;
-          const totalFeePaise = Math.max(0, admittedCourse.feePaise);
-          tx.set(feePlanRef, {
-            id: feePlanId,
-            instituteId: institute.id,
-            studentId,
-            studentCode,
-            studentName: input.fullName,
-            courseName: admittedCourse.name,
-            totalFeePaise,
-            discountPaise: 0,
-            paidPaise: 0,
-            pendingPaise: totalFeePaise,
-            monthlyFeePaise: admittedCourse.monthlyFeePaise ?? 0,
-            durationMonths: admittedCourse.durationMonths ?? 0,
-            admissionFeePaise: admittedCourse.admissionFeePaise ?? 0,
-            startDate,
-            feeStartMonth,
-            createdAt: now,
-            updatedAt: now,
-          });
-        }
+        const feeStartMonth =
+          input.feeStartMonth?.trim() ||
+          (input.sessionFromDate || input.admissionDate || now.slice(0, 10)).slice(0, 7);
+        const startDate = `${feeStartMonth}-01`;
+        const totalFeePaise = Math.max(0, admittedCourse.feePaise);
+        tx.set(feePlanRef, {
+          id: feePlanId,
+          instituteId: institute.id,
+          studentId,
+          studentCode,
+          studentName: input.fullName,
+          courseName: admittedCourse.name,
+          totalFeePaise,
+          discountPaise: 0,
+          paidPaise: 0,
+          pendingPaise: totalFeePaise,
+          monthlyFeePaise: admittedCourse.monthlyFeePaise ?? 0,
+          durationMonths: admittedCourse.durationMonths ?? 0,
+          admissionFeePaise: admittedCourse.admissionFeePaise ?? 0,
+          startDate,
+          feeStartMonth,
+          createdAt: now,
+          updatedAt: now,
+        });
       }
 
       tx.set(usersCollection().doc(createdUid!), {
