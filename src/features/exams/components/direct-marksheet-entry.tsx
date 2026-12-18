@@ -9,11 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {
-  allocateMarksByTargetPercentage,
-  normalizeMarksInput,
-  validateSubjectMarksEntry,
-} from "@/lib/utils/marks";
+import { normalizeMarksInput, validateSubjectMarksEntry } from "@/lib/utils/marks";
+import { computeGradeAndResult } from "@/lib/utils/academic-grading";
 import type { CourseRecord } from "@/types/academic";
 
 interface StudentOption {
@@ -26,81 +23,35 @@ interface StudentOption {
 }
 
 interface SubjectRow {
+  subjectId: string;
   subjectName: string;
   theoryMax: number;
   labMax: number;
+  maxMarks: number;
+  passingMarks: number;
   theoryObtained: string;
   labObtained: string;
 }
 
-const DEFAULT_SUBJECTS: SubjectRow[] = [
-  {
-    subjectName: "COMPUTER FUNDAMENTALS, IT & WINDOWS",
-    theoryMax: 60,
-    labMax: 40,
-    theoryObtained: "",
-    labObtained: "",
-  },
-  {
-    subjectName: "MS WORD",
-    theoryMax: 60,
-    labMax: 40,
-    theoryObtained: "",
-    labObtained: "",
-  },
-  {
-    subjectName: "MS EXCEL",
-    theoryMax: 60,
-    labMax: 40,
-    theoryObtained: "",
-    labObtained: "",
-  },
-  {
-    subjectName: "MS POWERPOINT",
-    theoryMax: 60,
-    labMax: 40,
-    theoryObtained: "",
-    labObtained: "",
-  },
-  {
-    subjectName: "MS OUTLOOK & INTERNET",
-    theoryMax: 60,
-    labMax: 40,
-    theoryObtained: "",
-    labObtained: "",
-  },
-  {
-    subjectName: "TALLY PRIME WITH GST",
-    theoryMax: 60,
-    labMax: 40,
-    theoryObtained: "",
-    labObtained: "",
-  },
-];
-
-function getGrade(pct: number) {
-  if (pct >= 91) return "AA";
-  if (pct >= 81) return "A+";
-  if (pct >= 71) return "A";
-  if (pct >= 61) return "B+";
-  if (pct >= 51) return "B";
-  if (pct >= 41) return "D";
-  return "X";
-}
-
 function mapCourseSubjectsToRows(course: CourseRecord | undefined): SubjectRow[] {
   if (!course || course.subjects.length === 0) return [];
-  return [...course.subjects]
+  return course.subjects
+    .filter((subject) => subject.active !== false)
     .sort((a, b) => a.order - b.order)
     .map((sub) => {
       const hasSplit =
         sub.theoryMaxMarks !== undefined || sub.practicalMaxMarks !== undefined;
-      const theoryMax = hasSplit ? (sub.theoryMaxMarks ?? 0) : sub.maxMarks;
+      const theoryMax = hasSplit
+        ? (sub.theoryMaxMarks ?? Math.max(0, sub.maxMarks - (sub.practicalMaxMarks ?? 0)))
+        : sub.maxMarks;
       const labMax = hasSplit ? (sub.practicalMaxMarks ?? 0) : 0;
       return {
+        subjectId: sub.id,
         subjectName: sub.name,
         theoryMax,
         labMax,
+        maxMarks: sub.maxMarks,
+        passingMarks: sub.passingMarks ?? Math.ceil(sub.maxMarks * 0.35),
         theoryObtained: "",
         labObtained: "",
       };
@@ -121,7 +72,7 @@ export function DirectMarksheetEntry({
     defaultStudentId || students[0]?.id || ""
   );
   const [examTitle, setExamTitle] = React.useState("");
-  const [targetPct, setTargetPct] = React.useState("");
+  const [examDate, setExamDate] = React.useState("");
   const findCourseForStudent = (student: StudentOption | undefined) => {
     if (!student) return undefined;
     if (student.courseId) {
@@ -136,16 +87,11 @@ export function DirectMarksheetEntry({
   const matchedCourse = findCourseForStudent(selectedStudent);
 
   const [rows, setRows] = React.useState<SubjectRow[]>(() => {
-    if (courses.length === 0) return DEFAULT_SUBJECTS;
     return mapCourseSubjectsToRows(matchedCourse);
   });
 
   const handleStudentChange = (nextStudentId: string) => {
     setStudentId(nextStudentId);
-    if (courses.length === 0) {
-      setRows(DEFAULT_SUBJECTS);
-      return;
-    }
     const nextStudent = students.find((s) => s.id === nextStudentId);
     const nextCourse = findCourseForStudent(nextStudent);
     setRows(mapCourseSubjectsToRows(nextCourse));
@@ -156,50 +102,20 @@ export function DirectMarksheetEntry({
     text: string;
   } | null>(null);
 
-  const handleAutoAllocate = () => {
-    setFeedback(null);
-    const pct = Number(targetPct);
-    if (!targetPct.trim() || Number.isNaN(pct)) {
-      setFeedback({
-        type: "error",
-        text: "Enter a valid Target Percentage (e.g. 91).",
-      });
-      return;
-    }
-    const hasManualEntries = rows.some(
-      (r) => r.theoryObtained.trim() !== "" || r.labObtained.trim() !== ""
-    );
-    if (
-      hasManualEntries &&
-      !window.confirm(
-        "Some marks are already entered. Replace them with auto-calculated marks?"
-      )
-    ) {
-      return;
-    }
-    const allocated = allocateMarksByTargetPercentage(rows, pct);
-    if (!allocated.ok) {
-      setFeedback({ type: "error", text: allocated.error });
-      return;
-    }
-    setRows(allocated.rows);
-    setFeedback({
-      type: "success",
-      text: `Auto-allocated ${allocated.totalObtained}/${allocated.totalMax} (${allocated.actualPercentage}%). Review and click Add Marksheet to issue.`,
-    });
-  };
-
   const summary = React.useMemo(() => {
     let totalMax = 0;
     let totalObtained = 0;
+    let allPassed = rows.length > 0;
     for (const r of rows) {
-      totalMax += r.theoryMax + r.labMax;
-      totalObtained +=
+      totalMax += r.maxMarks;
+      const obtained =
         (r.theoryObtained === "" ? 0 : Number(r.theoryObtained)) +
         (r.labObtained === "" ? 0 : Number(r.labObtained));
+      totalObtained += obtained;
+      allPassed &&= obtained >= r.passingMarks;
     }
     const pct = totalMax > 0 ? Math.round((totalObtained / totalMax) * 10000) / 100 : 0;
-    return { totalMax, totalObtained, pct, grade: getGrade(pct) };
+    return { totalMax, totalObtained, pct, ...computeGradeAndResult(pct, allPassed) };
   }, [rows]);
 
   const updateRow = (idx: number, patch: Partial<SubjectRow>) => {
@@ -228,9 +144,7 @@ export function DirectMarksheetEntry({
       return;
     }
     const validatedSubjects: {
-      subjectName: string;
-      theoryMax: number;
-      labMax: number;
+      subjectId: string;
       theoryObtained: number;
       labObtained: number;
     }[] = [];
@@ -248,9 +162,7 @@ export function DirectMarksheetEntry({
         return;
       }
       validatedSubjects.push({
-        subjectName: row.subjectName,
-        theoryMax: row.theoryMax,
-        labMax: row.labMax,
+        subjectId: row.subjectId,
         theoryObtained: check.theoryObtained,
         labObtained: check.labObtained,
       });
@@ -265,6 +177,7 @@ export function DirectMarksheetEntry({
         body: JSON.stringify({
           studentId,
           examTitle: examTitle.trim() || selectedStudent?.courseName || "Final Exam",
+          examDate: examDate || undefined,
           subjects: validatedSubjects,
         }),
       });
@@ -300,7 +213,7 @@ export function DirectMarksheetEntry({
               Total: {summary.totalObtained} / {summary.totalMax}
             </Badge>
             <Badge variant="primary">{summary.pct}%</Badge>
-            <Badge variant={summary.pct >= 40 ? "success" : "danger"}>
+            <Badge variant={summary.result === "PASS" ? "success" : "danger"}>
               Grade: {summary.grade}
             </Badge>
           </div>
@@ -341,30 +254,12 @@ export function DirectMarksheetEntry({
               value={examTitle}
               onChange={(e) => setExamTitle(e.target.value)}
             />
-          </div>
-
-          <div className="bg-surface border-border flex flex-wrap items-end gap-2 rounded-lg border p-3">
-            <div className="w-44">
-              <Input
-                label="Auto Calculate by Target %"
-                type="number"
-                min={0}
-                max={100}
-                step="0.1"
-                placeholder="e.g. 91"
-                value={targetPct}
-                onChange={(e) => setTargetPct(e.target.value)}
-              />
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={rows.length === 0}
-              onClick={handleAutoAllocate}
-            >
-              Auto Calculate Marks
-            </Button>
+            <Input
+              label="Examination date"
+              type="date"
+              value={examDate}
+              onChange={(event) => setExamDate(event.target.value)}
+            />
           </div>
 
           <div className="border-border overflow-x-auto rounded-xl border">

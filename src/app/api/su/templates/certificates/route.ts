@@ -3,11 +3,13 @@ import { z } from "zod";
 import { requireSessionUser } from "@/lib/security/session";
 import {
   listCertificateTemplates,
+  manageCertificateTemplate,
   saveCertificateTemplate,
 } from "@/services/template-studio.service";
 import { handleApiError, jsonError, jsonOk } from "@/lib/utils/api-response";
 import type { CertificatePresetKey, TemplateFontFamily } from "@/types/templates";
 import { validateCertificateBeforeExport } from "@/lib/pdf/certificate-validation";
+import { revalidatePath } from "next/cache";
 
 const saveSchema = z.object({
   id: z.string().optional(),
@@ -83,6 +85,31 @@ export async function GET() {
     await requireSessionUser("super_admin");
     const templates = await listCertificateTemplates();
     return jsonOk({ templates });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  try {
+    const actor = await requireSessionUser("super_admin");
+    const parsed = z
+      .object({
+        id: z
+          .string()
+          .min(1)
+          .max(150)
+          .regex(/^[A-Za-z0-9_-]+$/),
+        version: z.number().int().positive(),
+        action: z.enum(["duplicate", "publish", "activate", "archive", "delete"]),
+      })
+      .safeParse(await request.json().catch(() => null));
+    if (!parsed.success)
+      return jsonError(400, "VALIDATION_ERROR", "Select a valid template and action.");
+    const { id, version, action } = parsed.data;
+    const template = await manageCertificateTemplate(actor, id, version, action);
+    revalidatePath("/su/certificate-templates");
+    return jsonOk({ template });
   } catch (error) {
     return handleApiError(error);
   }

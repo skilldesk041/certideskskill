@@ -1,238 +1,21 @@
 "use client";
 
-import * as React from "react";
-import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  ArrowLeft,
-  Copy,
-  Eye,
-  EyeOff,
-  Grid,
-  Layers,
-  Lock,
-  Plus,
-  Printer,
-  Redo2,
-  Save,
-  Shuffle,
-  Sparkles,
-  Trash2,
-  Type,
-  Undo2,
-  Unlock,
-  ZoomIn,
-  ZoomOut,
-} from "lucide-react";
+import QRCode from "qrcode";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
+import { Select } from "@/components/ui/select";
+import {
+  buildMarksheetDocument,
+  DEMO_MARKSHEET,
+  MARKSHEET_DESIGNS,
+  marksheetVariables,
+} from "@/lib/pdf/marksheet-document";
 import type {
   CertificateTemplateElement,
   MarksheetTemplateRecord,
 } from "@/types/templates";
-
-const DEFAULT_ELEMENTS: CertificateTemplateElement[] = [
-  {
-    id: "mks_hdr",
-    type: "text",
-    label: "Header Title",
-    content: "{{institute_name}}\nSTATEMENT OF MARKS & ACADEMIC TRANSCRIPT",
-    xMm: 15,
-    yMm: 14,
-    widthMm: 180,
-    heightMm: 22,
-    fontFamily: "Helvetica",
-    fontSizePt: 16,
-    fontWeight: "bold",
-    colorHex: "#0F172A",
-    align: "center",
-    zIndex: 2,
-  },
-  {
-    id: "mks_stu",
-    type: "placeholder",
-    label: "Student Details",
-    content:
-      "Student: {{student_name}}   |   Roll/ID: {{student_id}}\nCourse: {{course_name}}   |   Session: {{academic_session}}",
-    xMm: 15,
-    yMm: 42,
-    widthMm: 140,
-    heightMm: 22,
-    fontFamily: "Helvetica",
-    fontSizePt: 10,
-    fontWeight: "normal",
-    colorHex: "#1E293B",
-    align: "left",
-    zIndex: 2,
-  },
-  {
-    id: "mks_photo",
-    type: "image",
-    label: "Student Photo",
-    content: "{{student_photo}}",
-    xMm: 165,
-    yMm: 40,
-    widthMm: 28,
-    heightMm: 32,
-    fontFamily: "Helvetica",
-    fontSizePt: 9,
-    fontWeight: "normal",
-    colorHex: "#64748B",
-    borderColorHex: "#CBD5E1",
-    align: "center",
-    zIndex: 2,
-  },
-  {
-    id: "mks_tbl",
-    type: "marks_table",
-    label: "Subject Marks Table",
-    content: "{{subjects_table}}",
-    xMm: 15,
-    yMm: 78,
-    widthMm: 180,
-    heightMm: 110,
-    fontFamily: "Helvetica",
-    fontSizePt: 9,
-    fontWeight: "normal",
-    colorHex: "#0F172A",
-    backgroundColorHex: "#F8FAFC",
-    borderColorHex: "#CBD5E1",
-    align: "left",
-    zIndex: 2,
-  },
-  {
-    id: "mks_res",
-    type: "placeholder",
-    label: "Result Summary",
-    content:
-      "Total: {{obtained_marks}} / {{maximum_marks}}   |   Percentage: {{total_percentage}}%   |   Grade: {{grade}}   |   Result: {{result}}",
-    xMm: 15,
-    yMm: 196,
-    widthMm: 180,
-    heightMm: 14,
-    fontFamily: "Helvetica",
-    fontSizePt: 10,
-    fontWeight: "bold",
-    colorHex: "#0F172A",
-    backgroundColorHex: "#EFF6FF",
-    borderColorHex: "#BFDBFE",
-    align: "center",
-    zIndex: 2,
-  },
-  {
-    id: "mks_qr",
-    type: "qr_code",
-    label: "Verification QR",
-    content: "{{qr_code}}",
-    xMm: 18,
-    yMm: 245,
-    widthMm: 24,
-    heightMm: 24,
-    fontFamily: "Helvetica",
-    fontSizePt: 8,
-    fontWeight: "normal",
-    colorHex: "#0F172A",
-    align: "center",
-    zIndex: 2,
-  },
-  {
-    id: "mks_sig",
-    type: "text",
-    label: "Authorized Signatory",
-    content: "Authorized Signatory\n{{institute_name}}",
-    xMm: 135,
-    yMm: 252,
-    widthMm: 58,
-    heightMm: 18,
-    fontFamily: "Helvetica",
-    fontSizePt: 9,
-    fontWeight: "bold",
-    colorHex: "#0F172A",
-    align: "center",
-    zIndex: 2,
-  },
-];
-
-const VARIABLES = [
-  "{{institute_name}}",
-  "{{student_name}}",
-  "{{father_name}}",
-  "{{student_id}}",
-  "{{course_name}}",
-  "{{academic_session}}",
-  "{{subjects_table}}",
-  "{{maximum_marks}}",
-  "{{obtained_marks}}",
-  "{{total_percentage}}",
-  "{{grade}}",
-  "{{result}}",
-  "{{issue_date}}",
-  "{{verification_id}}",
-  "{{qr_code}}",
-];
-
-const MARKSHEET_PRESETS: Array<{
-  key: string;
-  label: string;
-  borderColor: string;
-  bgColor: string;
-  elements: CertificateTemplateElement[];
-}> = [
-  {
-    key: "standard_academic",
-    label: "1. Standard Academic A4",
-    borderColor: "#CBD5E1",
-    bgColor: "#FFFFFF",
-    elements: DEFAULT_ELEMENTS,
-  },
-  {
-    key: "classic_red_border",
-    label: "2. Classic Red Border Academic",
-    borderColor: "#991B1B",
-    bgColor: "#FFFFFF",
-    elements: DEFAULT_ELEMENTS.map((el) =>
-      el.id === "mks_hdr"
-        ? { ...el, colorHex: "#991B1B", content: "{{institute_name}}\nMARKSHEET" }
-        : el.id === "mks_res"
-          ? { ...el, backgroundColorHex: "#FEF2F2", borderColorHex: "#991B1B" }
-          : el
-    ),
-  },
-  {
-    key: "premium_navy_gold",
-    label: "3. Premium Navy & Gold",
-    borderColor: "#D4AF37",
-    bgColor: "#FFFDF7",
-    elements: DEFAULT_ELEMENTS.map((el) =>
-      el.id === "mks_hdr"
-        ? { ...el, colorHex: "#0F2942" }
-        : el.id === "mks_res"
-          ? { ...el, backgroundColorHex: "#FEF9C3", borderColorHex: "#D4AF37" }
-          : el
-    ),
-  },
-  {
-    key: "modern_minimal",
-    label: "4. Modern Minimal Academic",
-    borderColor: "#E2E8F0",
-    bgColor: "#FFFFFF",
-    elements: DEFAULT_ELEMENTS.map((el) =>
-      el.id === "mks_hdr" ? { ...el, colorHex: "#1D4ED8" } : el
-    ),
-  },
-  {
-    key: "corporate_academic",
-    label: "5. Professional Corporate Academic",
-    borderColor: "#1E3A8A",
-    bgColor: "#F8FAFC",
-    elements: DEFAULT_ELEMENTS.map((el) =>
-      el.id === "mks_hdr"
-        ? { ...el, colorHex: "#FFFFFF", backgroundColorHex: "#1E3A8A" }
-        : el
-    ),
-  },
-];
 
 export function MarksheetStudioClient({
   initialTemplate,
@@ -240,703 +23,608 @@ export function MarksheetStudioClient({
   initialTemplate: MarksheetTemplateRecord;
 }) {
   const router = useRouter();
-  const [template, setTemplate] =
-    React.useState<MarksheetTemplateRecord>(initialTemplate);
-  const [elements, setElements] = React.useState<CertificateTemplateElement[]>(
-    (
-      initialTemplate as MarksheetTemplateRecord & {
-        elements?: CertificateTemplateElement[];
-      }
-    ).elements?.length
-      ? (
-          initialTemplate as MarksheetTemplateRecord & {
-            elements: CertificateTemplateElement[];
-          }
-        ).elements
-      : DEFAULT_ELEMENTS
-  );
-  const [history, setHistory] = React.useState<CertificateTemplateElement[][]>([]);
-  const [future, setFuture] = React.useState<CertificateTemplateElement[][]>([]);
-  const [selectedId, setSelectedId] = React.useState<string | null>(
-    elements[0]?.id ?? null
-  );
-  const [leftTab, setLeftTab] = React.useState<"elements" | "layers" | "variables">(
-    "elements"
-  );
-  const [zoom, setZoom] = React.useState(0.85);
-  const [showGrid, setShowGrid] = React.useState(true);
-  const [saving, setSaving] = React.useState(false);
-  const [statusMsg, setStatusMsg] = React.useState<string | null>(null);
-  const [previewStudent, setPreviewStudent] = React.useState<{
-    fullName: string;
-    studentCode: string;
-    courseName: string;
+  const [template, setTemplate] = useState(initialTemplate);
+  const [selectedId, setSelected] = useState("");
+  const [past, setPast] = useState<MarksheetTemplateRecord[]>([]);
+  const [future, setFuture] = useState<MarksheetTemplateRecord[]>([]);
+  const [zoom, setZoom] = useState(0.7);
+  const [snap, setSnap] = useState(true);
+  const [preview, setPreview] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState("");
+  const [qr, setQr] = useState("");
+  const frame = useRef<HTMLIFrameElement>(null);
+  const upload = useRef<HTMLInputElement>(null);
+  const drag = useRef<{
+    before: MarksheetTemplateRecord;
+    element: CertificateTemplateElement;
+    x: number;
+    y: number;
+    resize: boolean;
   } | null>(null);
-  const [presetKey, setPresetKey] = React.useState("standard_academic");
-  const [canvasBorderColor, setCanvasBorderColor] = React.useState("#CBD5E1");
-  const [canvasBgColor, setCanvasBgColor] = React.useState("#FFFFFF");
-  const [dragState, setDragState] = React.useState<{
-    id: string;
-    startX: number;
-    startY: number;
-    origXMm: number;
-    origYMm: number;
-  } | null>(null);
+  const fields = marksheetVariables(DEMO_MARKSHEET);
+  const elements = template.elements ?? [];
+  const selected = elements.find((element) => element.id === selectedId);
+  const width = template.orientation === "landscape" ? 297 : 210;
+  const height = template.orientation === "landscape" ? 210 : 297;
+  const px = 96 / 25.4;
+  const html = buildMarksheetDocument(template, DEMO_MARKSHEET, qr);
 
-  const pageWidthMm = 210;
-  const pageHeightMm = 297;
-  const pxPerMm = 3.2 * zoom;
+  useEffect(() => {
+    void QRCode.toDataURL("https://example.test/verify/marksheet/DEMO", { width: 512 })
+      .then(setQr)
+      .catch(() => undefined);
+  }, []);
 
-  const commitElements = React.useCallback(
-    (next: CertificateTemplateElement[]) => {
-      setHistory((prev) => [...prev.slice(-25), elements]);
-      setFuture([]);
-      setElements(next);
-    },
-    [elements]
-  );
+  function change(patch: Partial<MarksheetTemplateRecord>) {
+    setPast((items) => [...items.slice(-29), template]);
+    setFuture([]);
+    setTemplate({ ...template, ...patch });
+  }
 
-  const handleUndo = () => {
-    if (history.length === 0) return;
-    const prev = history[history.length - 1]!;
-    setFuture((f) => [elements, ...f]);
-    setHistory((h) => h.slice(0, -1));
-    setElements(prev);
-  };
+  function updateLayer(patch: Partial<CertificateTemplateElement>) {
+    change({
+      elements: elements.map((entry) =>
+        entry.id === selectedId ? { ...entry, ...patch } : entry
+      ),
+    });
+  }
 
-  const handleRedo = () => {
-    if (future.length === 0) return;
-    const next = future[0]!;
-    setHistory((h) => [...h, elements]);
-    setFuture((f) => f.slice(1));
-    setElements(next);
-  };
+  function addLayer(type: CertificateTemplateElement["type"], content: string) {
+    const id = crypto.randomUUID();
+    change({
+      elements: [
+        ...elements,
+        {
+          id,
+          label:
+            type === "image"
+              ? "Uploaded image"
+              : type === "banner"
+                ? "Shape"
+                : "Custom text",
+          type,
+          content,
+          xMm: 5,
+          yMm: 5,
+          widthMm: 45,
+          heightMm: 8,
+          fontFamily: "Helvetica",
+          fontSizePt: 10,
+          fontWeight: "normal",
+          align: "left",
+          colorHex: "#15233b",
+          ...(type === "banner" ? { backgroundColorHex: "#dce8f4" } : {}),
+          zIndex: elements.length + 1,
+        },
+      ],
+    });
+    setSelected(id);
+  }
 
-  const selected = elements.find((e) => e.id === selectedId) ?? null;
-
-  const updateSelected = (patch: Partial<CertificateTemplateElement>) => {
-    if (!selectedId) return;
-    setElements((prev) =>
-      prev.map((el) => (el.id === selectedId ? { ...el, ...patch } : el))
-    );
-  };
-
-  const addElement = (
-    type: CertificateTemplateElement["type"],
-    label: string,
-    content: string,
-    widthMm = 80,
-    heightMm = 16
-  ) => {
-    const id = `mks_${Date.now()}`;
-    const newEl: CertificateTemplateElement = {
-      id,
-      type,
-      label,
-      content,
-      xMm: 20,
-      yMm: 40,
-      widthMm,
-      heightMm,
-      fontFamily: "Helvetica",
-      fontSizePt: 11,
-      fontWeight: "normal",
-      colorHex: "#0F172A",
-      align: "left",
-      zIndex: elements.length + 1,
-    };
-    commitElements([...elements, newEl]);
-    setSelectedId(id);
-  };
-
-  const handlePointerMove = (e: React.PointerEvent) => {
-    if (!dragState) return;
-    const dxMm = (e.clientX - dragState.startX) / pxPerMm;
-    const dyMm = (e.clientY - dragState.startY) / pxPerMm;
-    const nextX = Math.max(
-      0,
-      Math.min(pageWidthMm - 10, Math.round(dragState.origXMm + dxMm))
-    );
-    const nextY = Math.max(
-      0,
-      Math.min(pageHeightMm - 10, Math.round(dragState.origYMm + dyMm))
-    );
-    setElements((prev) =>
-      prev.map((el) => (el.id === dragState.id ? { ...el, xMm: nextX, yMm: nextY } : el))
-    );
-  };
-
-  const handleApplyPreset = (key: string) => {
-    const found = MARKSHEET_PRESETS.find((p) => p.key === key);
-    if (!found) return;
-    setPresetKey(found.key);
-    setCanvasBorderColor(found.borderColor);
-    setCanvasBgColor(found.bgColor);
-    commitElements(found.elements);
-  };
-
-  const handleRandomStudent = async () => {
-    setStatusMsg("Loading student...");
-    try {
-      const res = await fetch("/api/su/students?limit=25");
-      const json = (await res.json()) as {
-        ok?: boolean;
-        data?: {
-          students?: Array<{
-            fullName: string;
-            studentCode: string;
-            courseName?: string;
-          }>;
+  function move(event: React.PointerEvent) {
+    const state = drag.current;
+    if (!state) return;
+    const scaled = (value: number) => (snap ? Math.round(value / 2) * 2 : value);
+    const dx = (event.clientX - state.x) / (px * zoom);
+    const dy = (event.clientY - state.y) / (px * zoom);
+    const element = state.element;
+    const patch = state.resize
+      ? {
+          widthMm: Math.max(
+            4,
+            Math.min(width - element.xMm, scaled(element.widthMm + dx))
+          ),
+          heightMm: Math.max(
+            4,
+            Math.min(height - element.yMm, scaled(element.heightMm + dy))
+          ),
+        }
+      : {
+          xMm: Math.max(0, Math.min(width - element.widthMm, scaled(element.xMm + dx))),
+          yMm: Math.max(0, Math.min(height - element.heightMm, scaled(element.yMm + dy))),
         };
-      };
-      const list = json.data?.students ?? [];
-      if (list.length === 0) {
-        setStatusMsg("No eligible students found.");
-        return;
-      }
-      const picked = list[Math.floor(Math.random() * list.length)]!;
-      setPreviewStudent({
-        fullName: picked.fullName,
-        studentCode: picked.studentCode,
-        courseName: picked.courseName ?? "Course",
-      });
-      setStatusMsg(`Previewing: ${picked.fullName}`);
-    } catch {
-      setStatusMsg("Could not load students.");
-    }
-  };
+    setTemplate((current) => ({
+      ...current,
+      elements: current.elements?.map((entry) =>
+        entry.id === element.id ? { ...entry, ...patch } : entry
+      ),
+    }));
+  }
 
-  const resolvePreviewText = (text: string) => {
-    if (!previewStudent) return text;
-    return text
-      .replace(/\{\{student_name\}\}/g, previewStudent.fullName)
-      .replace(/\{\{student_id\}\}/g, previewStudent.studentCode)
-      .replace(/\{\{course_name\}\}/g, previewStudent.courseName);
-  };
-
-  const handleSave = async (status: "draft" | "published") => {
+  async function save(next: "published" | "draft") {
     setSaving(true);
-    setStatusMsg(null);
+    setStatus("");
     try {
-      const res = await fetch("/api/su/templates/marksheets", {
+      const response = await fetch("/api/su/templates/marksheets", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...template,
-          elements,
-          status,
-        }),
+        body: JSON.stringify({ ...template, status: next }),
       });
-      const json = (await res.json()) as {
-        ok: boolean;
-        data?: { template: MarksheetTemplateRecord };
-        error?: { message?: string };
-      };
-      if (!res.ok || !json.ok || !json.data) {
-        setStatusMsg(json.error?.message ?? "Failed to save template.");
-        return;
-      }
-      setTemplate(json.data.template);
-      setStatusMsg(
-        status === "published"
-          ? `Published v${json.data.template.version}`
-          : "Draft saved"
+      const result = await response.json();
+      if (!response.ok)
+        throw new Error(result.error?.message || "Could not save the template.");
+      setTemplate(result.data.template);
+      setPast([]);
+      setFuture([]);
+      setStatus(
+        next === "published"
+          ? "Published. Activate this version from the gallery."
+          : "Draft saved."
       );
       router.refresh();
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Could not save the template.");
     } finally {
       setSaving(false);
     }
-  };
+  }
 
   return (
-    <div className="border-border bg-background flex h-[calc(100vh-4rem)] flex-col overflow-hidden rounded-xl border">
-      {/* Top Toolbar */}
-      <div className="border-border bg-surface flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5">
-        <div className="flex items-center gap-3">
-          <Link
-            href="/su/marksheet-templates"
-            className="text-muted hover:text-foreground inline-flex items-center gap-1.5 text-xs font-medium"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Templates
-          </Link>
-          <span className="text-foreground text-sm font-semibold">{template.name}</span>
-          <Badge variant={template.status === "published" ? "success" : "default"}>
-            {template.status} v{template.version}
-          </Badge>
-          {statusMsg && <span className="text-xs text-emerald-600">{statusMsg}</span>}
+    <div className="space-y-4">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold">{template.name}</h1>
+          <p className="text-muted text-sm">
+            {template.status} · v{template.version} · Demo data
+          </p>
         </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          <select
-            aria-label="Marksheet preset"
-            value={presetKey}
-            onChange={(e) => handleApplyPreset(e.target.value)}
-            className="border-border bg-background h-8 rounded-md border px-2 text-xs"
-          >
-            {MARKSHEET_PRESETS.map((p) => (
-              <option key={p.key} value={p.key}>
-                {p.label}
-              </option>
-            ))}
-          </select>
+        <div className="flex flex-wrap gap-2">
           <Button
-            type="button"
             size="sm"
             variant="outline"
-            onClick={() => void handleRandomStudent()}
+            disabled={!past.length}
+            onClick={() => {
+              setFuture([template, ...future]);
+              setTemplate(past.at(-1)!);
+              setPast(past.slice(0, -1));
+            }}
           >
-            <Shuffle className="mr-1 h-3.5 w-3.5" />
-            Random Student
+            Undo
           </Button>
           <Button
-            type="button"
             size="sm"
             variant="outline"
-            onClick={handleUndo}
-            disabled={history.length === 0}
+            disabled={!future.length}
+            onClick={() => {
+              setPast([...past, template]);
+              setTemplate(future[0]!);
+              setFuture(future.slice(1));
+            }}
           >
-            <Undo2 className="h-3.5 w-3.5" />
+            Redo
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setPreview(!preview)}>
+            {preview ? "Edit layers" : "Preview"}
           </Button>
           <Button
-            type="button"
             size="sm"
             variant="outline"
-            onClick={handleRedo}
-            disabled={future.length === 0}
+            onClick={() => {
+              const windowRef = window.open("", "_blank");
+              if (!windowRef)
+                return setStatus("Allow pop-ups to open the print preview.");
+              windowRef.opener = null;
+              windowRef.document.write(html);
+              windowRef.document.close();
+            }}
           >
-            <Redo2 className="h-3.5 w-3.5" />
+            Open print preview
           </Button>
           <Button
-            type="button"
-            size="sm"
-            variant={showGrid ? "primary" : "outline"}
-            onClick={() => setShowGrid((g) => !g)}
-          >
-            <Grid className="h-3.5 w-3.5" />
-          </Button>
-          <Button
-            type="button"
             size="sm"
             variant="outline"
-            onClick={() => setZoom((z) => Math.max(0.4, z - 0.1))}
+            disabled={saving}
+            onClick={() => void save("draft")}
           >
-            <ZoomOut className="h-3.5 w-3.5" />
-          </Button>
-          <span className="px-1 font-mono text-xs">{Math.round(zoom * 100)}%</span>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => setZoom((z) => Math.min(1.6, z + 0.1))}
-          >
-            <ZoomIn className="h-3.5 w-3.5" />
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => window.print()}
-          >
-            <Printer className="mr-1 h-3.5 w-3.5" />
-            Print
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            loading={saving}
-            onClick={() => void handleSave("draft")}
-          >
-            <Save className="mr-1 h-3.5 w-3.5" />
             Save Draft
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            loading={saving}
-            onClick={() => void handleSave("published")}
-          >
-            <Sparkles className="mr-1 h-3.5 w-3.5" />
+          <Button size="sm" loading={saving} onClick={() => void save("published")}>
             Publish
           </Button>
         </div>
-      </div>
-
-      {/* 3-Column Workspace */}
-      <div className="flex flex-1 overflow-hidden">
-        {/* Left Sidebar */}
-        <div className="border-border bg-surface/60 w-64 shrink-0 space-y-3 overflow-y-auto border-r p-3">
-          <div className="border-border bg-background grid grid-cols-3 gap-1 rounded-lg border p-1 text-xs">
-            {(["elements", "layers", "variables"] as const).map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => setLeftTab(t)}
-                className={`rounded-md py-1 font-medium capitalize ${
-                  leftTab === t ? "bg-primary text-primary-foreground" : "text-muted"
-                }`}
-              >
-                {t}
-              </button>
-            ))}
+      </header>
+      {status && (
+        <p role="status" className="rounded border p-2 text-sm">
+          {status}
+        </p>
+      )}
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_21rem]">
+        <section className="bg-surface overflow-hidden rounded-xl border">
+          <div className="flex flex-wrap items-center gap-3 border-b p-3 text-sm">
+            <label>
+              Zoom{" "}
+              <input
+                type="range"
+                min=".3"
+                max="1.5"
+                step=".05"
+                value={zoom}
+                onChange={(event) => setZoom(Number(event.target.value))}
+              />{" "}
+              {Math.round(zoom * 100)}%
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={snap}
+                onChange={(event) => setSnap(event.target.checked)}
+              />{" "}
+              Snap to 2 mm grid
+            </label>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setPreview(false);
+                addLayer("text", "{{student_name}}");
+              }}
+            >
+              Add Text
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setPreview(false);
+                addLayer("banner", "");
+              }}
+            >
+              Add Shape
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => upload.current?.click()}>
+              Upload Image
+            </Button>
+            <input
+              ref={upload}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              hidden
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (!file) return;
+                if (file.size > 350000)
+                  return setStatus("Choose a PNG, JPEG, or WebP under 350 KB.");
+                const reader = new FileReader();
+                reader.onload = () => {
+                  setPreview(false);
+                  addLayer("image", String(reader.result));
+                };
+                reader.readAsDataURL(file);
+              }}
+            />
           </div>
-
-          {leftTab === "elements" && (
-            <div className="space-y-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="w-full justify-start"
-                onClick={() => addElement("text", "Text Block", "New Text")}
-              >
-                <Type className="mr-2 h-3.5 w-3.5" />
-                Add Text
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="w-full justify-start"
-                onClick={() =>
-                  addElement(
-                    "marks_table",
-                    "Subject Marks Table",
-                    "{{subjects_table}}",
-                    180,
-                    90
-                  )
-                }
-              >
-                <Plus className="mr-2 h-3.5 w-3.5" />
-                Subject Marks Table
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="w-full justify-start"
-                onClick={() =>
-                  addElement(
-                    "placeholder",
-                    "Result Summary",
-                    "Result: {{result}} ({{grade}})",
-                    160,
-                    14
-                  )
-                }
-              >
-                <Plus className="mr-2 h-3.5 w-3.5" />
-                Result Summary
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="w-full justify-start"
-                onClick={() =>
-                  addElement("image", "Student Photo", "{{student_photo}}", 28, 32)
-                }
-              >
-                <Plus className="mr-2 h-3.5 w-3.5" />
-                Student Photo
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="w-full justify-start"
-                onClick={() =>
-                  addElement("qr_code", "Verification QR", "{{qr_code}}", 24, 24)
-                }
-              >
-                <Plus className="mr-2 h-3.5 w-3.5" />
-                Verification QR
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="w-full justify-start"
-                onClick={() => addElement("divider", "Divider Line", "", 180, 2)}
-              >
-                <Plus className="mr-2 h-3.5 w-3.5" />
-                Divider Line
-              </Button>
-            </div>
-          )}
-
-          {leftTab === "layers" && (
-            <div className="space-y-1.5">
-              {elements.map((el) => (
-                <div
-                  key={el.id}
-                  onClick={() => setSelectedId(el.id)}
-                  className={`flex cursor-pointer items-center justify-between rounded-md border px-2 py-1.5 text-xs ${
-                    selectedId === el.id
-                      ? "border-primary bg-primary/10 font-medium"
-                      : "border-border bg-background"
-                  }`}
-                >
-                  <span className="flex items-center gap-1.5 truncate">
-                    <Layers className="text-muted h-3 w-3" />
-                    {el.label}
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setElements((prev) =>
-                          prev.map((item) =>
-                            item.id === el.id
-                              ? { ...item, visible: item.visible === false }
-                              : item
-                          )
-                        );
+          <div className="max-h-[76vh] overflow-auto p-4">
+            <div
+              className="relative mx-auto bg-white shadow"
+              style={{ width: width * px * zoom, height: height * px * zoom }}
+              onPointerMove={move}
+              onLostPointerCapture={() => {
+                if (!drag.current) return;
+                const previous = drag.current.before;
+                drag.current = null;
+                setPast((items) => [...items.slice(-29), previous]);
+                setFuture([]);
+              }}
+            >
+              <iframe
+                ref={frame}
+                title="Marksheet document preview"
+                sandbox=""
+                srcDoc={html}
+                className="absolute origin-top-left border-0"
+                style={{
+                  width: width * px,
+                  height: height * px,
+                  transform: "scale(" + zoom + ")",
+                }}
+              />
+              {!preview &&
+                elements
+                  .filter((element) => element.visible !== false)
+                  .map((element) => (
+                    <div
+                      key={element.id}
+                      className={
+                        "absolute cursor-move touch-none " +
+                        (element.id === selectedId
+                          ? "border-2 border-blue-600"
+                          : "border border-dashed border-blue-400")
+                      }
+                      style={{
+                        left: (9 + element.xMm) * px * zoom,
+                        top: (9 + element.yMm) * px * zoom,
+                        width: element.widthMm * px * zoom,
+                        height: element.heightMm * px * zoom,
+                      }}
+                      onPointerDown={(event) => {
+                        setSelected(element.id);
+                        if (element.locked) return;
+                        event.currentTarget.setPointerCapture(event.pointerId);
+                        drag.current = {
+                          before: template,
+                          element,
+                          x: event.clientX,
+                          y: event.clientY,
+                          resize: (event.target as HTMLElement).dataset.resize === "true",
+                        };
                       }}
                     >
-                      {el.visible === false ? (
-                        <EyeOff className="text-muted h-3 w-3" />
-                      ) : (
-                        <Eye className="text-muted h-3 w-3" />
+                      {element.id === selectedId && !element.locked && (
+                        <span
+                          data-resize="true"
+                          className="absolute right-0 bottom-0 size-3 cursor-nwse-resize bg-blue-600"
+                        />
                       )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setElements((prev) =>
-                          prev.map((item) =>
-                            item.id === el.id ? { ...item, locked: !item.locked } : item
-                          )
-                        );
-                      }}
-                    >
-                      {el.locked ? (
-                        <Lock className="h-3 w-3 text-amber-600" />
-                      ) : (
-                        <Unlock className="text-muted h-3 w-3" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {leftTab === "variables" && (
-            <div className="space-y-1">
-              {VARIABLES.map((v) => (
-                <button
-                  key={v}
-                  type="button"
-                  onClick={() => {
-                    if (selected) {
-                      updateSelected({ content: `${selected.content} ${v}`.trim() });
-                    }
-                  }}
-                  className="border-border bg-background hover:bg-surface-muted block w-full rounded border px-2 py-1 text-left font-mono text-[11px]"
-                >
-                  {v}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Center A4 Canvas */}
-        <div
-          className="flex flex-1 items-start justify-center overflow-auto bg-slate-100 p-8"
-          onPointerMove={handlePointerMove}
-          onPointerUp={() => setDragState(null)}
-        >
-          <div
-            className="relative border border-slate-300 bg-white shadow-xl select-none"
-            style={{
-              width: `${pageWidthMm * pxPerMm}px`,
-              height: `${pageHeightMm * pxPerMm}px`,
-              backgroundColor: canvasBgColor,
-              border: `2px solid ${canvasBorderColor}`,
-              backgroundImage: showGrid
-                ? "radial-gradient(#cbd5e1 1px, transparent 1px)"
-                : undefined,
-              backgroundSize: showGrid
-                ? `${10 * pxPerMm}px ${10 * pxPerMm}px`
-                : undefined,
-            }}
-          >
-            {elements.map((el) => {
-              if (el.visible === false) return null;
-              const isSelected = el.id === selectedId;
-              return (
-                <div
-                  key={el.id}
-                  onPointerDown={(e) => {
-                    e.stopPropagation();
-                    setSelectedId(el.id);
-                    if (el.locked) return;
-                    setDragState({
-                      id: el.id,
-                      startX: e.clientX,
-                      startY: e.clientY,
-                      origXMm: el.xMm,
-                      origYMm: el.yMm,
-                    });
-                  }}
-                  style={{
-                    position: "absolute",
-                    left: `${el.xMm * pxPerMm}px`,
-                    top: `${el.yMm * pxPerMm}px`,
-                    width: `${el.widthMm * pxPerMm}px`,
-                    height: `${el.heightMm * pxPerMm}px`,
-                    fontSize: `${el.fontSizePt * zoom}px`,
-                    fontWeight: el.fontWeight,
-                    color: el.colorHex,
-                    backgroundColor: el.backgroundColorHex ?? "transparent",
-                    border: el.borderColorHex
-                      ? `1px solid ${el.borderColorHex}`
-                      : undefined,
-                    textAlign: el.align,
-                    zIndex: el.zIndex ?? 1,
-                  }}
-                  className={`cursor-move p-1 whitespace-pre-wrap ${
-                    isSelected
-                      ? "ring-2 ring-blue-600"
-                      : "hover:ring-1 hover:ring-blue-300"
-                  }`}
-                >
-                  {el.type === "marks_table" ? (
-                    <div className="h-full w-full overflow-hidden text-[10px]">
-                      <div className="grid grid-cols-5 border-b border-slate-300 bg-slate-200/70 p-1 font-bold">
-                        <span>Subject</span>
-                        <span>Max</span>
-                        <span>Pass</span>
-                        <span>Obtained</span>
-                        <span>Result</span>
-                      </div>
-                      <div className="p-1 text-slate-500">
-                        Dynamic subject marks rows render here...
-                      </div>
                     </div>
-                  ) : (
-                    resolvePreviewText(el.content)
-                  )}
-                </div>
-              );
-            })}
+                  ))}
+            </div>
           </div>
-        </div>
-
-        {/* Right Properties Panel */}
-        <div className="border-border bg-surface/60 w-72 shrink-0 space-y-4 overflow-y-auto border-l p-3">
-          {selected ? (
-            <>
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold">{selected.label}</span>
-                <div className="flex gap-1">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      const copy = {
-                        ...selected,
-                        id: `mks_${Date.now()}`,
-                        xMm: selected.xMm + 5,
-                        yMm: selected.yMm + 5,
-                      };
-                      commitElements([...elements, copy]);
-                      setSelectedId(copy.id);
-                    }}
-                  >
-                    <Copy className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      commitElements(elements.filter((e) => e.id !== selected.id));
-                      setSelectedId(null);
-                    }}
-                  >
-                    <Trash2 className="h-3.5 w-3.5 text-red-600" />
-                  </Button>
+        </section>
+        <aside className="space-y-4 rounded-xl border p-4">
+          <Input
+            label="Template name"
+            value={template.name}
+            onChange={(event) => change({ name: event.target.value })}
+          />
+          <Input
+            label="Document heading"
+            value={template.headerTitle}
+            onChange={(event) => change({ headerTitle: event.target.value })}
+          />
+          <Select
+            label="Design"
+            value={
+              template.design ??
+              MARKSHEET_DESIGNS.find(([, , id]) => id === template.id)?.[0] ??
+              "standard"
+            }
+            options={MARKSHEET_DESIGNS.map(([value, label]) => ({ value, label }))}
+            onChange={(event) => change({ design: event.target.value })}
+          />
+          <Select
+            label="Orientation"
+            value={template.orientation}
+            options={[
+              { value: "portrait", label: "A4 portrait" },
+              { value: "landscape", label: "A4 landscape" },
+            ]}
+            onChange={(event) =>
+              change({
+                orientation: event.target.value as MarksheetTemplateRecord["orientation"],
+              })
+            }
+          />
+          <Select
+            label="Document font"
+            value={template.font ?? "sans"}
+            options={[
+              { value: "sans", label: "Arial" },
+              { value: "serif", label: "Georgia" },
+            ]}
+            onChange={(event) => change({ font: event.target.value })}
+          />
+          <div className="grid grid-cols-2 gap-2">
+            <Input
+              label="Accent"
+              type="color"
+              value={template.accent ?? "#12335a"}
+              onChange={(event) => change({ accent: event.target.value })}
+            />
+            <Input
+              label="Paper"
+              type="color"
+              value={template.paper ?? "#ffffff"}
+              onChange={(event) => change({ paper: event.target.value })}
+            />
+          </div>
+          <Input
+            label="Row spacing (mm)"
+            type="number"
+            min={1}
+            max={5}
+            step={0.25}
+            value={template.rowSpacing ?? 2}
+            onChange={(event) => change({ rowSpacing: Number(event.target.value) })}
+          />
+          <details>
+            <summary className="cursor-pointer font-medium">Table columns</summary>
+            <div className="space-y-2 py-2">
+              {template.columns.map((column, index) => (
+                <div key={index} className="grid grid-cols-[1fr_5rem_6rem] gap-1">
+                  <Input
+                    aria-label={"Column " + (index + 1) + " title"}
+                    value={column.label}
+                    onChange={(event) =>
+                      change({
+                        columns: template.columns.map((entry, i) =>
+                          i === index ? { ...entry, label: event.target.value } : entry
+                        ),
+                      })
+                    }
+                  />
+                  <Input
+                    aria-label="Column width"
+                    type="number"
+                    min={5}
+                    max={80}
+                    value={column.widthPercent}
+                    onChange={(event) =>
+                      change({
+                        columns: template.columns.map((entry, i) =>
+                          i === index
+                            ? { ...entry, widthPercent: Number(event.target.value) }
+                            : entry
+                        ),
+                      })
+                    }
+                  />
+                  <Select
+                    aria-label="Column alignment"
+                    value={column.align}
+                    options={["left", "center", "right"].map((value) => ({
+                      value,
+                      label: value,
+                    }))}
+                    onChange={(event) =>
+                      change({
+                        columns: template.columns.map((entry, i) =>
+                          i === index
+                            ? {
+                                ...entry,
+                                align: event.target.value as typeof column.align,
+                              }
+                            : entry
+                        ),
+                      })
+                    }
+                  />
                 </div>
-              </div>
-
+              ))}
+            </div>
+          </details>
+          <Input
+            label="Footer"
+            value={template.footerNote}
+            onChange={(event) => change({ footerNote: event.target.value })}
+          />
+          <Select
+            label="Layers"
+            value={selectedId}
+            options={[
+              { value: "", label: "Select a layer" },
+              ...elements.map((element) => ({ value: element.id, label: element.label })),
+            ]}
+            onChange={(event) => setSelected(event.target.value)}
+          />
+          {selected && (
+            <div className="space-y-2">
+              <Input
+                label="Layer name"
+                value={selected.label}
+                onChange={(event) => updateLayer({ label: event.target.value })}
+              />
+              {selected.type === "text" && (
+                <>
+                  <Input
+                    label="Layer text"
+                    value={selected.content}
+                    onChange={(event) => updateLayer({ content: event.target.value })}
+                  />
+                  <Select
+                    label="Insert variable"
+                    value=""
+                    options={[
+                      { value: "", label: "Choose a field" },
+                      ...Object.keys(fields).map((value) => ({
+                        value,
+                        label: value.replaceAll("_", " "),
+                      })),
+                    ]}
+                    onChange={(event) => {
+                      if (event.target.value)
+                        updateLayer({
+                          content: selected.content + " {{" + event.target.value + "}}",
+                        });
+                    }}
+                  />
+                </>
+              )}
               <div className="grid grid-cols-2 gap-2">
                 <Input
-                  label="X (mm)"
+                  label="Font size"
                   type="number"
-                  value={String(selected.xMm)}
-                  onChange={(e) => updateSelected({ xMm: Number(e.target.value) || 0 })}
-                />
-                <Input
-                  label="Y (mm)"
-                  type="number"
-                  value={String(selected.yMm)}
-                  onChange={(e) => updateSelected({ yMm: Number(e.target.value) || 0 })}
-                />
-                <Input
-                  label="Width (mm)"
-                  type="number"
-                  value={String(selected.widthMm)}
-                  onChange={(e) =>
-                    updateSelected({ widthMm: Math.max(5, Number(e.target.value) || 10) })
+                  min={5}
+                  max={96}
+                  value={selected.fontSizePt}
+                  onChange={(event) =>
+                    updateLayer({ fontSizePt: Number(event.target.value) })
                   }
                 />
                 <Input
-                  label="Height (mm)"
-                  type="number"
-                  value={String(selected.heightMm)}
-                  onChange={(e) =>
-                    updateSelected({
-                      heightMm: Math.max(2, Number(e.target.value) || 10),
-                    })
-                  }
-                />
-              </div>
-
-              <div>
-                <label className="text-muted mb-1 block text-xs">
-                  Content / Variable
-                </label>
-                <textarea
-                  className="border-border bg-background w-full rounded-md border p-2 text-xs"
-                  rows={3}
-                  value={selected.content}
-                  onChange={(e) => updateSelected({ content: e.target.value })}
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <Input
-                  label="Font Size (pt)"
-                  type="number"
-                  value={String(selected.fontSizePt)}
-                  onChange={(e) =>
-                    updateSelected({
-                      fontSizePt: Math.max(6, Number(e.target.value) || 10),
-                    })
-                  }
-                />
-                <Input
-                  label="Text Color"
+                  label="Layer colour"
                   type="color"
-                  value={selected.colorHex}
-                  onChange={(e) => updateSelected({ colorHex: e.target.value })}
+                  value={
+                    selected.type === "banner"
+                      ? selected.backgroundColorHex
+                      : selected.colorHex
+                  }
+                  onChange={(event) =>
+                    updateLayer(
+                      selected.type === "banner"
+                        ? { backgroundColorHex: event.target.value }
+                        : { colorHex: event.target.value }
+                    )
+                  }
                 />
               </div>
-            </>
-          ) : (
-            <p className="text-muted text-xs">
-              Select any element on the A4 marksheet canvas to edit its properties.
-            </p>
+              <Select
+                label="Weight"
+                value={selected.fontWeight}
+                options={[
+                  { value: "normal", label: "Regular" },
+                  { value: "bold", label: "Bold" },
+                ]}
+                onChange={(event) =>
+                  updateLayer({
+                    fontWeight: event.target.value === "bold" ? "bold" : "normal",
+                  })
+                }
+              />
+              <Select
+                label="Alignment"
+                value={selected.align}
+                options={["left", "center", "right"].map((value) => ({
+                  value,
+                  label: value,
+                }))}
+                onChange={(event) =>
+                  updateLayer({ align: event.target.value as typeof selected.align })
+                }
+              />
+              <div className="flex flex-wrap gap-1">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => updateLayer({ locked: !selected.locked })}
+                >
+                  {selected.locked ? "Unlock" : "Lock"}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => updateLayer({ visible: selected.visible === false })}
+                >
+                  {selected.visible === false ? "Show" : "Hide"}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    updateLayer({
+                      zIndex: Math.max(...elements.map((entry) => entry.zIndex ?? 0)) + 1,
+                    })
+                  }
+                >
+                  Bring forward
+                </Button>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  onClick={() => {
+                    change({
+                      elements: elements.filter((entry) => entry.id !== selectedId),
+                    });
+                    setSelected("");
+                  }}
+                >
+                  Remove
+                </Button>
+              </div>
+            </div>
           )}
-        </div>
+        </aside>
       </div>
     </div>
   );

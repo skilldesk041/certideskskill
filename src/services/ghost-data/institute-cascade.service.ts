@@ -24,6 +24,7 @@ export const INSTITUTE_CASCADE_COLLECTIONS = [
   "questionBank",
   "marksheets",
   "certificates",
+  "certificate_print_snapshots",
   "inquiries",
   "notifications",
   "communication_logs",

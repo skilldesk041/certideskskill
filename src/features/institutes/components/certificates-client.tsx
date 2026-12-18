@@ -19,7 +19,9 @@ import { useActionFeedback } from "@/components/ui/action-feedback-provider";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { computeCourseCountdown } from "@/lib/utils/course-countdown";
 import type { CertificateRecord } from "@/types/academic";
+import { ROYAL_ACADEMIC_KEY, ROYAL_ACADEMIC_NAME } from "@/lib/pdf/royal-academic";
 import type { StudentRecord } from "@/types/domain";
+import { CertificatePrintExport } from "./certificate-print-export";
 
 export function CertificatesClient({
   students,
@@ -30,6 +32,8 @@ export function CertificatesClient({
   earlyCertificateDisabledPolicy = "free",
   canIssue,
   defaultStudentId,
+  activeTemplate,
+  canExportPress,
 }: {
   students: StudentRecord[];
   initialCertificates: CertificateRecord[];
@@ -39,18 +43,18 @@ export function CertificatesClient({
   earlyCertificateDisabledPolicy?: "block" | "free";
   canIssue: boolean;
   defaultStudentId?: string | undefined;
+  activeTemplate: { name: string; version: number };
+  canExportPress: boolean;
 }) {
   const { confirm, runWithBanner } = useActionFeedback();
   const [certificates, setCertificates] = React.useState(initialCertificates);
   const [studentId, setStudentId] = React.useState(
     defaultStudentId || students[0]?.id || ""
   );
-  const [templateId, setTemplateId] = React.useState<"classic" | "modern" | "merit">(
-    "classic"
-  );
   const [grade, setGrade] = React.useState("A+");
   const [loading, setLoading] = React.useState(false);
   const [selectedCertIds, setSelectedCertIds] = React.useState<string[]>([]);
+  const [exportIds, setExportIds] = React.useState<string[]>([]);
   const [error, setError] = React.useState<string | null>(null);
   const [message, setMessage] = React.useState<string | null>(null);
   const [nowMs, setNowMs] = React.useState(() => Date.now());
@@ -85,7 +89,6 @@ export function CertificatesClient({
         body: JSON.stringify({
           action: "issue",
           studentId: targetStudentId,
-          templateId,
           grade,
           confirmEarlyCharge,
           idempotencyKey: `cert_${targetStudentId}_${Date.now()}`,
@@ -468,20 +471,14 @@ export function CertificatesClient({
                   }
                   required
                 />
-                <Select
-                  label="Certificate Template"
-                  value={templateId}
-                  onChange={(e) =>
-                    setTemplateId(e.target.value as "classic" | "modern" | "merit")
-                  }
-                  options={[
-                    { label: "Classic Academic Border", value: "classic" },
-                    { label: "Modern Minimalist Navy", value: "modern" },
-                    { label: "Merit Distinction Seal", value: "merit" },
-                  ]}
-                />
+                <div className="rounded-lg border p-3 text-sm">
+                  <p className="text-muted text-xs">Global active template</p>
+                  <p className="font-medium">
+                    {activeTemplate.name} · v{activeTemplate.version}
+                  </p>
+                </div>
                 <Input
-                  label="Grade / Distinction"
+                  label="Fallback grade / distinction"
                   value={grade}
                   onChange={(e) => setGrade(e.target.value)}
                   required
@@ -504,6 +501,21 @@ export function CertificatesClient({
           <CardHeader className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle>Certificate Registry ({certificates.length})</CardTitle>
             <div className="flex flex-wrap items-center gap-2">
+              {exportIds.length > 0 && (
+                <CertificatePrintExport
+                  ids={exportIds}
+                  onClose={() => setExportIds([])}
+                />
+              )}
+              {canExportPress && selectedCertIds.length > 0 && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setExportIds(selectedCertIds)}
+                >
+                  Print export ({selectedCertIds.length})
+                </Button>
+              )}
               {selectedCertIds.length > 0 ? (
                 <a
                   href={`/api/institute/certificates/${selectedCertIds[0]}/pdf?bulkIds=${encodeURIComponent(
@@ -561,11 +573,16 @@ export function CertificatesClient({
                           </Badge>
                         </div>
                         <p className="text-foreground mt-1 text-sm font-medium">
-                          {cert.studentName} &bull; {cert.courseName} ({cert.grade})
+                          {cert.studentName} &bull; {cert.courseName}
+                          {cert.grade ? ` (${cert.grade})` : ""}
                         </p>
                         <p className="text-muted font-mono text-xs">
                           Verification ID: {cert.verificationId} &bull; Template:{" "}
-                          {cert.templateId}
+                          {cert.templateVersion
+                            ? `${cert.templateVersion.name || cert.templateVersion.templateId} · v${cert.templateVersion.version}`
+                            : cert.templateId === ROYAL_ACADEMIC_KEY
+                              ? ROYAL_ACADEMIC_NAME
+                              : cert.templateId}
                         </p>
                       </div>
                     </div>
@@ -599,6 +616,15 @@ export function CertificatesClient({
                         <Printer className="h-3.5 w-3.5" aria-hidden="true" />
                         Print
                       </a>
+                      {canExportPress && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setExportIds([cert.id])}
+                        >
+                          Print export
+                        </Button>
+                      )}
                       <Link
                         href={`/verify/${cert.verificationId}`}
                         target="_blank"

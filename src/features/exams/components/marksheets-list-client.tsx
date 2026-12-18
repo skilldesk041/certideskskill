@@ -7,14 +7,19 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { StudentMarksheetRecord } from "@/types/academic";
+import { CertificatePrintExport } from "@/features/institutes/components/certificate-print-export";
 
 export function MarksheetsListClient({
   marksheets,
+  canPrintExport = false,
 }: {
   marksheets: StudentMarksheetRecord[];
+  canPrintExport?: boolean;
 }) {
   const router = useRouter();
   const [deletingId, setDeletingId] = React.useState<string | null>(null);
+  const [selected, setSelected] = React.useState<string[]>([]);
+  const [exportIds, setExportIds] = React.useState<string[]>([]);
   const [confirmTarget, setConfirmTarget] = React.useState<StudentMarksheetRecord | null>(
     null
   );
@@ -36,6 +41,13 @@ export function MarksheetsListClient({
 
   return (
     <Card>
+      {exportIds.length > 0 && (
+        <CertificatePrintExport
+          documentType="marksheet"
+          ids={exportIds}
+          onClose={() => setExportIds([])}
+        />
+      )}
       {confirmTarget ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="border-border bg-background w-full max-w-sm rounded-2xl border p-6 shadow-xl">
@@ -69,6 +81,19 @@ export function MarksheetsListClient({
         <CardTitle className="text-base">
           Generated Marksheets ({marksheets.length})
         </CardTitle>
+        {canPrintExport && selected.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            <a
+              className={buttonVariants({ size: "sm", variant: "outline" })}
+              href={`/api/institute/marksheets/${selected[0]}/pdf?bulkIds=${encodeURIComponent(selected.join(","))}`}
+            >
+              Bulk PDF ({selected.length})
+            </a>
+            <Button size="sm" onClick={() => setExportIds(selected)}>
+              Print Export ({selected.length})
+            </Button>
+          </div>
+        )}
       </CardHeader>
       <CardContent className="p-0">
         <div className="overflow-x-auto">
@@ -86,6 +111,22 @@ export function MarksheetsListClient({
               {marksheets.map((m) => (
                 <tr key={m.id} className="hover:bg-surface/40">
                   <td className="px-4 py-3">
+                    {canPrintExport && (
+                      <input
+                        type="checkbox"
+                        className="mr-2"
+                        aria-label={`Select ${m.studentName}`}
+                        checked={selected.includes(m.id)}
+                        disabled={selected.length >= 30 && !selected.includes(m.id)}
+                        onChange={(event) =>
+                          setSelected((items) =>
+                            event.target.checked
+                              ? [...items, m.id]
+                              : items.filter((id) => id !== m.id)
+                          )
+                        }
+                      />
+                    )}
                     <p className="text-foreground font-medium">{m.studentName}</p>
                     <p className="text-muted font-mono text-xs">{m.studentCode}</p>
                   </td>
@@ -115,6 +156,15 @@ export function MarksheetsListClient({
                         <FileDown className="mr-1.5 h-3.5 w-3.5" />
                         Print PDF
                       </a>
+                      {canPrintExport && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setExportIds([m.id])}
+                        >
+                          Print Export
+                        </Button>
+                      )}
                       <Button
                         size="sm"
                         variant="ghost"

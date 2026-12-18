@@ -142,10 +142,14 @@ export function PublicVerificationView({
                       {record.issuedAt.slice(0, 10)}
                     </span>
                   </div>
-                  <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between">
-                    <span className="text-muted">Grade</span>
-                    <span className="text-foreground font-semibold">{record.grade}</span>
-                  </div>
+                  {record.grade && (
+                    <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between">
+                      <span className="text-muted">Grade</span>
+                      <span className="text-foreground font-semibold">
+                        {record.grade}
+                      </span>
+                    </div>
+                  )}
 
                   {record.documentType === "marksheet" && (
                     <>

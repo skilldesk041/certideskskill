@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
+import { certificateBrandingSchema } from "@/lib/validation/certificate-branding";
 import { requireSessionUser } from "@/lib/security/session";
+import { hasStaffPermission } from "@/lib/security/permissions";
 import {
   getInstituteSettings,
   updateInstituteSettings,
@@ -17,11 +19,15 @@ const settingsSchema = z.object({
   academicYear: z.string().trim().min(4).max(20),
   notifyOnAdmission: z.boolean(),
   notifyOnFeeDue: z.boolean(),
+  certificateBranding: certificateBrandingSchema.optional(),
 });
 
 export async function GET() {
   try {
     const actor = await requireSessionUser("institute");
+    if (!hasStaffPermission(actor, "settings:write")) {
+      return jsonError(403, "FORBIDDEN", "Missing settings:write permission.");
+    }
     const data = await getInstituteSettings(actor);
     return jsonOk(data);
   } catch (error) {

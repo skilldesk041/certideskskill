@@ -83,7 +83,10 @@ export default async function InstituteMarksheetsPage({
           </CardContent>
         </Card>
       ) : (
-        <MarksheetsListClient marksheets={examData.marksheets} />
+        <MarksheetsListClient
+          marksheets={examData.marksheets}
+          canPrintExport={user.role === "institute_admin"}
+        />
       )}
     </div>
   );

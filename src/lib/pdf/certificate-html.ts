@@ -14,6 +14,16 @@ import {
   certificateGuillochePaths,
   certificateImageStyle,
 } from "./certificate-print-style";
+import {
+  printPageGeometry,
+  type CertificatePrintLayout,
+} from "./certificate-press-options";
+import {
+  layoutRoyalAcademic,
+  royalAcademicMetrics,
+  royalRegistrationFields,
+  ROYAL_ACADEMIC_KEY,
+} from "./royal-academic";
 
 export const CERTIFICATE_GOOGLE_FONTS_CSS =
   "https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@600;700;800&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600;1,700&family=Crimson+Text:ital,wght@0,600;0,700;1,600&family=Dancing+Script:wght@600;700&family=EB+Garamond:ital,wght@0,600;0,700;1,600&family=Great+Vibes&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Lora:ital,wght@0,500;0,700;1,500&family=Merriweather:ital,wght@0,400;0,700;1,400&family=Montserrat:wght@500;600;700;800&family=Open+Sans:wght@400;600;700&family=PT+Serif:ital,wght@0,400;0,700;1,400&family=Pinyon+Script&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Poppins:wght@500;600;700&family=Roboto:wght@400;500;700&family=Tangerine:wght@700&display=swap";
@@ -181,7 +191,10 @@ function computeResponsiveFontPt(
   el: CertificateTemplateElement,
   resolvedText: string
 ): number {
-  if (!/\{\{\s*(student_name|course_full_name)\s*\}\}/.test(el.content))
+  if (
+    !el.id.startsWith("royal-") &&
+    !/\{\{\s*(student_name|course_full_name)\s*\}\}/.test(el.content)
+  )
     return el.fontSizePt;
   const ems = Array.from(resolvedText).reduce(
     (width, char) =>
@@ -189,14 +202,54 @@ function computeResponsiveFontPt(
     0
   );
   const pointsPerMm = 72 / 25.4;
+  const lines =
+    el.id === "royal-closing" ||
+    el.id === "royal-statement" ||
+    el.id === "royal-assessment" ||
+    el.id === "royal-verify-url"
+      ? 2
+      : 1;
   return Math.max(
     1,
     Math.min(
       el.fontSizePt,
-      (el.widthMm * pointsPerMm) / Math.max(1, ems),
-      (el.heightMm * pointsPerMm) / 1.28
+      (el.widthMm * pointsPerMm * lines) / Math.max(1, ems),
+      (el.heightMm * pointsPerMm) / (1.28 * lines)
     )
   );
+}
+
+function renderRoyalCornerArt(navy: string, gold: string) {
+  return `<svg aria-hidden="true" viewBox="0 0 297 210" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1">
+    <defs><linearGradient id="royal-metal" x1="0" x2="1" y2="1"><stop stop-color="${gold}"/><stop offset=".46" stop-color="#FFF0AA"/><stop offset=".72" stop-color="${gold}"/><stop offset="1" stop-color="#80601B"/></linearGradient></defs>
+    <g id="royal-corner">
+      <path d="M2 2H66C36 7 12 26 2 64Z" fill="${navy}"/>
+      <path d="M2 42C9 22 27 8 44 2H63C31 9 11 34 2 58Z" fill="url(#royal-metal)"/>
+      <path d="M2 2H69M2 2V67" fill="none" stroke="url(#royal-metal)" stroke-width=".7"/>
+    </g><use href="#royal-corner" transform="translate(297 210) rotate(180)"/>
+    <g id="royal-filigree" transform="translate(294 3)" fill="none" stroke="url(#royal-metal)" stroke-width=".62">
+      <path d="M0 23Q-1 8-11 8C-20 6-12-1-9 3C-6 7-17 7-22 0M0 18C-7 18-8 11-4 11C0 11-1 15-2 16M0 6C-9 9-9 2-5 1M-2 3C-4 4-11 1-14 0"/>
+    </g><use href="#royal-filigree" transform="translate(297 210) rotate(180)"/>
+  </svg>`;
+}
+
+const royalIcons: Record<string, string> = {
+  course: "M2 9l10-5 10 5-10 5L2 9zm4 2v5c3 3 9 3 12 0v-5",
+  calendar: "M4 5h16v15H4zM4 9h16M8 3v4m8-4v4M8 13h2m3 0h3m-8 3h2m3 0h3",
+  marks: "M4 19v-6h4v6m2 0V9h4v10m2 0V5h4v14",
+  trophy:
+    "M8 4h8v6a4 4 0 0 1-8 0V4zm0 2H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4m-4 2v5m-4 1h8",
+  award: "M12 3l2 4 5 1-3 4v5l-4-2-4 2v-5L5 8l5-1 2-4zm-3 14-2 4m8-4 2 4",
+};
+
+function renderRoyalBadge(course: string, navy: string, gold: string) {
+  return `<svg viewBox="0 0 100 118" style="width:100%;height:100%" aria-hidden="true">
+    <path d="M29 65 12 112 32 104 43 117 55 73m15-8 17 47-20-8-11 13-11-44" fill="${gold}" stroke="#7A5716" stroke-width="1.2"/>
+    <circle cx="50" cy="48" r="44" fill="${gold}"/><circle cx="50" cy="48" r="39" fill="${navy}" stroke="#FFF1AB" stroke-width="2"/>
+    <circle cx="50" cy="48" r="35" fill="none" stroke="${gold}" stroke-width="1.1" stroke-dasharray="1.5 2"/>
+    <path d="M39 28h22l-11 7z" fill="${gold}"/><text x="50" y="54" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="${Math.min(17, 105 / Math.max(course.length, 1))}" fill="#FFFCF1">${escapeHtml(course || "ACADEMIC")}</text>
+    <text x="50" y="66" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="7" letter-spacing="1" fill="#FFFCF1">ACHIEVEMENT</text>
+  </svg>`;
 }
 
 export function renderCertificateElementHtml(params: {
@@ -227,6 +280,46 @@ export function renderCertificateElementHtml(params: {
   const rotation = el.rotationDeg ?? 0;
   const radius = el.borderRadiusPx ?? 0;
   const baseBoxStyle = `position:absolute;left:${left};top:${top};width:${width};height:${height};z-index:${zIndex};box-sizing:border-box;${rotation ? `transform:rotate(${rotation}deg);` : ""}${opacity !== 1 ? `opacity:${opacity};` : ""}${radius ? `border-radius:${radius}px;overflow:hidden;` : ""}`;
+  const navy = escapeHtml(navyHex);
+  const gold = escapeHtml(goldHex);
+  if (el.id === "royal-registration") {
+    const fields = royalRegistrationFields(placeholders);
+    return `<div style="${baseBoxStyle}display:flex;gap:2mm;justify-content:center;">${fields
+      .map(({ label, value, accent }) => {
+        const text = label ? `${label} · ${value}` : (value ?? "");
+        const size = Math.min(
+          el.fontSizePt,
+          (el.widthMm * 2.5) / (fields.length * Math.max(1, text.length * 0.56))
+        );
+        return `<span style="flex:1;display:grid;place-items:center;padding:0 2mm;border-radius:6mm;background:${accent ? gold : navy};color:${accent ? "#08172D" : "#FFFDF6"};font:700 ${size}pt ${fontCss};overflow:hidden;white-space:nowrap;">${escapeHtml(text)}</span>`;
+      })
+      .join("")}</div>`;
+  }
+  if (el.id === "royal-metrics") {
+    const fields = royalAcademicMetrics(placeholders);
+    return `<div style="${baseBoxStyle}display:flex;align-items:stretch;border:.25mm solid ${gold};border-radius:3mm;background:#FAF3E4;">${fields
+      .map(({ label, value, icon }, index) => {
+        const size = Math.min(
+          el.fontSizePt,
+          (el.widthMm * 2) / (fields.length * Math.max(1, (value?.length ?? 0) * 0.65))
+        );
+        return `<div style="flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:1.1mm;padding:1mm;border-left:${index ? `.2mm solid ${gold}` : "none"};color:${navy};font-family:${fontCss};">
+        <svg viewBox="0 0 24 24" aria-hidden="true" style="width:4.8mm;height:4.8mm;flex-shrink:0"><path d="${royalIcons[icon]}" fill="none" stroke="${navy}" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        <div style="min-width:0;text-align:left"><div style="font-size:7.5pt;line-height:1.15">${label}</div><div style="font-weight:700;font-size:${size}pt;overflow-wrap:anywhere;">${escapeHtml(value ?? "")}</div></div></div>`;
+      })
+      .join("")}</div>`;
+  }
+  if (el.id === "royal-badge" && el.type === "medal")
+    return `<div style="${baseBoxStyle}">${renderRoyalBadge(resolved, navy, gold)}</div>`;
+  if (el.id.startsWith("royal-") && (el.type === "banner" || el.type === "pill")) {
+    const heading = el.type === "banner";
+    const bg = escapeHtml(el.backgroundColorHex || navyHex);
+    const size = computeResponsiveFontPt(
+      { ...el, widthMm: el.widthMm - (heading ? 12 : 5) },
+      resolved
+    );
+    return `<div style="${baseBoxStyle}overflow:hidden;display:grid;place-items:center;background:${heading ? `linear-gradient(105deg,${gold},#FFF0AA,${gold})` : bg};${heading ? "clip-path:polygon(3% 0,97% 0,100% 50%,97% 100%,3% 100%,0 50%)" : "border-radius:8mm"};"><div style="position:absolute;inset:${heading ? ".75mm" : "0"};display:grid;place-items:center;background:${bg};${heading ? "clip-path:inherit" : ""};color:${escapeHtml(el.colorHex)};font:${el.fontStyle ?? "normal"} 700 ${size}pt ${fontCss};white-space:nowrap;">${escapeHtml(resolved)}</div></div>`;
+  }
   if (el.type === "image" || el.type === "seal" || studentPhoto) {
     const src = studentPhoto ? placeholders.student_photo?.trim() : resolved.trim();
     if (src && /^(https?:\/\/|data:image\/|\/(?!\/))/i.test(src)) {
@@ -352,7 +445,7 @@ export function renderCertificateElementHtml(params: {
   const effectiveFontPt = computeResponsiveFontPt(el, resolved);
   return `
   <div style="${baseBoxStyle}display:flex;align-items:center;justify-content:${el.align === "left" ? "flex-start" : el.align === "right" ? "flex-end" : "center"};text-align:${el.align};color:${escapeHtml(el.colorHex)};font-family:${fontCss};font-size:${effectiveFontPt}pt;font-weight:${el.fontWeight === "bold" ? 700 : 400};font-style:${el.fontStyle ?? "normal"};line-height:1.28;overflow:hidden;word-break:break-word;">
-    <span style="width:100%;">${escapeHtml(resolved)}</span>
+    <span style="width:100%;${el.id === "royal-verify-url" ? "overflow-wrap:anywhere;" : ""}">${el.id === "royal-verify-url" && /^https?:\/\//.test(resolved) ? `<a style="color:inherit;text-decoration:none" href="${escapeHtml(resolved)}">${escapeHtml(resolved)}</a>` : escapeHtml(resolved)}</span>
   </div>`;
 }
 
@@ -364,14 +457,19 @@ export function buildCertificateCanvasInnerHtml(params: {
   const { template, placeholders, qrDataUrl } = params;
   const navyHex = template.secondaryColorHex || "#0C2340";
   const goldHex = template.accentColorHex || "#D4AF37";
+  const royal = template.presetKey === ROYAL_ACADEMIC_KEY;
 
   const isDarkBg =
     template.backgroundColorHex?.toLowerCase().startsWith("#0") ||
     template.backgroundColorHex?.toLowerCase().startsWith("#1");
   const guilloche =
-    template.showPageBorder !== false && template.showGuillocheBg !== false
-      ? renderSvgGuillocheBg(template.widthMm, template.heightMm, goldHex)
-      : "";
+    royal && template.showGuillocheBg !== false
+      ? `<svg aria-hidden="true" viewBox="0 0 297 210" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">
+        <defs><pattern id="royal-security" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 3L3 0 6 3 3 6ZM1.5 3 3 1.5 4.5 3 3 4.5Z" fill="none" stroke="${escapeHtml(navyHex)}" stroke-width=".13"/></pattern></defs>
+        <rect width="297" height="210" fill="url(#royal-security)" opacity=".11"/></svg>`
+      : template.showPageBorder !== false && template.showGuillocheBg !== false
+        ? renderSvgGuillocheBg(template.widthMm, template.heightMm, goldHex)
+        : "";
   const sealWatermark = template.showSealWatermark
     ? `<div aria-hidden="true" style="position:absolute;left:50%;top:50%;width:76mm;height:76mm;transform:translate(-50%,-50%);opacity:0.055;pointer-events:none;z-index:0;">${renderDefaultSealSvg(placeholders.institute_name ?? "Institute", isDarkBg ? "#FFFFFF" : navyHex)}</div>`
     : "";
@@ -397,19 +495,25 @@ export function buildCertificateCanvasInnerHtml(params: {
 
   const corners =
     template.showPageBorder !== false && template.showCornerDecorations !== false
-      ? renderSvgCornerDecorations(navyHex, goldHex)
+      ? royal
+        ? renderRoyalCornerArt(escapeHtml(navyHex), escapeHtml(goldHex))
+        : renderSvgCornerDecorations(navyHex, goldHex)
       : "";
   const doubleGoldBorder =
-    template.showPageBorder === false
-      ? ""
-      : template.showDoubleGoldBorder !== false
-        ? `
+    royal && template.showPageBorder !== false
+      ? `<div style="position:absolute;inset:1.5mm;border:.45mm solid ${escapeHtml(goldHex)};pointer-events:none;z-index:2;"></div>${template.showDoubleGoldBorder !== false ? `<div style="position:absolute;inset:2.8mm;border:.2mm solid ${escapeHtml(goldHex)};pointer-events:none;z-index:2;"></div>` : ""}`
+      : template.showPageBorder === false
+        ? ""
+        : template.showDoubleGoldBorder !== false
+          ? `
     <div style="position:absolute;inset:8mm;border:2px solid ${escapeHtml(goldHex)};pointer-events:none;z-index:1;"></div>
     <div style="position:absolute;inset:10.5mm;border:0.9px solid ${escapeHtml(goldHex)};opacity:0.8;pointer-events:none;z-index:1;"></div>`
-        : `
+          : `
     <div style="position:absolute;inset:8mm;border:2px solid ${escapeHtml(template.borderColorHex)};pointer-events:none;z-index:1;"></div>`;
 
-  const elementsHtml = template.elements
+  const elementsHtml = (
+    royal ? layoutRoyalAcademic(template, placeholders) : template.elements
+  )
     .map((el) =>
       renderCertificateElementHtml({
         el,
@@ -436,9 +540,16 @@ export function buildCertificateDocumentHtml(params: {
   template: CertificateTemplateRecord;
   placeholders: CertificatePlaceholderValues;
   qrDataUrl: string;
+  printLayout?: CertificatePrintLayout | undefined;
 }): string {
   const inner = buildCertificateCanvasInnerHtml(params);
   const { widthMm, heightMm } = params.template;
+  const geometry = params.printLayout
+    ? printPageGeometry(widthMm, heightMm, params.printLayout)
+    : { widthMm, heightMm, insetMm: 0 };
+  const canvas = params.printLayout
+    ? `<div style="position:absolute;left:${geometry.insetMm - params.printLayout.bleedMm}mm;top:${geometry.insetMm - params.printLayout.bleedMm}mm;width:${widthMm + 2 * params.printLayout.bleedMm}mm;height:${heightMm + 2 * params.printLayout.bleedMm}mm;overflow:hidden;background:${escapeHtml(params.template.backgroundColorHex)}"><div style="position:absolute;left:${params.printLayout.bleedMm}mm;top:${params.printLayout.bleedMm}mm">${inner}</div></div>`
+    : inner;
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -449,14 +560,14 @@ export function buildCertificateDocumentHtml(params: {
   <link rel="stylesheet" href="${CERTIFICATE_GOOGLE_FONTS_CSS}" />
   <style>
     @page {
-      size: ${widthMm}mm ${heightMm}mm;
+      size: ${geometry.widthMm}mm ${geometry.heightMm}mm;
       margin: 0;
     }
     html, body {
       margin: 0;
       padding: 0;
-      width: ${widthMm}mm;
-      height: ${heightMm}mm;
+      width: ${geometry.widthMm}mm;
+      height: ${geometry.heightMm}mm;
       overflow: hidden;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
@@ -464,10 +575,11 @@ export function buildCertificateDocumentHtml(params: {
     * {
       box-sizing: border-box;
     }
+    ${params.printLayout?.bleedMm ? ".certidesk-a4-canvas { overflow: visible !important; }" : ""}
   </style>
 </head>
 <body>
-  ${inner}
+  ${canvas}
 </body>
 </html>`;
 }

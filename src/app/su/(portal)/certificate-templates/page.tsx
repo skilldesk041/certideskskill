@@ -1,20 +1,44 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/security/session";
-import { listCertificateTemplates } from "@/services/template-studio.service";
+import { getCertificateTemplateGallery } from "@/services/template-studio.service";
 import { getCertificateEligibilitySettings } from "@/services/certificate-eligibility.service";
 import { CertificateEligibilityToggle } from "@/features/super-admin/components/certificate-eligibility-toggle";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
+
+import {
+  CertificateTemplateGallery,
+  type TemplateGalleryCard,
+} from "@/features/super-admin/components/certificate-template-gallery";
+import { buildGalleryPreview } from "@/lib/pdf/certificate-gallery-preview";
+import type { CertificateTemplateRecord } from "@/types/templates";
 
 export default async function SuCertificateTemplatesPage() {
   const user = await getSessionUser();
   if (!user || user.role !== "super_admin") redirect("/su/login");
 
-  const [templates, eligibilitySettings] = await Promise.all([
-    listCertificateTemplates(),
+  const [gallery, eligibilitySettings] = await Promise.all([
+    getCertificateTemplateGallery(),
     getCertificateEligibilitySettings(),
+  ]);
+
+  const toCard = async (
+    template: CertificateTemplateRecord
+  ): Promise<TemplateGalleryCard> => {
+    const { id, name, version, status, widthMm, heightMm } = template;
+    return {
+      id,
+      name,
+      version,
+      status,
+      widthMm,
+      heightMm,
+      preview: await buildGalleryPreview(template),
+    };
+  };
+  const [templates, activeVersion] = await Promise.all([
+    Promise.all(gallery.templates.map(toCard)),
+    gallery.activeVersion && toCard(gallery.activeVersion),
   ]);
 
   return (
@@ -38,29 +62,11 @@ export default async function SuCertificateTemplatesPage() {
 
       <CertificateEligibilityToggle initialSettings={eligibilitySettings} />
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {templates.map((tpl) => (
-          <Card key={tpl.id}>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle className="text-base">{tpl.name}</CardTitle>
-              <Badge variant={tpl.status === "published" ? "success" : "outline"}>
-                {tpl.status} v{tpl.version}
-              </Badge>
-            </CardHeader>
-            <CardContent className="flex items-center justify-between text-xs">
-              <span className="text-muted">
-                A4 {tpl.orientation} ({tpl.widthMm}mm × {tpl.heightMm}mm)
-              </span>
-              <Link
-                href={`/su/certificate-templates/${tpl.id}/editor`}
-                className="text-primary font-semibold hover:underline"
-              >
-                Open Studio Editor →
-              </Link>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      <CertificateTemplateGallery
+        templates={templates}
+        active={gallery.active}
+        activeVersion={activeVersion}
+      />
     </div>
   );
 }

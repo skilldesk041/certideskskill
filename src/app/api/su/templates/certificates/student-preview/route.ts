@@ -5,6 +5,8 @@ import { studentsCollection } from "@/lib/firebase/firestore";
 import { requireSessionUser } from "@/lib/security/session";
 import { handleApiError, jsonError } from "@/lib/utils/api-response";
 import { buildCertificatePrintData } from "@/services/certificate-print-data";
+import { getServerEnv } from "@/config/env.server";
+import { ROYAL_ACADEMIC_KEY } from "@/lib/pdf/royal-academic";
 
 export async function GET(request: NextRequest) {
   try {
@@ -38,7 +40,12 @@ export async function GET(request: NextRequest) {
         grade: "",
         status: "issued",
       },
-      student
+      student,
+      request.nextUrl.searchParams.get("template") === ROYAL_ACADEMIC_KEY
+        ? {
+            verifyUrl: `${getServerEnv().APP_BASE_URL.replace(/\/+$/, "")}/verify/certificate/DEMO`,
+          }
+        : undefined
     );
     return NextResponse.json(
       { ok: true, data: placeholders },
