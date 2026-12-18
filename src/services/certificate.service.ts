@@ -11,8 +11,18 @@ import { computeCourseCountdown } from "@/lib/utils/course-countdown";
 import { applyWalletDebitInTransaction } from "./wallet.service";
 import { recordAuditLog } from "./audit.service";
 import { getEffectivePlatformPricing } from "./su-platform.service";
+import { readIssuanceCertificateTemplate } from "./template-studio.service";
+import {
+  buildCertificatePrintData,
+  CERTIFICATE_PRINT_SNAPSHOTS,
+  type CertificatePrintSnapshot,
+} from "./certificate-print-data";
+import { applyRoyalBranding, ROYAL_ACADEMIC_KEY } from "@/lib/pdf/royal-academic";
+import { validateCertificateBeforeExport } from "@/lib/pdf/certificate-validation";
+import { getServerEnv } from "@/config/env.server";
+import type { CertificateBranding } from "@/lib/validation/certificate-branding";
 import type { SessionUser } from "@/types/auth";
-import type { CertificateRecord } from "@/types/academic";
+import type { CertificateRecord, CertificateTemplateId } from "@/types/academic";
 
 function certificatesCol() {
   return getAdminFirestore().collection(
@@ -38,7 +48,7 @@ export async function issueCertificate(
   actor: SessionUser,
   input: {
     studentId: string;
-    templateId: "classic" | "modern" | "merit";
+    templateId: CertificateTemplateId;
     grade: string;
     overrideReason?: string | undefined;
     confirmEarlyCharge?: boolean | undefined;
@@ -139,7 +149,7 @@ export async function issueCertificate(
   const verificationId = generateVerificationId("VER");
   const now = new Date().toISOString();
 
-  const record: CertificateRecord = {
+  const baseRecord: CertificateRecord = {
     id: certId,
     certificateNumber,
     verificationId,
@@ -149,8 +159,8 @@ export async function issueCertificate(
     studentCode: student.studentCode,
     studentName: student.fullName,
     courseName: student.courseName,
-    templateId: input.templateId,
-    grade: input.grade,
+    templateId: "classic",
+    grade: input.grade || "A",
     status: "issued",
     revokeReason: null,
     issuedByUid: actor.uid,
@@ -158,13 +168,69 @@ export async function issueCertificate(
     updatedAt: now,
   };
 
-  await db.runTransaction(async (tx) => {
+  const record = await db.runTransaction(async (tx) => {
     const instRef = institutesCollection().doc(institute.id);
     const instSnap = await tx.get(instRef);
     const latestInst = instSnap.data();
     if (!instSnap.exists || !latestInst || latestInst.status !== "active") {
       throw new AuthError(423, "INSTITUTE_SUSPENDED", "Institute is not active.");
     }
+
+    const selection = await readIssuanceCertificateTemplate(tx);
+    const preset = selection.template;
+    const royal = preset.presetKey === ROYAL_ACADEMIC_KEY;
+    const record: CertificateRecord = {
+      ...baseRecord,
+      templateId: royal ? ROYAL_ACADEMIC_KEY : "classic",
+      templateVersion: {
+        templateId: preset.id,
+        version: preset.version,
+        name: preset.name,
+      },
+    };
+    const verifyUrl = `${getServerEnv().APP_BASE_URL.replace(/\/+$/, "")}/verify/certificate/${encodeURIComponent(verificationId)}`;
+    let branding: CertificateBranding = {};
+    const placeholders = await buildCertificatePrintData(db, record, student, {
+      institute: latestInst,
+      verifyUrl,
+      onBranding: (settings) => {
+        branding = settings;
+      },
+    });
+    if (royal) record.grade = placeholders.grade ?? "";
+    else {
+      placeholders.grade ||= record.grade;
+      record.grade = placeholders.grade;
+      placeholders.duration ||= placeholders.course_duration ?? "";
+      placeholders.institute_address ||= latestInst.address;
+    }
+    const template = royal ? applyRoyalBranding(preset, branding) : preset;
+    const validation = validateCertificateBeforeExport({
+      template,
+      placeholders,
+      verifyUrl,
+    });
+    if (!validation.valid) {
+      throw new AuthError(
+        409,
+        "CERTIFICATE_VALIDATION_FAILED",
+        validation.errors.join(" ")
+      );
+    }
+    const snapshot: CertificatePrintSnapshot = {
+      instituteId: institute.id,
+      template,
+      placeholders,
+      verifyUrl,
+    };
+    if (Buffer.byteLength(JSON.stringify(snapshot)) > 900_000) {
+      throw new AuthError(
+        409,
+        "CERTIFICATE_ASSETS_TOO_LARGE",
+        "Reduce the certificate image sizes before issuing."
+      );
+    }
+    selection.initialize();
 
     if (applicableFeePaise > 0) {
       applyWalletDebitInTransaction(tx, latestInst, {
@@ -186,15 +252,24 @@ export async function issueCertificate(
     }
 
     tx.set(certificatesCol().doc(certId), record);
-  });
-
-  await recordAuditLog({
-    action: "INSTITUTE_UPDATED",
-    actorUid: actor.uid,
-    actorRole: actor.role,
-    instituteId: institute.id,
-    targetId: certId,
-    metadata: { certificateNumber, verificationId, templateId: input.templateId },
+    tx.set(db.collection(CERTIFICATE_PRINT_SNAPSHOTS).doc(certId), snapshot);
+    await recordAuditLog(
+      {
+        action: "INSTITUTE_UPDATED",
+        actorUid: actor.uid,
+        actorRole: actor.role,
+        instituteId: institute.id,
+        targetId: certId,
+        metadata: {
+          certificateNumber,
+          verificationId,
+          templateId: preset.id,
+          version: preset.version,
+        },
+      },
+      tx
+    );
+    return record;
   });
 
   return record;

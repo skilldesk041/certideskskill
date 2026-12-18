@@ -70,6 +70,7 @@ export interface CertificateTemplateElement {
 export type CertificatePresetKey =
   | "classic_study_centre"
   | "sbci_navy_gold"
+  | "royal_academic"
   | "imperial_burgundy"
   | "emerald_luxury"
   | "corporate_slate"
@@ -104,10 +105,16 @@ export interface CertificateTemplateRecord {
   paddingMm?: number | undefined;
   elements: CertificateTemplateElement[];
   status: "draft" | "published" | "archived";
+  deletedAt?: string | undefined;
   version: number;
   updatedBy: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ActiveCertificateTemplate {
+  templateId: string;
+  version: number;
 }
 
 export interface MarksheetColumnConfig {
@@ -124,6 +131,13 @@ export interface MarksheetTemplateRecord {
   headerTitle: string;
   footerNote: string;
   watermarkText: string;
+  design?: string | undefined;
+  elements?: CertificateTemplateElement[] | undefined;
+  accent?: string | undefined;
+  paper?: string | undefined;
+  font?: string | undefined;
+  rowSpacing?: number | undefined;
+  deletedAt?: string | undefined;
   columns: MarksheetColumnConfig[];
   status: "draft" | "published" | "archived";
   version: number;

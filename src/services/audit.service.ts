@@ -3,6 +3,7 @@ import { auditLogsCollection } from "@/lib/firebase/firestore";
 import { generateId } from "@/lib/utils/ids";
 import type { UserRole } from "@/types/auth";
 import type { AuditAction } from "@/types/domain";
+import type { Transaction } from "firebase-admin/firestore";
 
 const SENSITIVE_KEY_PATTERN =
   /password|secret|token|cookie|otp|privatekey|authorization|keysecret|webhooksecret|session/i;
@@ -37,7 +38,10 @@ export interface RecordAuditInput {
   metadata?: Record<string, string | number | boolean | null>;
 }
 
-export async function recordAuditLog(input: RecordAuditInput): Promise<string> {
+export async function recordAuditLog(
+  input: RecordAuditInput,
+  transaction?: Transaction
+): Promise<string> {
   const id = generateId("AUD");
   const safeMeta = redactSensitiveMetadata({
     ...(input.metadata ?? {}),
@@ -47,18 +51,19 @@ export async function recordAuditLog(input: RecordAuditInput): Promise<string> {
     ...(input.correlationId ? { correlationId: input.correlationId } : {}),
   });
 
-  await auditLogsCollection()
-    .doc(id)
-    .set({
-      id,
-      action: input.action,
-      actorUid: input.actorUid,
-      actorRole: input.actorRole,
-      instituteId: input.instituteId ?? null,
-      targetId: input.targetId ?? null,
-      metadata: safeMeta,
-      createdAt: new Date().toISOString(),
-    });
+  const ref = auditLogsCollection().doc(id);
+  const record = {
+    id,
+    action: input.action,
+    actorUid: input.actorUid,
+    actorRole: input.actorRole,
+    instituteId: input.instituteId ?? null,
+    targetId: input.targetId ?? null,
+    metadata: safeMeta,
+    createdAt: new Date().toISOString(),
+  };
+  if (transaction) transaction.set(ref, record);
+  else await ref.set(record);
 
   return id;
 }

@@ -1,6 +1,7 @@
 import type { CertificateTemplateRecord } from "@/types/templates";
 import { certificateBoxBounds } from "./certificate-geometry";
 import { certificateElementOpacity } from "./certificate-print-style";
+import { ROYAL_ACADEMIC_KEY } from "./royal-academic";
 import {
   hasMissingAcademicData,
   isStudentPhotoFrame,
@@ -17,7 +18,7 @@ export interface CertificateValidationResult {
 export function validateCertificateBeforeExport(params: {
   template: Pick<
     CertificateTemplateRecord,
-    "widthMm" | "heightMm" | "orientation" | "elements"
+    "widthMm" | "heightMm" | "orientation" | "elements" | "presetKey"
   >;
   placeholders?: CertificatePlaceholderValues;
   verifyUrl?: string;
@@ -27,6 +28,9 @@ export function validateCertificateBeforeExport(params: {
   const warnings: string[] = [];
 
   const [width, height] = template.orientation === "portrait" ? [210, 297] : [297, 210];
+  if (template.presetKey === ROYAL_ACADEMIC_KEY && template.orientation !== "landscape") {
+    errors.push("Royal Academic requires A4 landscape.");
+  }
   if (template.widthMm !== width || template.heightMm !== height) {
     errors.push(
       `Invalid page dimensions (${template.widthMm}mm × ${template.heightMm}mm). Expected A4 ${template.orientation} (${width}mm × ${height}mm).`

@@ -9,6 +9,10 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { InstituteRecord } from "@/types/domain";
 import type { InstituteSettingsRecord } from "@/services/institute-ops.service";
+import {
+  CERTIFICATE_ASSET_LIMIT,
+  type CertificateBranding,
+} from "@/lib/validation/certificate-branding";
 
 export function SettingsClient({
   institute,
@@ -32,6 +36,13 @@ export function SettingsClient({
     settings.notifyOnAdmission
   );
   const [notifyOnFeeDue, setNotifyOnFeeDue] = React.useState(settings.notifyOnFeeDue);
+  const [branding, setBranding] = React.useState<CertificateBranding>(
+    settings.certificateBranding ?? {}
+  );
+  const updateBranding = <K extends keyof CertificateBranding>(
+    key: K,
+    value: CertificateBranding[K]
+  ) => setBranding((current) => ({ ...current, [key]: value }));
 
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -101,6 +112,7 @@ export function SettingsClient({
           academicYear,
           notifyOnAdmission,
           notifyOnFeeDue,
+          certificateBranding: branding,
         }),
       });
       const json = (await res.json()) as {
@@ -115,6 +127,29 @@ export function SettingsClient({
     } finally {
       setLoading(false);
     }
+  };
+
+  const setCertificateAsset = (
+    key: "logo" | "directorSignature" | "authorizedSignature",
+    file: File
+  ) => {
+    setError(null);
+    if (!["image/png", "image/jpeg"].includes(file.type)) {
+      setError("Choose a PNG or JPEG file for the certificate.");
+      return;
+    }
+    if (file.size > Math.floor(CERTIFICATE_ASSET_LIMIT * 0.75) - 32) {
+      setError(
+        "Certificate images must be under 110 KB. Save a high-resolution optimized PNG or JPEG."
+      );
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") updateBranding(key, reader.result);
+    };
+    reader.onerror = () => setError("Unable to read the certificate image.");
+    reader.readAsDataURL(file);
   };
 
   return (
@@ -187,6 +222,132 @@ export function SettingsClient({
               onChange={(e) => setCertificateSignatoryTitle(e.target.value)}
               required
             />
+            <fieldset className="border-border space-y-3 rounded-lg border p-4">
+              <legend className="px-2 text-sm font-semibold">
+                Royal Academic Certificate
+              </legend>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {(
+                  [
+                    ["title", "Certificate title", 90],
+                    ["subtitle", "Institute subtitle", 120],
+                    ["website", "Website (HTTPS)", 160],
+                    ["footerTagline", "Footer tagline", 120],
+                    ["udyamNumber", "Udyam registration number", 24],
+                    ["registrationNumber", "Institute registration number", 65],
+                    ["isoDetails", "ISO certification details", 95],
+                    ["directorName", "Director name", 80],
+                    ["directorTitle", "Director designation", 65],
+                  ] as const
+                ).map(([key, label, maxLength]) => (
+                  <Input
+                    key={key}
+                    label={label}
+                    maxLength={maxLength}
+                    value={branding[key] ?? ""}
+                    onChange={(event) => updateBranding(key, event.target.value)}
+                  />
+                ))}
+                <label className="text-foreground space-y-1 text-sm sm:col-span-2">
+                  <span>Certificate statement</span>
+                  <textarea
+                    className="border-border bg-background block w-full rounded-lg border p-2"
+                    rows={3}
+                    maxLength={600}
+                    value={branding.statement ?? ""}
+                    onChange={(event) => updateBranding("statement", event.target.value)}
+                    placeholder="Optional. Supports {{student_name}}, {{course_full_name}} and other certificate variables."
+                  />
+                </label>
+                {(
+                  [
+                    ["logo", "Institute logo"],
+                    ["directorSignature", "Director signature"],
+                    ["authorizedSignature", "Authorized signature"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <div key={key} className="space-y-1">
+                    <Input
+                      label={label}
+                      type="file"
+                      accept="image/png,image/jpeg"
+                      onChange={(event) => {
+                        const file = event.currentTarget.files?.[0];
+                        if (file) setCertificateAsset(key, file);
+                        event.currentTarget.value = "";
+                      }}
+                    />
+                    {branding[key] && (
+                      <div className="flex items-center gap-3 text-xs">
+                        <span>Image selected</span>
+                        <button
+                          className="text-primary underline"
+                          type="button"
+                          onClick={() => updateBranding(key, "")}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+                <Input
+                  label="Primary certificate colour"
+                  type="color"
+                  value={branding.primaryColor ?? "#0B2348"}
+                  onChange={(event) => updateBranding("primaryColor", event.target.value)}
+                />
+                <Input
+                  label="Secondary certificate colour"
+                  type="color"
+                  value={branding.secondaryColor ?? "#C3942D"}
+                  onChange={(event) =>
+                    updateBranding("secondaryColor", event.target.value)
+                  }
+                />
+                <label className="text-foreground space-y-1 text-sm">
+                  <span>Border design</span>
+                  <select
+                    className="border-border bg-background block w-full rounded-lg border p-2"
+                    value={branding.border ?? "ornate"}
+                    onChange={(event) =>
+                      updateBranding(
+                        "border",
+                        event.target.value as CertificateBranding["border"]
+                      )
+                    }
+                  >
+                    <option value="ornate">Ornate gold</option>
+                    <option value="simple">Simple gold</option>
+                    <option value="none">Borderless</option>
+                  </select>
+                </label>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Checkbox
+                  label="I have verified the ISO certification details against the institute’s documentation"
+                  checked={branding.isoVerified ?? false}
+                  onChange={(e) => updateBranding("isoVerified", e.target.checked)}
+                />
+                {(
+                  [
+                    ["backgroundPattern", "Show security pattern"],
+                    ["showPhoto", "Show student photograph"],
+                    ["showBadge", "Show achievement badge"],
+                    ["showAcademic", "Show academic information strip"],
+                    ["showRegistration", "Show registration information"],
+                    ["showQr", "Show verification QR code"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <Checkbox
+                    key={key}
+                    label={label}
+                    checked={branding[key] !== false}
+                    onChange={(event) => updateBranding(key, event.target.checked)}
+                  />
+                ))}
+              </div>
+            </fieldset>
             <div className="border-border space-y-2 border-t pt-3">
               <Checkbox
                 label="Send in-app welcome notification on student admission"

@@ -31,45 +31,41 @@ function makeDocRef(colName: string, id: string) {
   };
 }
 
-function makeColProxy(colName: string) {
-  return {
+type TestQuery = {
+  doc: (id: string) => ReturnType<typeof makeDocRef>;
+  where: (field: string, op: string, value: unknown) => TestQuery;
+  limit: () => TestQuery;
+  orderBy: () => TestQuery;
+  get: () => Promise<{
+    docs: {
+      id: string;
+      ref: ReturnType<typeof makeDocRef>;
+      data: () => Record<string, unknown>;
+    }[];
+    empty: boolean;
+    size: number;
+  }>;
+};
+
+function makeColProxy(colName: string, filters: [string, unknown][] = []): TestQuery {
+  const query = {
     doc: (id: string) => makeDocRef(colName, id),
-    where: (field: string, _op: string, value: unknown) => ({
-      limit: () => ({
-        get: async () => ({
-          docs: Array.from(getCol(colName).entries())
-            .filter(([, d]) => d[field] === value)
-            .map(([id, data]) => ({
-              id,
-              ref: makeDocRef(colName, id),
-              data: () => structuredClone(data),
-            })),
-        }),
-      }),
-      orderBy: () => ({
-        get: async () => ({
-          docs: Array.from(getCol(colName).entries())
-            .filter(([, d]) => d[field] === value)
-            .map(([id, data]) => ({
-              id,
-              ref: makeDocRef(colName, id),
-              data: () => structuredClone(data),
-            })),
-        }),
-        limit: () => ({
-          get: async () => ({
-            docs: Array.from(getCol(colName).entries())
-              .filter(([, d]) => d[field] === value)
-              .map(([id, data]) => ({
-                id,
-                ref: makeDocRef(colName, id),
-                data: () => structuredClone(data),
-              })),
-          }),
-        }),
-      }),
-    }),
+    where: (field: string, _op: string, value: unknown) =>
+      makeColProxy(colName, [...filters, [field, value]]),
+    limit: () => query,
+    orderBy: () => query,
+    get: async () => {
+      const docs = Array.from(getCol(colName).entries())
+        .filter(([, row]) => filters.every(([field, value]) => row[field] === value))
+        .map(([id, data]) => ({
+          id,
+          ref: makeDocRef(colName, id),
+          data: () => structuredClone(data),
+        }));
+      return { docs, empty: docs.length === 0, size: docs.length };
+    },
   };
+  return query;
 }
 
 vi.mock("server-only", () => ({}));
@@ -290,6 +286,13 @@ describe("Institute Admin Portal — Functional & Security Integration", () => {
       ],
     });
 
+    getCol("students").get("STU_A")!.courseId = "COURSE_EXAM";
+    getCol("courses").set("COURSE_EXAM", {
+      id: "COURSE_EXAM",
+      instituteId: instAdminA.instituteId,
+      name: "Exam Diploma",
+      subjects: exam.subjects.map((subject, order) => ({ ...subject, order })),
+    });
     const ms = await saveStudentExamMarks(instAdminA, {
       examId: exam.id,
       studentId: "STU_A",
@@ -319,6 +322,14 @@ describe("Institute Admin Portal — Functional & Security Integration", () => {
     });
     const verified = await getCertificateByVerificationId(cert.verificationId);
     expect(verified?.status).toBe("issued");
+    expect(cert.templateVersion?.version).toBe(1);
+    expect(getCol("certificate_print_snapshots").get(cert.id)).toMatchObject({
+      instituteId: cert.instituteId,
+      placeholders: {
+        student_name: cert.studentName,
+        institute_name: cert.instituteName,
+      },
+    });
 
     const revoked = await revokeCertificate(instAdminA, cert.id, "Correction needed");
     expect(revoked.status).toBe("revoked");

@@ -183,9 +183,14 @@ export interface ExamMarkEntry {
   subjectName: string;
   maxMarks: number;
   obtainedMarks: number;
+  passingMarks?: number | undefined;
+  theoryObtained?: number | undefined;
+  practicalObtained?: number | undefined;
 }
 
 export interface StudentMarksheetRecord {
+  templateVersion?: { templateId: string; version: number } | undefined;
+  printDetails?: Record<string, string> | undefined;
   id: string;
   verificationId?: string | undefined;
   instituteId: string;
@@ -209,6 +214,8 @@ export interface StudentMarksheetRecord {
   updatedAt: string;
 }
 
+export type CertificateTemplateId = "classic" | "modern" | "merit" | "royal_academic";
+
 export interface CertificateRecord {
   id: string;
   certificateNumber: string;
@@ -219,7 +226,8 @@ export interface CertificateRecord {
   studentCode: string;
   studentName: string;
   courseName: string;
-  templateId: "classic" | "modern" | "merit";
+  templateId: CertificateTemplateId;
+  templateVersion?: { templateId: string; version: number; name?: string } | undefined;
   grade: string;
   status: "issued" | "revoked";
   revokeReason: string | null;

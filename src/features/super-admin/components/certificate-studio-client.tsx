@@ -53,6 +53,7 @@ import {
   type PresetCatalogItem,
 } from "@/lib/pdf/certificate-presets";
 import {
+  APPROVED_CERTIFICATE_PLACEHOLDER_KEYS,
   CERTIFICATE_SAMPLE_PROFILES,
   CATEGORIZED_PLACEHOLDERS,
   isStudentPhotoPlaceholder,
@@ -60,6 +61,13 @@ import {
   type CertificatePlaceholderValues,
   type SampleProfileItem,
 } from "@/lib/pdf/certificate-placeholders";
+import {
+  layoutRoyalAcademic,
+  ROYAL_ACADEMIC_ID,
+  ROYAL_ACADEMIC_KEY,
+  ROYAL_DEMO_VALUES,
+} from "@/lib/pdf/royal-academic";
+import Image from "next/image";
 import { validateCertificateBeforeExport } from "@/lib/pdf/certificate-validation";
 import {
   alignCertificateAxis,
@@ -692,6 +700,11 @@ export function CertificateStudioClient({
 
   const activePlaceholders: CertificatePlaceholderValues = React.useMemo(() => {
     if (previewMode === "placeholders") {
+      if (template.presetKey === ROYAL_ACADEMIC_KEY) {
+        return Object.fromEntries(
+          APPROVED_CERTIFICATE_PLACEHOLDER_KEYS.map((key) => [key, `{{${key}}}`])
+        );
+      }
       return {
         institute_name: "{{institute_name}}",
         institute_address: "{{institute_address}}",
@@ -713,8 +726,13 @@ export function CertificateStudioClient({
         director_name: "{{director_name}}",
       };
     }
-    return studentPreview ?? currentProfile.values;
-  }, [previewMode, currentProfile, studentPreview]);
+    return (
+      studentPreview ??
+      (template.presetKey === ROYAL_ACADEMIC_KEY
+        ? ROYAL_DEMO_VALUES
+        : currentProfile.values)
+    );
+  }, [previewMode, currentProfile, studentPreview, template.presetKey]);
 
   const loadStudentPreview = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -722,7 +740,7 @@ export function CertificateStudioClient({
     setLoadingStudent(true);
     try {
       const response = await fetch(
-        `/api/su/templates/certificates/student-preview?code=${encodeURIComponent(studentCode.trim())}`,
+        `/api/su/templates/certificates/student-preview?${new URLSearchParams({ code: studentCode.trim(), template: template.presetKey ?? "" })}`,
         { cache: "no-store" }
       );
       const json = (await response.json()) as {
@@ -746,11 +764,11 @@ export function CertificateStudioClient({
     const elements = gestureElements
       ? template.elements.map((el) => gestureElements.get(el.id) ?? el)
       : template.elements;
-    return studentPreview
+    return studentPreview || template.presetKey === ROYAL_ACADEMIC_KEY
       ? {
           ...template,
           elements,
-          watermarkText: "PREVIEW — NOT ISSUED",
+          watermarkText: studentPreview ? "PREVIEW — NOT ISSUED" : "DEMONSTRATION",
           watermarkOpacity: 0.14,
         }
       : { ...template, elements };
@@ -871,9 +889,18 @@ export function CertificateStudioClient({
     printWindow.document.write(html);
     printWindow.document.close();
     printWindow.focus();
-    setTimeout(() => {
-      printWindow.print();
-    }, 600);
+    const assets = Promise.all([
+      printWindow.document.fonts.ready,
+      ...Array.from(printWindow.document.images, (image) =>
+        image.decode().catch(() => undefined)
+      ),
+    ]);
+    void Promise.race([
+      assets,
+      new Promise((resolve) => window.setTimeout(resolve, 5000)),
+    ]).then(() => {
+      if (!printWindow.closed) printWindow.print();
+    });
   };
 
   // JSON Template Export
@@ -1003,6 +1030,16 @@ export function CertificateStudioClient({
   };
 
   const handleApplyPreset = (preset: PresetCatalogItem) => {
+    if (preset.key === ROYAL_ACADEMIC_KEY && template.id !== ROYAL_ACADEMIC_ID) {
+      setPresetModalOpen(false);
+      router.push(`/su/certificate-templates/${ROYAL_ACADEMIC_ID}/editor`);
+      return;
+    }
+    if (template.id === ROYAL_ACADEMIC_ID && preset.key !== ROYAL_ACADEMIC_KEY) {
+      setError("Open a new template to apply a different preset.");
+      setPresetModalOpen(false);
+      return;
+    }
     const fresh = preset.builder();
     commitTemplate((prev) => ({
       ...fresh,
@@ -1010,6 +1047,7 @@ export function CertificateStudioClient({
       version: prev.version,
     }));
     setPresetModalOpen(false);
+    setStudentPreview(null);
     setMessage(`Loaded "${preset.name}" preset.`);
   };
 
@@ -1076,7 +1114,13 @@ export function CertificateStudioClient({
           {/* Test Profile Persona Switcher */}
           <div className="hidden sm:block">
             <Select
-              value={studentPreview ? "" : activeProfileId}
+              value={
+                studentPreview
+                  ? ""
+                  : template.presetKey === ROYAL_ACADEMIC_KEY
+                    ? "royal-demo"
+                    : activeProfileId
+              }
               onChange={(e) => {
                 setActiveProfileId(e.target.value);
                 setStudentPreview(null);
@@ -1092,10 +1136,12 @@ export function CertificateStudioClient({
                       },
                     ]
                   : []),
-                ...CERTIFICATE_SAMPLE_PROFILES.map((p) => ({
-                  label: `Test: ${p.name}`,
-                  value: p.id,
-                })),
+                ...(template.presetKey === ROYAL_ACADEMIC_KEY
+                  ? [{ label: "Demo: Anjali Verma", value: "royal-demo" }]
+                  : CERTIFICATE_SAMPLE_PROFILES.map((p) => ({
+                      label: `Test: ${p.name}`,
+                      value: p.id,
+                    }))),
               ]}
             />
           </div>
@@ -1693,8 +1739,11 @@ export function CertificateStudioClient({
                   />
                 )}
 
-                {template.elements.map((item) => {
-                  const el = gestureElements?.get(item.id) ?? item;
+                {(template.presetKey === ROYAL_ACADEMIC_KEY
+                  ? layoutRoyalAcademic(previewTemplate, activePlaceholders)
+                  : previewTemplate.elements
+                ).map((el) => {
+                  const item = template.elements.find(({ id }) => id === el.id) ?? el;
                   if (el.visible === false) return null;
                   const isSel = selectedIds.has(el.id);
                   return (
@@ -2770,6 +2819,15 @@ export function CertificateStudioClient({
                 <p className="text-muted-foreground text-xs leading-relaxed">
                   {preset.description}
                 </p>
+                {preset.key === ROYAL_ACADEMIC_KEY && (
+                  <Image
+                    src="/images/royal-academic-demo.png"
+                    alt="Royal Academic demonstration certificate"
+                    width={720}
+                    height={509}
+                    className="w-full rounded-md border"
+                  />
+                )}
               </div>
 
               <div className="pt-4">

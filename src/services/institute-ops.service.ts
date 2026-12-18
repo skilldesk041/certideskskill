@@ -8,6 +8,7 @@ import { resolveAuthorizedInstitute } from "@/lib/security/tenant";
 import { generateId } from "@/lib/utils/ids";
 import { recordAuditLog } from "./audit.service";
 import type { SessionUser } from "@/types/auth";
+import type { CertificateBranding } from "@/lib/validation/certificate-branding";
 
 export interface CommunicationLogRecord {
   id: string;
@@ -29,6 +30,7 @@ export interface InstituteSettingsRecord {
   academicYear: string;
   notifyOnAdmission: boolean;
   notifyOnFeeDue: boolean;
+  certificateBranding?: CertificateBranding | undefined;
   upiId?: string | undefined;
   upiDisplayName?: string | undefined;
   whatsappNumber?: string | undefined;
@@ -139,6 +141,7 @@ export async function updateInstituteSettings(
     academicYear: string;
     notifyOnAdmission: boolean;
     notifyOnFeeDue: boolean;
+    certificateBranding?: CertificateBranding | undefined;
   }
 ) {
   if (actor.role !== "institute_admin" && !hasStaffPermission(actor, "settings:write")) {
@@ -149,32 +152,32 @@ export async function updateInstituteSettings(
 
   // Only non-sensitive institute-level fields can be updated here.
   // Pricing, walletBalancePaise, and status remain controlled strictly by Super Admin.
-  await institutesCollection().doc(institute.id).update({
-    name: input.name,
-    phone: input.phone,
-    address: input.address,
-    updatedAt: now,
+  const settingsRef = instituteSettingsCol().doc(institute.id);
+  const settingsRecord = await getAdminFirestore().runTransaction(async (tx) => {
+    const existing = (await tx.get(settingsRef)).data();
+    const branding = input.certificateBranding ?? existing?.certificateBranding;
+    const record: InstituteSettingsRecord = {
+      ...existing,
+      instituteId: institute.id,
+      studentIdPrefix: input.studentIdPrefix.toUpperCase(),
+      certificateSignatoryName: input.certificateSignatoryName,
+      certificateSignatoryTitle: input.certificateSignatoryTitle,
+      academicYear: input.academicYear,
+      notifyOnAdmission: input.notifyOnAdmission,
+      notifyOnFeeDue: input.notifyOnFeeDue,
+      ...(branding ? { certificateBranding: branding } : {}),
+      updatedAt: now,
+      updatedByUid: actor.uid,
+    };
+    tx.update(institutesCollection().doc(institute.id), {
+      name: input.name,
+      phone: input.phone,
+      address: input.address,
+      updatedAt: now,
+    });
+    tx.set(settingsRef, record);
+    return record;
   });
-
-  const existingSnap = await instituteSettingsCol().doc(institute.id).get();
-  const existing = existingSnap.data();
-
-  const settingsRecord: InstituteSettingsRecord = {
-    instituteId: institute.id,
-    studentIdPrefix: input.studentIdPrefix.toUpperCase(),
-    certificateSignatoryName: input.certificateSignatoryName,
-    certificateSignatoryTitle: input.certificateSignatoryTitle,
-    academicYear: input.academicYear,
-    notifyOnAdmission: input.notifyOnAdmission,
-    notifyOnFeeDue: input.notifyOnFeeDue,
-    ...(existing?.upiId ? { upiId: existing.upiId } : {}),
-    ...(existing?.upiDisplayName ? { upiDisplayName: existing.upiDisplayName } : {}),
-    ...(existing?.whatsappNumber ? { whatsappNumber: existing.whatsappNumber } : {}),
-    updatedAt: now,
-    updatedByUid: actor.uid,
-  };
-
-  await instituteSettingsCol().doc(institute.id).set(settingsRecord);
 
   await recordAuditLog({
     action: "INSTITUTE_UPDATED",

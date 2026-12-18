@@ -1,5 +1,6 @@
 import "server-only";
 import { renderCertificateChromiumPdfBuffer } from "./chromium-certificate-pdf";
+import { ROYAL_ACADEMIC_KEY } from "./royal-academic";
 import {
   PDFDocument,
   StandardFonts,
@@ -136,6 +137,15 @@ export async function renderCertificatePdfBuffer(params: {
   verifyUrl: string;
 }): Promise<Uint8Array> {
   // Primary: Pixel-perfect Chromium HTML/CSS + Vector SVG + Google Fonts PDF
+  if (params.template.presetKey === ROYAL_ACADEMIC_KEY) {
+    const pdf = await renderCertificateChromiumPdfBuffer(params);
+    if (!pdf) throw new Error("The Royal Academic PDF renderer requires Chromium.");
+    const document = await PDFDocument.load(pdf);
+    if (document.getPageCount() !== 1)
+      throw new Error("Royal Academic certificates require a single A4 page.");
+    document.getPage(0).setSize(297 * (72 / 25.4), 210 * (72 / 25.4));
+    return document.save();
+  }
   const chromiumPdf = await renderCertificateChromiumPdfBuffer(params).catch(() => null);
   if (chromiumPdf) {
     return chromiumPdf;

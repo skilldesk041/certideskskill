@@ -13,7 +13,9 @@ const certActionSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("issue"),
     studentId: z.string().min(1),
-    templateId: z.enum(["classic", "modern", "merit"]).default("classic"),
+    templateId: z
+      .enum(["classic", "modern", "merit", "royal_academic"])
+      .default("classic"),
     grade: z.string().trim().min(1).max(20).default("A"),
     confirmEarlyCharge: z.boolean().optional(),
     idempotencyKey: z.string().min(4).optional(),

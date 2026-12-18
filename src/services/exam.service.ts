@@ -6,7 +6,13 @@ import { hasStaffPermission } from "@/lib/security/permissions";
 import { AuthError } from "@/lib/security/session";
 import { resolveAuthorizedInstitute } from "@/lib/security/tenant";
 import { generateId, generateVerificationId } from "@/lib/utils/ids";
+import { computeGradeAndResult } from "@/lib/utils/academic-grading";
 import { recordAuditLog } from "./audit.service";
+import {
+  assignedMarksheetCourse,
+  marksheetPrintDetails,
+} from "./marksheet-print.service";
+import { readIssuanceMarksheetTemplate } from "./template-studio.service";
 import type { SessionUser } from "@/types/auth";
 import type {
   ExamMarkEntry,
@@ -27,20 +33,7 @@ function marksheetsCol() {
   ) as CollectionReference<StudentMarksheetRecord>;
 }
 
-export function computeGradeAndResult(
-  percentage: number,
-  allSubjectsPassed: boolean
-): { grade: string; result: "PASS" | "FAIL" } {
-  if (!allSubjectsPassed || percentage < 35) {
-    return { grade: "F", result: "FAIL" };
-  }
-  if (percentage >= 90) return { grade: "A+", result: "PASS" };
-  if (percentage >= 80) return { grade: "A", result: "PASS" };
-  if (percentage >= 70) return { grade: "B+", result: "PASS" };
-  if (percentage >= 60) return { grade: "B", result: "PASS" };
-  if (percentage >= 50) return { grade: "C", result: "PASS" };
-  return { grade: "D", result: "PASS" };
-}
+export { computeGradeAndResult } from "@/lib/utils/academic-grading";
 
 export async function listExaminations(actor: SessionUser) {
   if (!hasStaffPermission(actor, "exams:read")) {
@@ -128,21 +121,36 @@ export async function saveStudentExamMarks(
   let totalMax = 0;
   let allSubjectsPassed = true;
 
-  const entries: ExamMarkEntry[] = exam.subjects.map((sub) => {
-    const found = input.marks.find((m) => m.subjectId === sub.id);
+  const course = await assignedMarksheetCourse(student);
+  const configured = course?.subjects.filter((subject) => subject.active !== false) ?? [];
+  if (!configured.length)
+    throw new AuthError(
+      409,
+      "COURSE_SUBJECTS_MISSING",
+      "Configure subjects in the student's assigned course."
+    );
+  const entries: ExamMarkEntry[] = configured.map((sub) => {
+    const scheduled = exam.subjects.find(
+      (subject) =>
+        subject.id === sub.id ||
+        subject.name.trim().toLowerCase() === sub.name.trim().toLowerCase()
+    );
+    const passingMarks = sub.passingMarks ?? Math.ceil(sub.maxMarks * 0.35);
+    const found = input.marks.find((m) => m.subjectId === (scheduled?.id ?? sub.id));
     const obtained = Math.min(
       Math.max(0, Number(found?.obtainedMarks ?? 0)),
       sub.maxMarks
     );
     totalObtained += obtained;
     totalMax += sub.maxMarks;
-    if (obtained < sub.passingMarks) {
+    if (obtained < passingMarks) {
       allSubjectsPassed = false;
     }
     return {
       subjectId: sub.id,
       subjectName: sub.name,
       maxMarks: sub.maxMarks,
+      passingMarks,
       obtainedMarks: obtained,
     };
   });
@@ -173,12 +181,31 @@ export async function saveStudentExamMarks(
     grade,
     result,
     published: exam.status === "published",
+    printDetails: await marksheetPrintDetails(institute, student, course, exam.examDate),
     updatedByUid: actor.uid,
     createdAt: existing.data()?.createdAt ?? now,
     updatedAt: now,
   };
 
-  await ref.set(record);
+  await getAdminFirestore().runTransaction(async (tx) => {
+    const [latest, previous] = await Promise.all([
+      tx.get(examsCol().doc(input.examId)),
+      tx.get(ref),
+    ]);
+    if (previous.data()?.published)
+      throw new AuthError(
+        409,
+        "MARKSHEET_ALREADY_ISSUED",
+        "Published marksheets require the result revision workflow."
+      );
+    record.published = latest.data()?.status === "published";
+    const selection = record.published
+      ? await readIssuanceMarksheetTemplate(tx)
+      : undefined;
+    if (selection) record.templateVersion = selection.version;
+    selection?.initialize();
+    tx.set(ref, record);
+  });
 
   await recordAuditLog({
     action: "INSTITUTE_UPDATED",
@@ -209,14 +236,47 @@ export async function publishExamResults(
   }
 
   const now = new Date().toISOString();
-  await ref.update({ status: "published", updatedAt: now });
-
-  const msSnap = await marksheetsCol().where("examId", "==", examId).get();
-  const batch = getAdminFirestore().batch();
-  for (const doc of msSnap.docs) {
-    batch.update(doc.ref, { published: true, updatedAt: now });
-  }
-  await batch.commit();
+  await getAdminFirestore().runTransaction(async (tx) => {
+    const [latest, msSnap, selection] = await Promise.all([
+      tx.get(ref),
+      tx.get(marksheetsCol().where("examId", "==", examId)),
+      readIssuanceMarksheetTemplate(tx),
+    ]);
+    if (latest.data()?.instituteId !== institute.id)
+      throw new AuthError(404, "EXAM_NOT_FOUND", "Examination not found.");
+    const drafts = msSnap.docs.filter(
+      (doc) => doc.data().instituteId === institute.id && !doc.data().published
+    );
+    if (drafts.length > 490)
+      throw new AuthError(
+        409,
+        "EXAM_BATCH_TOO_LARGE",
+        "This examination exceeds the supported publication batch size."
+      );
+    selection.initialize();
+    tx.update(ref, { status: "published", updatedAt: now });
+    for (const doc of drafts) {
+      tx.update(doc.ref, {
+        published: true,
+        updatedAt: now,
+        templateVersion: selection.version,
+      });
+    }
+    await recordAuditLog(
+      {
+        action: "INSTITUTE_UPDATED",
+        actorUid: actor.uid,
+        actorRole: actor.role,
+        instituteId: institute.id,
+        targetId: examId,
+        metadata: {
+          marksheetsPublished: drafts.length,
+          version: selection.version.version,
+        },
+      },
+      tx
+    );
+  });
 
   return { ...exam, status: "published", updatedAt: now };
 }

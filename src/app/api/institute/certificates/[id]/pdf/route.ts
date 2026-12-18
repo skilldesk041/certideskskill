@@ -2,11 +2,11 @@ import { NextRequest } from "next/server";
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import { studentsCollection } from "@/lib/firebase/firestore";
 import { getServerEnv } from "@/config/env.server";
-import { requireSessionUser } from "@/lib/security/session";
+import { AuthError, requireSessionUser } from "@/lib/security/session";
 import { hasStaffPermission } from "@/lib/security/permissions";
 import { resolveAuthorizedInstitute } from "@/lib/security/tenant";
 import {
-  getActiveCertificateTemplate,
+  getLegacyCertificateTemplate,
   getCertificateTemplateById,
 } from "@/services/template-studio.service";
 import {
@@ -16,8 +16,19 @@ import {
 import { buildCertificateDownloadFilename } from "@/lib/pdf/certificate-placeholders";
 import { validateCertificateBeforeExport } from "@/lib/pdf/certificate-validation";
 import { handleApiError, jsonError } from "@/lib/utils/api-response";
-import { buildCertificatePrintData } from "@/services/certificate-print-data";
+import {
+  buildCertificatePrintData,
+  CERTIFICATE_PRINT_SNAPSHOTS,
+  type CertificatePrintSnapshot,
+} from "@/services/certificate-print-data";
+import { ROYAL_ACADEMIC_KEY } from "@/lib/pdf/royal-academic";
 import type { CertificateRecord } from "@/types/academic";
+import { certificatePressSchema } from "@/lib/pdf/certificate-press-options";
+import {
+  exportCertificatePress,
+  getCertificatePressCapabilities,
+} from "@/lib/pdf/certificate-press";
+import { recordAuditLog } from "@/services/audit.service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,15 +42,58 @@ export async function GET(
     if (actor.role !== "student" && !hasStaffPermission(actor, "certificates:read")) {
       return jsonError(403, "FORBIDDEN", "Missing certificates:read permission.");
     }
+    const search = request.nextUrl.searchParams;
+    const pressMode = search.get("press");
+    if (pressMode && actor.role !== "institute_admin" && actor.role !== "super_admin") {
+      return jsonError(
+        403,
+        "FORBIDDEN",
+        "Professional print export requires an Institute Admin."
+      );
+    }
+    if (pressMode === "capabilities")
+      return Response.json(getCertificatePressCapabilities(), {
+        headers: { "Cache-Control": "no-store" },
+      });
+    const options = pressMode
+      ? certificatePressSchema.safeParse(Object.fromEntries(search))
+      : undefined;
+    if (options && !options.success)
+      return jsonError(
+        400,
+        "INVALID_PRINT_OPTIONS",
+        "Select a supported print format and valid print settings."
+      );
+    const exportOptions = options?.success ? options.data : undefined;
     const { id } = await context.params;
     const db = getAdminFirestore();
     const bulkIdsParam = request.nextUrl.searchParams.get("bulkIds");
     const baseUrl = getServerEnv().APP_BASE_URL.replace(/\/+$/, "");
-    let activeTemplate: ReturnType<typeof getActiveCertificateTemplate> | undefined;
+    let legacyTemplate: ReturnType<typeof getLegacyCertificateTemplate> | undefined;
     const buildPrintItem = async (cert: CertificateRecord) => {
+      if (cert.templateVersion || cert.templateId === ROYAL_ACADEMIC_KEY) {
+        const snapshot = (
+          await db.collection(CERTIFICATE_PRINT_SNAPSHOTS).doc(cert.id).get()
+        ).data() as CertificatePrintSnapshot | undefined;
+        if (!snapshot || snapshot.instituteId !== cert.instituteId) {
+          throw new AuthError(
+            409,
+            "CERTIFICATE_SNAPSHOT_MISSING",
+            "The saved certificate print data is unavailable."
+          );
+        }
+        return {
+          verifyUrl: snapshot.verifyUrl,
+          placeholders: snapshot.placeholders,
+          template:
+            cert.status === "revoked"
+              ? { ...snapshot.template, watermarkText: "REVOKED", watermarkOpacity: 0.24 }
+              : snapshot.template,
+        };
+      }
       const [template, student] = await Promise.all([
         !cert.templateId || ["classic", "modern", "merit"].includes(cert.templateId)
-          ? (activeTemplate ??= getActiveCertificateTemplate())
+          ? (legacyTemplate ??= getLegacyCertificateTemplate())
           : getCertificateTemplateById(cert.templateId),
         studentsCollection().doc(cert.studentId).get(),
       ]);
@@ -49,29 +103,102 @@ export async function GET(
         verifyUrl: `${baseUrl}/verify/certificate/${encodeURIComponent(cert.verificationId)}`,
       };
     };
+    const pressItem = (
+      item: Awaited<ReturnType<typeof buildPrintItem>>,
+      cert: CertificateRecord
+    ) => ({
+      ...item,
+      filename: buildCertificateDownloadFilename({
+        instituteName: item.placeholders.institute_name || cert.instituteName,
+        courseName: item.placeholders.course_name || cert.courseName,
+        studentName: cert.studentName,
+      }),
+    });
+    const pressResponse = async (
+      items: ReturnType<typeof pressItem>[],
+      bulk: boolean,
+      instituteId: string | null
+    ) => {
+      const file = await exportCertificatePress(items, exportOptions!, bulk);
+      await recordAuditLog({
+        action: "INSTITUTE_UPDATED",
+        actorUid: actor.uid,
+        actorRole: actor.role,
+        instituteId,
+        targetId: bulk ? null : id,
+        metadata: {
+          certificatePrintExport: exportOptions!.format,
+          certificateCount: items.length,
+          profile: exportOptions!.colorProfile,
+        },
+      });
+      return new Response(Buffer.from(file.bytes), {
+        headers: {
+          "Content-Type": file.mime,
+          "Content-Disposition": `attachment; filename="${file.name}"`,
+          "Cache-Control": "no-store",
+          "X-Print-Warnings": encodeURIComponent(
+            JSON.stringify(file.warnings.slice(0, 12))
+          ),
+        },
+      });
+    };
 
     if (bulkIdsParam && actor.role !== "student") {
-      const ids = bulkIdsParam
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .slice(0, 50);
+      const ids = [
+        ...new Set(
+          bulkIdsParam
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+        ),
+      ];
+      if (
+        exportOptions &&
+        (ids.length === 0 ||
+          ids.length > 50 ||
+          ids.some((value) => !/^[a-z\d_-]{1,120}$/i.test(value)))
+      ) {
+        return jsonError(400, "INVALID_BATCH", "Select up to 50 valid certificate IDs.");
+      }
       const institute =
         actor.role === "super_admin" ? null : await resolveAuthorizedInstitute(actor);
 
       const items = [];
-      for (const certId of ids) {
-        const snap = await db.collection("certificates").doc(certId).get();
+      const references = ids
+        .slice(0, 50)
+        .map((certId) => db.collection("certificates").doc(certId));
+      const snapshots = references.length ? await db.getAll(...references) : [];
+      for (const snap of snapshots) {
         const cert = snap.data() as CertificateRecord | undefined;
-        if (!snap.exists || !cert) continue;
-        if (institute && cert.instituteId !== institute.id) continue;
-        items.push(await buildPrintItem(cert));
+        if (!snap.exists || !cert || (institute && cert.instituteId !== institute.id)) {
+          if (exportOptions)
+            return jsonError(
+              404,
+              "CERTIFICATE_NOT_FOUND",
+              "One or more selected certificates are unavailable."
+            );
+          continue;
+        }
+        items.push(pressItem(await buildPrintItem(cert), cert));
       }
 
       if (items.length === 0) {
         return jsonError(404, "CERTIFICATES_NOT_FOUND", "No valid certificates found.");
       }
 
+      if (exportOptions) {
+        for (const item of items) {
+          const validation = validateCertificateBeforeExport(item);
+          if (!validation.valid)
+            return jsonError(
+              400,
+              "CERTIFICATE_VALIDATION_FAILED",
+              validation.errors.join(" ")
+            );
+        }
+        return await pressResponse(items, true, institute?.id ?? null);
+      }
       const bulkBytes = await renderBulkCertificatesPdfBuffer(items);
       return new Response(Buffer.from(bulkBytes), {
         status: 200,
@@ -108,6 +235,8 @@ export async function GET(
     if (!validation.valid) {
       return jsonError(400, "CERTIFICATE_VALIDATION_FAILED", validation.errors.join(" "));
     }
+    if (exportOptions)
+      return await pressResponse([pressItem(item, cert)], false, cert.instituteId);
 
     const filename = buildCertificateDownloadFilename({
       instituteName: placeholders.institute_name || cert.instituteName,

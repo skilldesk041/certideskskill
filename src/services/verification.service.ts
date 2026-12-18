@@ -1,7 +1,13 @@
 import "server-only";
+import { isStudentPhotoFrame } from "@/lib/pdf/certificate-placeholders";
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import { institutesCollection, studentsCollection } from "@/lib/firebase/firestore";
 import type { CertificateRecord, StudentMarksheetRecord } from "@/types/academic";
+import { ROYAL_ACADEMIC_KEY } from "@/lib/pdf/royal-academic";
+import {
+  CERTIFICATE_PRINT_SNAPSHOTS,
+  type CertificatePrintSnapshot,
+} from "./certificate-print-data";
 
 export interface PublicCertificateVerificationResult {
   documentType: "certificate";
@@ -144,9 +150,19 @@ export async function verifyCertificatePublic(
 
   if (!cert) return null;
 
-  const ctx = await fetchPublicStudentAndInstituteContext(
-    cert.instituteId,
-    cert.studentId
+  const royal = cert.templateId === ROYAL_ACADEMIC_KEY;
+  const immutable = Boolean(cert.templateVersion) || royal;
+  const saved = immutable
+    ? ((await db.collection(CERTIFICATE_PRINT_SNAPSHOTS).doc(cert.id).get()).data() as
+        CertificatePrintSnapshot | undefined)
+    : undefined;
+  const snapshot = saved?.instituteId === cert.instituteId ? saved : undefined;
+  const ctx = immutable
+    ? null
+    : await fetchPublicStudentAndInstituteContext(cert.instituteId, cert.studentId);
+  const publishedPhoto = snapshot?.template.elements.some(
+    (element) =>
+      isStudentPhotoFrame(element) && element.visible !== false && element.opacity !== 0
   );
 
   return {
@@ -157,13 +173,18 @@ export async function verifyCertificatePublic(
     revokeReason: cert.revokeReason ?? null,
     studentName: cert.studentName,
     studentCode: cert.studentCode,
-    studentPhotoUrl: ctx.studentPhotoUrl,
-    courseName: cert.courseName,
-    sessionLabel: ctx.sessionLabel,
+    studentPhotoUrl: immutable
+      ? publishedPhoto
+        ? snapshot?.placeholders.student_photo || null
+        : null
+      : (ctx?.studentPhotoUrl ?? null),
+    courseName: snapshot?.placeholders.course_full_name || cert.courseName,
+    sessionLabel: snapshot?.placeholders.academic_session || ctx?.sessionLabel || null,
     grade: cert.grade,
     instituteName:
-      cert.instituteName || ctx.instituteNameFallback || "CertiDesk Institute",
-    instituteLogoUrl: ctx.instituteLogoUrl,
+      cert.instituteName || ctx?.instituteNameFallback || "CertiDesk Institute",
+    instituteLogoUrl:
+      snapshot?.placeholders.institute_logo || ctx?.instituteLogoUrl || null,
     issuedAt: cert.issuedAt,
   };
 }

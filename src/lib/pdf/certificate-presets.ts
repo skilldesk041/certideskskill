@@ -1,4 +1,9 @@
 import type { CertificateTemplateRecord } from "@/types/templates";
+import {
+  buildRoyalAcademicTemplate,
+  ROYAL_ACADEMIC_KEY,
+  ROYAL_ACADEMIC_NAME,
+} from "./royal-academic";
 
 export function buildSbciNavyGoldTemplate(
   actorUid = "system"
@@ -2282,6 +2287,21 @@ export function buildClassicStudyCentreTemplate(
 }
 
 export const CERTIFICATE_PRESETS_CATALOG: PresetCatalogItem[] = [
+  {
+    id: ROYAL_ACADEMIC_KEY,
+    key: ROYAL_ACADEMIC_KEY,
+    name: ROYAL_ACADEMIC_NAME,
+    subtitle: "A4 Landscape · Academic credential",
+    category: "Academic",
+    primaryColor: "#0B2348",
+    secondaryColor: "#0B2348",
+    accentColor: "#C3942D",
+    bgPreview: "#FFFDF6",
+    textColor: "#0B2348",
+    description:
+      "Ornate gold corners, a framed student photo, academic results, and a dedicated verification section.",
+    builder: buildRoyalAcademicTemplate,
+  },
   {
     id: "classic_study_centre",
     key: "classic_study_centre",
