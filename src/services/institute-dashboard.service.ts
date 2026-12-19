@@ -5,23 +5,41 @@ import {
   reconcileFeePlansWithPayments,
 } from "@/lib/utils/fee-reconciliation";
 import type { FeePaymentRecord, StudentFeePlanRecord } from "@/types/academic";
+import { computeMonthlyDueBreakdown } from "@/lib/finance/monthly-dues";
 
-export type DashboardDateRange = "7d" | "30d" | "90d" | "all";
+export type DashboardDateRange = "month" | "7d" | "30d" | "90d" | "all";
 
-function getCutoffIso(range: DashboardDateRange): string | null {
+const kolkataDate = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Asia/Kolkata",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+export function dashboardDate(value: Date | string) {
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? kolkataDate.format(date) : "";
+}
+
+export function dashboardStart(
+  range: DashboardDateRange,
+  now = new Date()
+): string | null {
   if (range === "all") return null;
+  if (range === "month") return dashboardDate(now).slice(0, 7) + "-01";
   const days = range === "7d" ? 7 : range === "30d" ? 30 : 90;
-  const dt = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
-  return dt.toISOString();
+  return dashboardDate(new Date(now.getTime() - (days - 1) * 86400000));
 }
 
 export async function getInstituteDashboardData(
   instituteId: string,
-  range: DashboardDateRange = "30d"
+  range: DashboardDateRange = "30d",
+  overview?: { inquiries: boolean; marksheets: boolean }
 ) {
   const db = getAdminFirestore();
-  const cutoff = getCutoffIso(range);
-  const today = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const cutoff = dashboardStart(range, now);
+  const today = dashboardDate(now);
   const currentMonthPrefix = today.slice(0, 7);
 
   const [
@@ -35,6 +53,8 @@ export async function getInstituteDashboardData(
     feeRefundsSnap,
     examsSnap,
     certificatesSnap,
+    inquiriesSnap,
+    marksheetsSnap,
   ] = await Promise.all([
     db.collection("students").where("instituteId", "==", instituteId).get(),
     db.collection("courses").where("instituteId", "==", instituteId).get(),
@@ -54,9 +74,21 @@ export async function getInstituteDashboardData(
     db.collection("fee_refunds").where("instituteId", "==", instituteId).get(),
     db.collection("examinations").where("instituteId", "==", instituteId).get(),
     db.collection("certificates").where("instituteId", "==", instituteId).get(),
+    overview?.inquiries
+      ? db.collection("inquiries").where("instituteId", "==", instituteId).get()
+      : null,
+    overview?.marksheets
+      ? db
+          .collection("marksheets")
+          .where("instituteId", "==", instituteId)
+          .select("revoked")
+          .get()
+      : null,
   ]);
 
-  const students = studentsSnap.docs.map((d) => d.data() as Record<string, unknown>);
+  const students = studentsSnap.docs
+    .map((d) => ({ ...d.data(), id: d.id }) as Record<string, unknown>)
+    .filter((student) => !student.deletedAt && student.status !== "deleted");
   const courses = coursesSnap.docs.map((d) => d.data() as Record<string, unknown>);
   const batches = batchesSnap.docs.map((d) => d.data() as Record<string, unknown>);
   const todayAttendance = attendanceSnap.docs.map(
@@ -75,9 +107,72 @@ export async function getInstituteDashboardData(
     (d) => d.data() as Record<string, unknown>
   );
 
-  const newAdmissions = students.filter((s) =>
-    cutoff ? String(s.createdAt ?? "") >= cutoff : true
+  const inRange = (date: unknown) => {
+    const day = dashboardDate(String(date ?? ""));
+    return Boolean(day && day <= today && (!cutoff || day >= cutoff));
+  };
+  const newAdmissions = students.filter((s) => inRange(s.createdAt));
+  const posted = feePayments.filter(isPostedFeePayment);
+  const periodPayments = posted.filter((payment) =>
+    inRange(payment.paidAt || payment.createdAt)
   );
+  const paymentMethods = new Map<string, number>();
+  for (const payment of periodPayments) {
+    const method = payment.paymentMode || "unspecified";
+    paymentMethods.set(method, (paymentMethods.get(method) ?? 0) + payment.amountPaise);
+  }
+  const paidDay = (payment: FeePaymentRecord) =>
+    dashboardDate(payment.paidAt || payment.createdAt);
+  const total = (payments: FeePaymentRecord[]) =>
+    payments.reduce((sum, payment) => sum + payment.amountPaise, 0);
+  const duesByStudent = new Map<
+    string,
+    { due: number; overdue: number; pending: number }
+  >();
+  const duesDate = new Date(today + "T12:00:00Z");
+  for (const plan of feePlans) {
+    const breakdown = computeMonthlyDueBreakdown(plan, duesDate);
+    const previous = duesByStudent.get(plan.studentId) ?? {
+      due: 0,
+      overdue: 0,
+      pending: 0,
+    };
+    duesByStudent.set(plan.studentId, {
+      due: previous.due + breakdown.dueThisMonthPaise,
+      overdue: previous.overdue + breakdown.overduePaise,
+      pending: previous.pending + Math.max(0, plan.pendingPaise),
+    });
+  }
+  const dues = [...duesByStudent.values()];
+  const courseCounts = new Map<string, number>();
+  const activeCourseCounts = new Map<string, number>();
+  for (const student of students) {
+    const course = String(student.courseName || "Course unassigned");
+    courseCounts.set(course, (courseCounts.get(course) ?? 0) + 1);
+    if (student.status === "active") {
+      activeCourseCounts.set(course, (activeCourseCounts.get(course) ?? 0) + 1);
+    }
+  }
+  const sortedCourses = [...courseCounts.entries()].sort((a, b) => b[1] - a[1]);
+  const monthlyTotals = new Map<string, number>();
+  for (const payment of posted) {
+    const day = paidDay(payment);
+    if (!day || day > today) continue;
+    const month = day.slice(0, 7);
+    monthlyTotals.set(month, (monthlyTotals.get(month) ?? 0) + payment.amountPaise);
+  }
+  const trend = Array.from({ length: 6 }, (_, index) => {
+    const date = new Date(currentMonthPrefix + "-01T12:00:00Z");
+    date.setUTCMonth(date.getUTCMonth() - 5 + index);
+    const key = date.toISOString().slice(0, 7);
+    return {
+      key,
+      label: date.toLocaleDateString("en-IN", { month: "short", timeZone: "UTC" }),
+      amount: monthlyTotals.get(key) ?? 0,
+    };
+  });
+  const completed = (exam: Record<string, unknown>) =>
+    exam.status === "completed" || exam.status === "published";
 
   const monthlyCollectionPaise = feePayments
     .filter(
@@ -101,6 +196,18 @@ export async function getInstituteDashboardData(
       courseName: String(s.courseName ?? ""),
       status: String(s.status ?? "active"),
       createdAt: String(s.createdAt ?? ""),
+      feeStatus: (() => {
+        const fee = duesByStudent.get(String(s.id));
+        return !fee
+          ? "No plan"
+          : fee.overdue
+            ? "Overdue"
+            : fee.due
+              ? "Due"
+              : fee.pending
+                ? "Upcoming"
+                : "Paid";
+      })(),
     }));
 
   const recentFeeTransactions = [...feePayments]
@@ -149,6 +256,48 @@ export async function getInstituteDashboardData(
     }));
 
   return {
+    overview: {
+      today,
+      start: cutoff,
+      trend,
+      collected: total(periodPayments),
+      paymentCount: periodPayments.length,
+      paymentMethods: [...paymentMethods.entries()].sort((a, b) => b[1] - a[1]),
+      due: dues.reduce((sum, item) => sum + item.due, 0),
+      overdue: dues.reduce((sum, item) => sum + item.overdue, 0),
+      pendingStudents: dues.filter((item) => item.due || item.overdue).length,
+      defaulters: dues.filter((item) => item.overdue > 0).length,
+      courses: sortedCourses.slice(0, 5).map(([label, count]) => ({ label, count })),
+      activeCourses: [...activeCourseCounts].sort((a, b) => b[1] - a[1]),
+      otherCourses: sortedCourses.slice(5).reduce((sum, [, count]) => sum + count, 0),
+      activity: {
+        admissions: students.filter(
+          (item) => dashboardDate(String(item.createdAt ?? "")) === today
+        ).length,
+        fees: total(posted.filter((item) => paidDay(item) === today)),
+        inquiries:
+          inquiriesSnap?.docs.filter(
+            (doc) => dashboardDate(String(doc.get("createdAt") ?? "")) === today
+          ).length ?? 0,
+        certificates: certificates.filter(
+          (item) => dashboardDate(String(item.issuedAt ?? "")) === today
+        ).length,
+        exams: exams.filter((item) => completed(item) && item.examDate === today).length,
+      },
+      exams: {
+        total: exams.length,
+        completed: exams.filter(completed).length,
+        scheduledToday: exams.filter(
+          (item) => item.status === "scheduled" && item.examDate === today
+        ).length,
+        upcoming: exams.filter(
+          (item) => item.status === "scheduled" && String(item.examDate ?? "") > today
+        ).length,
+      },
+      certificates: certificates.filter((item) => item.status === "issued").length,
+      marksheets:
+        marksheetsSnap?.docs.filter((doc) => doc.get("revoked") !== true).length ?? 0,
+    },
     metrics: {
       totalStudents: students.length,
       activeStudents: students.filter((s) => s.status === "active").length,

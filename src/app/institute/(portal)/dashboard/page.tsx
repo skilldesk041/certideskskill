@@ -1,40 +1,114 @@
+import { DashboardKpi } from "@/features/institutes/components/dashboard-kpi";
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
+  ArrowRight,
   Award,
-  BookOpen,
-  CalendarCheck,
-  FileSpreadsheet,
+  BarChart3,
+  CalendarDays,
+  ChevronDown,
+  ClipboardList,
+  FileText,
+  GraduationCap,
   IndianRupee,
-  Layers,
-  Plus,
-  UserCheck,
-  UserCog,
+  MessageCircle,
+  UserPlus,
   Users,
   Wallet,
+  Zap,
 } from "lucide-react";
 import { getInstitutePortalSessionUser } from "@/lib/security/session";
 import { resolveAuthorizedInstitute } from "@/lib/security/tenant";
+import { hasStaffPermission } from "@/lib/security/permissions";
+import { getAdminFirestore } from "@/lib/firebase/admin";
 import {
+  dashboardDate,
+  dashboardStart,
   getInstituteDashboardData,
   type DashboardDateRange,
 } from "@/services/institute-dashboard.service";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
+import { getInstituteProfitLossReport } from "@/services/institute-finance.service";
 
 export const metadata: Metadata = {
   title: "Institute Dashboard",
   robots: { index: false, follow: false },
 };
 
-const rangeOptions: { label: string; value: DashboardDateRange }[] = [
-  { label: "Last 7 Days", value: "7d" },
-  { label: "Last 30 Days", value: "30d" },
-  { label: "Last 90 Days", value: "90d" },
-  { label: "All Time", value: "all" },
+const ranges = {
+  month: "This month",
+  "7d": "Last 7 days",
+  "30d": "Last 30 days",
+  "90d": "Last 90 days",
+  all: "All time",
+};
+const currency = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  maximumFractionDigits: 2,
+});
+const count = new Intl.NumberFormat("en-IN");
+const money = (paise: number) => currency.format(paise / 100);
+const colors = ["#2563eb", "#8055e9", "#19a974", "#e79216", "#dc599d", "#8190a8"];
+const tones = [
+  "bg-blue-500/10 text-blue-700 dark:text-blue-300",
+  "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+  "bg-violet-500/10 text-violet-700 dark:text-violet-300",
+  "bg-amber-500/10 text-amber-800 dark:text-amber-300",
 ];
+
+function Panel({
+  title,
+  icon: Icon,
+  href,
+  children,
+}: {
+  title: string;
+  icon: typeof Users;
+  href?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      role="region"
+      aria-label={title}
+      className="bg-card border-border min-w-0 rounded-2xl border p-4 shadow-sm sm:p-5"
+    >
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 text-sm font-bold sm:text-base">
+          <Icon className="text-primary size-5" aria-hidden />
+          {title}
+        </h3>
+        {href && (
+          <Link
+            className="text-primary inline-flex items-center gap-1 text-xs font-semibold hover:underline"
+            href={href}
+          >
+            View all <ArrowRight className="size-3.5" aria-hidden />
+          </Link>
+        )}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function Rows({ items }: { items: [string, string][] }) {
+  return (
+    <dl className="space-y-2">
+      {items.map(([label, value], index) => (
+        <div
+          key={label}
+          className={`flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm ${tones[index % tones.length]}`}
+        >
+          <dt className="text-foreground">{label}</dt>
+          <dd className="shrink-0 font-bold tabular-nums">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 export default async function InstituteDashboardPage({
   searchParams,
@@ -42,333 +116,445 @@ export default async function InstituteDashboardPage({
   searchParams: Promise<{ range?: string }>;
 }) {
   const user = await getInstitutePortalSessionUser();
-  if (!user) {
-    redirect("/institute/login");
-  }
-
+  if (!user) redirect("/institute/login");
   const institute = await resolveAuthorizedInstitute(user);
-  const { range: rawRange } = await searchParams;
-  const range: DashboardDateRange =
-    rawRange === "7d" || rawRange === "30d" || rawRange === "90d" || rawRange === "all"
-      ? rawRange
-      : "30d";
-
-  const data = await getInstituteDashboardData(institute.id, range);
-  const { metrics } = data;
-
-  const attendancePct =
-    metrics.todayAttendanceTotal > 0
-      ? Math.round((metrics.todayAttendancePresent / metrics.todayAttendanceTotal) * 100)
-      : null;
-
-  const kpiCards = [
-    { label: "Total Students", value: String(metrics.totalStudents), icon: Users },
-    { label: "Active Students", value: String(metrics.activeStudents), icon: UserCheck },
+  const raw = (await searchParams).range;
+  const range = raw && Object.hasOwn(ranges, raw) ? (raw as DashboardDateRange) : "month";
+  const allowed = (permission: Parameters<typeof hasStaffPermission>[1]) =>
+    hasStaffPermission(user, permission);
+  const students = allowed("students:read"),
+    fees = allowed("fees:read"),
+    exams = allowed("exams:read"),
+    certs = allowed("certificates:read");
+  const [data, finance, profile] = await Promise.all([
+    getInstituteDashboardData(institute.id, range, {
+      inquiries: students,
+      marksheets: exams,
+    }),
+    fees
+      ? getInstituteProfitLossReport(user, {
+          startDate: dashboardStart(range) ?? "",
+          endDate: dashboardDate(new Date()),
+        })
+      : null,
+    getAdminFirestore().collection("users").doc(user.uid).get(),
+  ]);
+  const { overview: o, metrics: m } = data;
+  const cards = [
+    ...(students
+      ? [
+          {
+            label: "Total students",
+            value: count.format(m.totalStudents),
+            detail: `${count.format(m.newAdmissionsCount)} admissions · ${ranges[range]}`,
+            icon: Users,
+            tone: 0,
+            rows: [
+              ["Active students", count.format(m.activeStudents)],
+              [
+                "Other student statuses",
+                count.format(m.totalStudents - m.activeStudents),
+              ],
+              ["Admissions · " + ranges[range], count.format(m.newAdmissionsCount)],
+            ],
+          },
+          {
+            label: "Active students",
+            value: count.format(m.activeStudents),
+            detail: "Current enrollment",
+            icon: GraduationCap,
+            tone: 1,
+            rows: [
+              ["Active students", count.format(m.activeStudents)],
+              [
+                "Share of all students",
+                m.totalStudents
+                  ? Math.round((m.activeStudents / m.totalStudents) * 100) + "%"
+                  : "—",
+              ],
+              ...o.activeCourses.map(([course, enrolled]) => [
+                course,
+                count.format(enrolled),
+              ]),
+            ],
+          },
+        ]
+      : []),
+    ...(fees
+      ? [
+          {
+            label: "Fees collected",
+            value: money(o.collected),
+            detail: ranges[range],
+            icon: IndianRupee,
+            tone: 2,
+            rows: [
+              ["Posted payments", count.format(o.paymentCount)],
+              ...o.paymentMethods.map(([method, amount]) => [
+                (
+                  {
+                    cash: "Cash",
+                    upi: "UPI",
+                    bank_transfer: "Bank transfer",
+                    card: "Card",
+                  } as Record<string, string>
+                )[method] ?? "Other method",
+                money(amount),
+              ]),
+            ],
+          },
+          {
+            label: "Due / overdue",
+            value: money(o.due + o.overdue),
+            detail: `${count.format(o.pendingStudents)} students with due fees`,
+            icon: CalendarDays,
+            tone: 3,
+            rows: [
+              ["Due this month", money(o.due)],
+              ["Overdue", money(o.overdue)],
+              ["Students with due or overdue fees", count.format(o.pendingStudents)],
+              ["Students with overdue fees", count.format(o.defaulters)],
+            ],
+          },
+        ]
+      : []),
+  ];
+  const courseRows = [
+    ...o.courses,
+    ...(o.otherCourses ? [{ label: "Other courses", count: o.otherCourses }] : []),
+  ];
+  let courseEnd = 0;
+  const segments = courseRows.map((course, i) => {
+    const start = courseEnd;
+    courseEnd += (course.count / m.totalStudents) * 100;
+    return `${colors[i]} ${start}% ${courseEnd}%`;
+  });
+  const ceiling = Math.max(1, ...o.trend.map(({ amount }) => amount));
+  const actions = [
     {
-      label: `Admissions (${range === "all" ? "All" : range})`,
-      value: String(metrics.newAdmissionsCount),
-      icon: Plus,
+      show: allowed("students:write"),
+      title: "Add inquiry",
+      href: "/institute/inquiries",
+      icon: UserPlus,
     },
-    { label: "Total Courses", value: String(metrics.totalCourses), icon: BookOpen },
-    { label: "Active Batches", value: String(metrics.activeBatches), icon: Layers },
-    { label: "Total Staff", value: String(metrics.totalStaff), icon: UserCog },
     {
-      label: "Today's Attendance",
-      value: attendancePct !== null ? `${attendancePct}%` : "No logs",
-      icon: CalendarCheck,
+      show: allowed("students:write"),
+      title: "New admission",
+      href: "/institute/students/new",
+      icon: GraduationCap,
     },
     {
-      label: "Monthly Fee Collection",
-      value: `₹${(metrics.monthlyCollectionPaise / 100).toFixed(0)}`,
+      show: allowed("fees:write"),
+      title: "Collect fee",
+      href: "/institute/fees/collect",
       icon: IndianRupee,
     },
     {
-      label: "Pending Fees",
-      value: `₹${(metrics.pendingFeesPaise / 100).toFixed(0)}`,
-      icon: FileSpreadsheet,
+      show: allowed("exams:write"),
+      title: "Create exam",
+      href: "/institute/examinations",
+      icon: ClipboardList,
     },
     {
-      label: "Platform Wallet",
-      value: `₹${(institute.walletBalancePaise / 100).toFixed(2)}`,
-      icon: Wallet,
+      show: allowed("certificates:issue"),
+      title: "Issue certificate",
+      href: "/institute/certificates",
+      icon: Award,
     },
+    {
+      show: allowed("communication:send"),
+      title: "Send message",
+      href: "/institute/communication",
+      icon: MessageCircle,
+    },
+    {
+      show: allowed("attendance:write"),
+      title: "Mark attendance",
+      href: "/institute/attendance",
+      icon: CalendarDays,
+    },
+  ].filter(({ show }) => show);
+  const activity: [string, string][] = [
+    ...(students
+      ? ([
+          ["New admissions", count.format(o.activity.admissions)],
+          ["Inquiries received", count.format(o.activity.inquiries)],
+        ] as [string, string][])
+      : []),
+    ...(fees
+      ? ([["Fee collections", money(o.activity.fees)]] as [string, string][])
+      : []),
+    ...(certs
+      ? ([["Certificates issued", count.format(o.activity.certificates)]] as [
+          string,
+          string,
+        ][])
+      : []),
+    ...(exams
+      ? ([["Exams completed", count.format(o.activity.exams)]] as [string, string][])
+      : []),
   ];
 
   return (
-    <div className="space-y-6">
-      {/* Header & Date Filter + Quick Actions */}
-      <div className="border-border bg-background flex flex-col justify-between gap-4 rounded-xl border p-4 sm:flex-row sm:items-center">
+    <div className="mx-auto w-full max-w-[1680px] space-y-5 sm:space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-4 py-2 sm:py-3">
         <div>
-          <p className="text-foreground text-sm font-semibold">{institute.name}</p>
-          <p className="text-muted text-xs">
-            Live operational overview &bull; Institute Code:{" "}
-            <span className="font-mono">{institute.code}</span>
+          <h2 className="text-foreground text-2xl font-bold tracking-tight sm:text-3xl">
+            Welcome,{" "}
+            {profile.get("displayName") ||
+              (user.role === "institute_admin"
+                ? institute.ownerName
+                : user.email?.split("@")[0]) ||
+              institute.name}
+          </h2>
+          <p className="text-muted mt-1 text-sm">
+            {institute.name} · {institute.code}
           </p>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="border-border bg-surface flex rounded-lg border p-0.5">
-            {rangeOptions.map((opt) => (
+        <details className="relative z-10">
+          <summary className="bg-card border-border flex cursor-pointer list-none items-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold">
+            <CalendarDays className="text-primary size-4" aria-hidden />
+            {ranges[range]} <ChevronDown className="size-4" aria-hidden />
+          </summary>
+          <nav
+            aria-label="Dashboard date range"
+            className="bg-card border-border absolute left-0 mt-2 w-44 rounded-xl border p-1 shadow-lg sm:right-0 sm:left-auto"
+          >
+            {Object.entries(ranges).map(([key, label]) => (
               <Link
-                key={opt.value}
-                href={`/institute/dashboard?range=${opt.value}`}
-                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-                  range === opt.value
-                    ? "bg-navy text-white"
-                    : "text-muted hover:text-foreground"
-                }`}
+                key={key}
+                aria-current={key === range ? "true" : undefined}
+                className={`hover:bg-surface block rounded-lg px-3 py-2 text-sm ${key === range ? "text-primary font-semibold" : ""}`}
+                href={`?range=${key}`}
               >
-                {opt.label}
+                {label}
               </Link>
             ))}
-          </div>
-
-          <Link
-            href="/institute/students/new"
-            className={buttonVariants({ variant: "primary", size: "sm" })}
-          >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            Admit Student
-          </Link>
-          <Link
-            href="/institute/fees"
-            className={buttonVariants({ variant: "outline", size: "sm" })}
-          >
-            Collect Fee
-          </Link>
-          <Link
-            href="/institute/attendance"
-            className={buttonVariants({ variant: "outline", size: "sm" })}
-          >
-            Mark Attendance
-          </Link>
+          </nav>
+        </details>
+      </header>
+      {cards.length > 0 && (
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          {cards.map(({ label, value, icon: Icon, detail, tone, rows }) => (
+            <DashboardKpi
+              key={label}
+              label={label}
+              value={value}
+              detail={detail}
+              className={tones[tone]!}
+              icon={<Icon className="size-5" aria-hidden />}
+              href={tone < 2 ? "/institute/students" : "/institute/fees"}
+            >
+              <Rows items={rows as [string, string][]} />
+            </DashboardKpi>
+          ))}
         </div>
-      </div>
-
-      {/* 10 KPI Widgets */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-        {kpiCards.map((kpi) => {
-          const Icon = kpi.icon;
-          return (
-            <Card key={kpi.label}>
-              <CardContent className="pt-4">
-                <div className="flex items-center justify-between">
-                  <p className="text-muted text-xs font-medium">{kpi.label}</p>
-                  <Icon className="text-primary h-4 w-4" aria-hidden="true" />
-                </div>
-                <p className="text-foreground mt-2 text-2xl font-bold tracking-tight">
-                  {kpi.value}
-                </p>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
-
-      {/* Operational Sections */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* Recent Admissions */}
-        <Card>
-          <CardHeader className="border-border flex flex-row items-center justify-between border-b pb-3">
-            <CardTitle className="text-base">Recent Admissions</CardTitle>
-            <Link
-              href="/institute/students"
-              className="text-primary text-xs font-medium hover:underline"
-            >
-              View all
-            </Link>
-          </CardHeader>
-          <CardContent className="pt-4">
-            {data.recentAdmissions.length === 0 ? (
-              <p className="text-muted text-sm">No student admissions recorded yet.</p>
+      )}
+      <div className="grid gap-4 sm:gap-5 lg:grid-cols-2 2xl:grid-cols-[1.45fr_1.1fr_1fr]">
+        {fees && (
+          <Panel title="Fee collection trend" icon={BarChart3} href="/institute/fees">
+            <p className="text-muted mb-2 text-xs">
+              Posted payments · Last 6 calendar months
+            </p>
+            {o.trend.every(({ amount }) => amount === 0) ? (
+              <p className="text-muted py-12 text-center text-sm">
+                No posted fee payments in this period.
+              </p>
             ) : (
-              <div className="space-y-2.5">
-                {data.recentAdmissions.map((stu) => (
-                  <Link
-                    key={stu.id}
-                    href={`/institute/students/${stu.id}`}
-                    className="border-border/80 bg-surface/50 hover:bg-surface flex items-center justify-between rounded-lg border px-3 py-2 text-sm"
-                  >
-                    <div>
-                      <p className="text-foreground font-medium">{stu.fullName}</p>
-                      <p className="text-muted text-xs">
-                        {stu.studentCode} &bull; {stu.courseName}
-                      </p>
-                    </div>
-                    <Badge variant={stu.status === "active" ? "success" : "danger"}>
-                      {stu.status}
-                    </Badge>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Recent Fee Transactions */}
-        <Card>
-          <CardHeader className="border-border flex flex-row items-center justify-between border-b pb-3">
-            <CardTitle className="text-base">Recent Fee Collections</CardTitle>
-            <Link
-              href="/institute/fees"
-              className="text-primary text-xs font-medium hover:underline"
-            >
-              Fee ledger
-            </Link>
-          </CardHeader>
-          <CardContent className="pt-4">
-            {data.recentFeeTransactions.length === 0 ? (
-              <p className="text-muted text-sm">No student fee payments recorded yet.</p>
-            ) : (
-              <div className="space-y-2.5">
-                {data.recentFeeTransactions.map((tx) => (
-                  <div
-                    key={tx.id}
-                    className="border-border/80 bg-surface/50 flex items-center justify-between rounded-lg border px-3 py-2 text-sm"
-                  >
-                    <div>
-                      <p className="text-foreground font-medium">{tx.studentName}</p>
-                      <p className="text-muted font-mono text-xs">
-                        {tx.receiptNo} &bull; {tx.paymentMode}
-                      </p>
-                    </div>
-                    <span className="text-success font-semibold">
-                      +₹{(tx.amountPaise / 100).toFixed(2)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Pending Fee Dues */}
-        <Card>
-          <CardHeader className="border-border flex flex-row items-center justify-between border-b pb-3">
-            <CardTitle className="text-base">Pending Fee Dues</CardTitle>
-            <Link
-              href="/institute/fees"
-              className="text-primary text-xs font-medium hover:underline"
-            >
-              Manage dues
-            </Link>
-          </CardHeader>
-          <CardContent className="pt-4">
-            {data.pendingDuesList.length === 0 ? (
-              <p className="text-muted text-sm">No pending student dues.</p>
-            ) : (
-              <div className="space-y-2.5">
-                {data.pendingDuesList.map((due) => (
-                  <div
-                    key={due.id}
-                    className="border-border/80 bg-surface/50 flex items-center justify-between rounded-lg border px-3 py-2 text-sm"
-                  >
-                    <div>
-                      <p className="text-foreground font-medium">{due.studentName}</p>
-                      <p className="text-muted text-xs">{due.courseName}</p>
-                    </div>
-                    <Badge variant="warning">
-                      ₹{(due.pendingPaise / 100).toFixed(2)} due
-                    </Badge>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Attendance, Exams & Certificates Summary */}
-        <Card>
-          <CardHeader className="border-border border-b pb-3">
-            <CardTitle className="text-base">
-              Today&apos;s Attendance, Exams &amp; Certificates
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4 pt-4 text-sm">
-            <div className="border-border bg-surface grid grid-cols-3 gap-2 rounded-lg border p-3 text-center">
-              <div>
-                <p className="text-muted text-xs">Present</p>
-                <p className="text-success text-lg font-bold">
-                  {data.attendanceSummary.present}
-                </p>
-              </div>
-              <div>
-                <p className="text-muted text-xs">Absent</p>
-                <p className="text-danger text-lg font-bold">
-                  {data.attendanceSummary.absent}
-                </p>
-              </div>
-              <div>
-                <p className="text-muted text-xs">Leave</p>
-                <p className="text-warning text-lg font-bold">
-                  {data.attendanceSummary.leave}
-                </p>
-              </div>
-            </div>
-
-            <div>
-              <div className="mb-1.5 flex items-center justify-between">
-                <p className="text-muted text-xs font-semibold uppercase">
-                  Upcoming Examinations
-                </p>
-                <Link
-                  href="/institute/examinations"
-                  className="text-primary text-xs hover:underline"
-                >
-                  Schedule
-                </Link>
-              </div>
-              {data.upcomingExams.length === 0 ? (
-                <p className="text-muted text-xs">No upcoming examinations scheduled.</p>
-              ) : (
-                <ul className="space-y-1.5">
-                  {data.upcomingExams.map((ex) => (
-                    <li key={ex.id} className="flex items-center justify-between text-xs">
-                      <span className="text-foreground font-medium">
-                        {ex.title} ({ex.batchName})
-                      </span>
-                      <span className="text-muted font-mono">{ex.examDate}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            <div>
-              <div className="mb-1.5 flex items-center justify-between">
-                <p className="text-muted text-xs font-semibold uppercase">
-                  Recent Certificates
-                </p>
-                <Link
-                  href="/institute/certificates"
-                  className="text-primary text-xs hover:underline"
-                >
-                  Registry
-                </Link>
-              </div>
-              {data.recentCertificates.length === 0 ? (
-                <p className="text-muted text-xs">No certificates issued yet.</p>
-              ) : (
-                <ul className="space-y-1.5">
-                  {data.recentCertificates.map((cert) => (
-                    <li
-                      key={cert.id}
-                      className="flex items-center justify-between text-xs"
+              <dl className="grid grid-cols-6 gap-1.5 sm:gap-3">
+                {o.trend.map(({ key, label, amount }) => (
+                  <div key={key} className="flex min-w-0 flex-col items-center">
+                    <dd
+                      className="text-muted mb-1 truncate text-xs tabular-nums"
+                      title={money(amount)}
                     >
-                      <span className="text-foreground flex items-center gap-1.5 font-medium">
-                        <Award className="text-primary h-3.5 w-3.5" aria-hidden="true" />
-                        {cert.studentName}
-                      </span>
-                      <span className="text-muted font-mono">
-                        {cert.certificateNumber}
+                      {new Intl.NumberFormat("en-IN", {
+                        notation: "compact",
+                        maximumFractionDigits: 1,
+                      }).format(amount / 100)}
+                    </dd>
+                    <div className="bg-primary/5 flex h-28 w-full items-end rounded-md">
+                      <span
+                        className="bg-primary block w-full rounded-md"
+                        style={{ height: `${(amount / ceiling) * 100}%` }}
+                      />
+                    </div>
+                    <dt className="text-muted mt-2 text-xs" title={key}>
+                      {label}
+                      <span className="sr-only"> {money(amount)}</span>
+                    </dt>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </Panel>
+        )}
+        {students && (
+          <Panel title="Students by course" icon={GraduationCap}>
+            {courseRows.length ? (
+              <div className="flex flex-wrap items-center gap-3">
+                <div
+                  aria-hidden
+                  className="relative mx-auto grid size-28 shrink-0 place-items-center rounded-full"
+                  style={{ background: `conic-gradient(${segments.join(",")})` }}
+                >
+                  <span className="bg-card grid size-20 place-content-center rounded-full text-center text-lg font-bold">
+                    {count.format(m.totalStudents)}
+                    <small className="text-muted text-xs font-normal">Students</small>
+                  </span>
+                </div>
+                <ul className="min-w-0 flex-1 space-y-2 text-xs">
+                  {courseRows.map(({ label, count: n }, i) => (
+                    <li key={label} className="flex items-center gap-2">
+                      <span
+                        className="size-2 shrink-0 rounded-full"
+                        style={{ backgroundColor: colors[i] }}
+                      />
+                      <span className="flex-1 break-words">{label}</span>
+                      <span className="shrink-0 font-semibold">
+                        {count.format(n)} ({Math.round((n / m.totalStudents) * 100)}%)
                       </span>
                     </li>
                   ))}
                 </ul>
+              </div>
+            ) : (
+              <p className="text-muted text-sm">No students enrolled yet.</p>
+            )}
+          </Panel>
+        )}
+        {activity.length > 0 && (
+          <Panel title="Today’s activity" icon={Zap}>
+            <Rows items={activity} />
+          </Panel>
+        )}
+      </div>
+      <div className="grid gap-4 sm:gap-5 lg:grid-cols-2 2xl:grid-cols-[1.45fr_1.1fr_1fr]">
+        {students && (
+          <Panel title="Recent students" icon={Users} href="/institute/students">
+            <div className="divide-border divide-y">
+              {data.recentAdmissions.length ? (
+                data.recentAdmissions.map((student) => (
+                  <Link
+                    className="hover:bg-surface flex min-w-0 flex-wrap items-center gap-2 rounded-md px-1 py-2 text-xs"
+                    key={student.id}
+                    href={`/institute/students/${student.id}`}
+                  >
+                    <span
+                      className="bg-primary/10 text-primary grid size-8 shrink-0 place-content-center rounded-full font-bold"
+                      aria-hidden
+                    >
+                      {student.fullName
+                        .trim()
+                        .split(/\s+/)
+                        .slice(0, 2)
+                        .map((word) => word[0])
+                        .join("")
+                        .toUpperCase()}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold break-words">
+                        {student.fullName}
+                      </span>
+                      <span className="text-muted break-words">
+                        {student.courseName || student.studentCode}
+                      </span>
+                    </span>
+                    <span className="text-muted capitalize">{student.status}</span>
+                    {fees && (
+                      <span
+                        className={`rounded-full px-2 py-0.5 font-medium ${student.feeStatus === "Paid" ? tones[1] : student.feeStatus === "Overdue" ? "bg-red-500/10 text-red-700 dark:text-red-300" : tones[3]}`}
+                      >
+                        {student.feeStatus}
+                      </span>
+                    )}
+                  </Link>
+                ))
+              ) : (
+                <p className="text-muted text-sm">No admissions recorded yet.</p>
               )}
             </div>
-          </CardContent>
-        </Card>
+          </Panel>
+        )}
+        {fees && (
+          <Panel title="Due fees & defaulters" icon={Wallet} href="/institute/fees">
+            <Rows
+              items={[
+                ["Due this month", money(o.due)],
+                ["Overdue", money(o.overdue)],
+                ["Students with overdue fees", count.format(o.defaulters)],
+              ]}
+            />
+          </Panel>
+        )}
+        {actions.length > 0 && (
+          <Panel title="Quick actions" icon={Zap}>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {actions.map(({ title, href, icon: Icon }, i) => (
+                <Link
+                  key={title}
+                  href={href}
+                  className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl p-2 text-center text-xs font-semibold hover:brightness-90 ${tones[i % tones.length]}`}
+                >
+                  <Icon className="size-5" aria-hidden />
+                  {title}
+                </Link>
+              ))}
+            </div>
+          </Panel>
+        )}
+      </div>
+      <div className="grid gap-4 sm:gap-5 lg:grid-cols-2 2xl:grid-cols-3">
+        {exams && (
+          <Panel title="Exam summary" icon={ClipboardList} href="/institute/examinations">
+            <Rows
+              items={[
+                ["Total exams", count.format(o.exams.total)],
+                ["Completed / published", count.format(o.exams.completed)],
+                ["Scheduled today", count.format(o.exams.scheduledToday)],
+                ["Upcoming", count.format(o.exams.upcoming)],
+              ]}
+            />
+          </Panel>
+        )}
+        {(certs || exams) && (
+          <Panel title="Certificates & marksheets" icon={FileText}>
+            <Rows
+              items={[
+                ...(certs
+                  ? ([["Certificates issued", count.format(o.certificates)]] as [
+                      string,
+                      string,
+                    ][])
+                  : []),
+                ...(exams
+                  ? ([["Marksheets generated", count.format(o.marksheets)]] as [
+                      string,
+                      string,
+                    ][])
+                  : []),
+              ]}
+            />
+          </Panel>
+        )}
+        {finance && (
+          <Panel
+            title="Income & expenses"
+            icon={Wallet}
+            href="/institute/accounts/profit-loss"
+          >
+            <p className="text-muted mb-2 text-xs">{ranges[range]}</p>
+            <Rows
+              items={[
+                [
+                  "Net income",
+                  money(finance.netFeeCollectionsPaise + finance.otherIncomePaise),
+                ],
+                ["Operating expenses", money(finance.totalExpensesPaise)],
+              ]}
+            />
+          </Panel>
+        )}
       </div>
     </div>
   );
