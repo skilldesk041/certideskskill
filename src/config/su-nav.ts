@@ -280,6 +280,7 @@ export const suRouteTitles: Record<string, string> = {
   "/su/institutes/new": "Register Institute",
   "/su/owners": "Institute Owners",
   "/su/users": "All Users & Access Control",
+  "/su/website-inquiries": "Website Inquiries",
   "/su/students": "Global Student Directory",
   "/su/staff": "Global Staff Directory",
   "/su/plans": "Plan Management",
