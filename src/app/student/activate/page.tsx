@@ -140,6 +140,7 @@ function ActivateStudentInner() {
                     <span>{error}</span>
                   </div>
                   <Link
+                    prefetch={false}
                     href="/login/student"
                     className={buttonVariants({ variant: "outline", size: "sm" })}
                   >

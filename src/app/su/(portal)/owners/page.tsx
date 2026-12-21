@@ -71,6 +71,7 @@ export default async function SuOwnersPage({
                   <td className="px-4 py-3 text-right">
                     {owner.instituteId && (
                       <Link
+                        prefetch={false}
                         href={`/su/institutes/${owner.instituteId}`}
                         className={buttonVariants({ variant: "outline", size: "sm" })}
                       >

@@ -281,6 +281,7 @@ export function DirectMarksheetEntry({
                     <td colSpan={7} className="text-muted px-4 py-6 text-center text-xs">
                       No subjects configured for this course yet.{" "}
                       <Link
+                        prefetch={false}
                         href={
                           matchedCourse
                             ? `/institute/courses/${matchedCourse.id}`
@@ -349,6 +350,7 @@ export function DirectMarksheetEntry({
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Link
+              prefetch={false}
               href={
                 matchedCourse
                   ? `/institute/courses/${matchedCourse.id}`

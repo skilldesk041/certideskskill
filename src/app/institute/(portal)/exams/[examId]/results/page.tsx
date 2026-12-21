@@ -27,6 +27,7 @@ export default async function OnlineExamResultsPage({
   return (
     <div className="space-y-4">
       <Link
+        prefetch={false}
         href="/institute/exams"
         className="text-muted hover:text-foreground inline-flex items-center gap-1.5 text-xs font-medium print:hidden"
       >

@@ -61,7 +61,7 @@ export default async function TopicalAuthorityPage({
       <Section spacing="md" background="surface" className="border-border border-b">
         <Container>
           <nav aria-label="Breadcrumb" className="text-muted mb-4 text-xs">
-            <Link href="/" className="hover:text-foreground">
+            <Link prefetch={false} href="/" className="hover:text-foreground">
               Home
             </Link>{" "}
             / <span className="text-foreground font-medium">{page.eyebrow}</span>
@@ -79,6 +79,7 @@ export default async function TopicalAuthorityPage({
 
           <div className="mt-7 flex flex-wrap gap-3">
             <Link
+              prefetch={false}
               href="/register"
               className={buttonVariants({ variant: "primary", size: "lg" })}
             >
@@ -86,6 +87,7 @@ export default async function TopicalAuthorityPage({
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             <Link
+              prefetch={false}
               href="/download"
               className={buttonVariants({ variant: "outline", size: "lg" })}
             >
@@ -164,6 +166,7 @@ export default async function TopicalAuthorityPage({
             <div className="flex flex-wrap gap-2">
               {page.relatedLinks.map((link) => (
                 <Link
+                  prefetch={false}
                   key={link.href}
                   href={link.href}
                   className="border-border bg-background text-foreground hover:border-primary/40 rounded-xl border px-3.5 py-2 text-xs font-semibold transition"

@@ -330,6 +330,7 @@ export function TopbarWalletModal({
 
         <div className="border-border mt-4 flex items-center justify-between border-t pt-3.5 text-xs">
           <Link
+            prefetch={false}
             href="/institute/wallet"
             onClick={onClose}
             className="text-primary inline-flex items-center gap-1 font-semibold hover:underline"

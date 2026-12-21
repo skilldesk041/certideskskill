@@ -251,6 +251,7 @@ export function WalletClient({
           </div>
           {mode !== "recharge_only" && canRecharge && (
             <Link
+              prefetch={false}
               href="/institute/wallet/recharge"
               className="inline-flex shrink-0 items-center rounded-lg bg-amber-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-800 dark:bg-amber-600 dark:hover:bg-amber-500"
             >
@@ -488,6 +489,7 @@ export function WalletClient({
               <CardTitle className="text-base">Immutable Wallet Ledger</CardTitle>
               {mode === "full" && (
                 <Link
+                  prefetch={false}
                   href="/institute/wallet/transactions"
                   className="text-primary text-xs font-medium hover:underline"
                 >

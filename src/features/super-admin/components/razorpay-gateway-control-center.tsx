@@ -759,6 +759,7 @@ export function RazorpayGatewayControlCenter({
         <CardHeader className="border-border flex flex-row items-center justify-between border-b">
           <CardTitle>6. Recent Webhook Events &amp; Payment Logs</CardTitle>
           <Link
+            prefetch={false}
             href="/su/payments"
             className={buttonVariants({ variant: "outline", size: "sm" })}
           >

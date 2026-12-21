@@ -98,6 +98,7 @@ export function StudentFeeLedgerClient({
           </p>
         </div>
         <Link
+          prefetch={false}
           href="/institute/fees/collect"
           className={buttonVariants({ variant: "primary", size: "sm" })}
         >

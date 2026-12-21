@@ -41,6 +41,7 @@ export default async function LoginPage() {
 
         <div className="space-y-3.5">
           <Link
+            prefetch={false}
             href="/login/institute"
             className="border-border bg-background hover:border-primary/50 hover:bg-surface group flex items-start gap-4 rounded-2xl border p-4 shadow-xs transition"
           >
@@ -65,6 +66,7 @@ export default async function LoginPage() {
           </Link>
 
           <Link
+            prefetch={false}
             href="/login/student"
             className="border-border bg-background hover:border-primary/50 hover:bg-surface group flex items-start gap-4 rounded-2xl border p-4 shadow-xs transition"
           >
@@ -89,6 +91,7 @@ export default async function LoginPage() {
           </Link>
 
           <Link
+            prefetch={false}
             href="/login/qr"
             className="border-border bg-background hover:border-primary/50 hover:bg-surface group flex items-start gap-4 rounded-2xl border p-4 shadow-xs transition"
           >
@@ -116,11 +119,16 @@ export default async function LoginPage() {
         <div className="border-border flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-xs">
           <span className="text-muted">
             New institute?{" "}
-            <Link href="/register" className="text-primary font-semibold hover:underline">
+            <Link
+              prefetch={false}
+              href="/register"
+              className="text-primary font-semibold hover:underline"
+            >
               Register Institute
             </Link>
           </span>
           <Link
+            prefetch={false}
             href="/su/login"
             className="text-muted hover:text-foreground inline-flex items-center gap-1 font-medium"
           >

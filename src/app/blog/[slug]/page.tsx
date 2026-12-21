@@ -77,11 +77,11 @@ export default async function BlogArticlePage({
       <Section spacing="md" background="surface">
         <Container size="md">
           <nav aria-label="Breadcrumb" className="text-muted mb-5 text-xs">
-            <Link href="/" className="hover:text-foreground">
+            <Link prefetch={false} href="/" className="hover:text-foreground">
               Home
             </Link>{" "}
             /{" "}
-            <Link href="/blog" className="hover:text-foreground">
+            <Link prefetch={false} href="/blog" className="hover:text-foreground">
               Blog
             </Link>{" "}
             / <span className="text-foreground font-medium">{article.cluster}</span>
@@ -138,6 +138,7 @@ export default async function BlogArticlePage({
             <div className="mt-4 flex flex-wrap gap-3">
               {article.relatedFeatures.map((rf) => (
                 <Link
+                  prefetch={false}
                   key={rf.href}
                   href={rf.href}
                   className={buttonVariants({ variant: "outline", size: "sm" })}
@@ -147,6 +148,7 @@ export default async function BlogArticlePage({
                 </Link>
               ))}
               <Link
+                prefetch={false}
                 href="/register"
                 className={buttonVariants({ variant: "primary", size: "sm" })}
               >

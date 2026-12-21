@@ -64,6 +64,7 @@ export default async function RegisterVerifyPage() {
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
                 <Link
+                  prefetch={false}
                   href="/institute/dashboard"
                   className={buttonVariants({ variant: "outline", size: "sm" })}
                 >

@@ -227,6 +227,7 @@ export function PaymentsDashboardClient({
                   </td>
                   <td className="px-4 py-3 text-right">
                     <Link
+                      prefetch={false}
                       href={`/su/payments/${item.orderId}`}
                       className={buttonVariants({ variant: "outline", size: "sm" })}
                     >

@@ -124,7 +124,7 @@ export function SidebarMenu({
                     <li key={item.href}>
                       <Link
                         href={item.href}
-                        prefetch={true}
+                        prefetch={false}
                         onMouseEnter={() => router.prefetch(item.href)}
                         onClick={() => {
                           setPendingState({ href: item.href, fromPath: pathname });

@@ -112,6 +112,7 @@ export default async function SuperAdminDashboardPage({
           <div className="border-border bg-surface flex rounded-lg border p-0.5">
             {rangeOptions.map((opt) => (
               <Link
+                prefetch={false}
                 key={opt.value}
                 href={`/su/dashboard?range=${opt.value}`}
                 className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
@@ -125,6 +126,7 @@ export default async function SuperAdminDashboardPage({
             ))}
           </div>
           <Link
+            prefetch={false}
             href="/su/institutes/new"
             className={buttonVariants({ variant: "primary", size: "sm" })}
           >
@@ -160,6 +162,7 @@ export default async function SuperAdminDashboardPage({
           <CardHeader className="border-border flex flex-row items-center justify-between border-b pb-3">
             <CardTitle className="text-base">Recent Institute Registrations</CardTitle>
             <Link
+              prefetch={false}
               href="/su/institutes"
               className="text-primary text-xs font-medium hover:underline"
             >
@@ -173,6 +176,7 @@ export default async function SuperAdminDashboardPage({
               <div className="space-y-2.5">
                 {data.recentInstitutes.map((inst) => (
                   <Link
+                    prefetch={false}
                     key={inst.id}
                     href={`/su/institutes/${inst.id}`}
                     className="border-border/80 bg-surface/50 hover:bg-surface flex items-center justify-between rounded-lg border px-3 py-2 text-sm"
@@ -197,6 +201,7 @@ export default async function SuperAdminDashboardPage({
           <CardHeader className="border-border flex flex-row items-center justify-between border-b pb-3">
             <CardTitle className="text-base">Gateway &amp; Webhook Health</CardTitle>
             <Link
+              prefetch={false}
               href="/su/settings/payment-gateway/razorpay"
               className="text-primary text-xs font-medium hover:underline"
             >
@@ -247,6 +252,7 @@ export default async function SuperAdminDashboardPage({
           <CardHeader className="border-border flex flex-row items-center justify-between border-b pb-3">
             <CardTitle className="text-base">Recent Wallet Recharges</CardTitle>
             <Link
+              prefetch={false}
               href="/su/wallets"
               className="text-primary text-xs font-medium hover:underline"
             >
@@ -281,6 +287,7 @@ export default async function SuperAdminDashboardPage({
           <CardHeader className="border-border flex flex-row items-center justify-between border-b pb-3">
             <CardTitle className="text-base">Recent Audit Events</CardTitle>
             <Link
+              prefetch={false}
               href="/su/audit-logs"
               className="text-primary text-xs font-medium hover:underline"
             >

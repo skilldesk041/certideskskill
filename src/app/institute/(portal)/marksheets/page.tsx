@@ -56,6 +56,7 @@ export default async function InstituteMarksheetsPage({
           </p>
         </div>
         <Link
+          prefetch={false}
           href="/institute/examinations"
           className={buttonVariants({ variant: "outline", size: "sm" })}
         >

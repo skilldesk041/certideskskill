@@ -53,6 +53,7 @@ export default async function SuCertificateTemplatesPage() {
           </p>
         </div>
         <Link
+          prefetch={false}
           href="/su/certificate-templates/new"
           className={buttonVariants({ variant: "primary", size: "sm" })}
         >

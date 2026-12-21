@@ -29,6 +29,7 @@ export default async function StudentDashboardPage() {
             For your security, please update your initial password before continuing.
           </p>
           <Link
+            prefetch={false}
             href="/student/settings"
             className={buttonVariants({ variant: "primary", size: "sm" })}
           >
@@ -131,6 +132,7 @@ export default async function StudentDashboardPage() {
           <CardHeader className="border-border flex flex-row items-center justify-between border-b pb-3">
             <CardTitle className="text-base">Latest Published Results</CardTitle>
             <Link
+              prefetch={false}
               href="/student/results"
               className="text-primary text-xs font-medium hover:underline"
             >
@@ -170,6 +172,7 @@ export default async function StudentDashboardPage() {
               <CardTitle className="text-base">Recent Notifications</CardTitle>
             </div>
             <Link
+              prefetch={false}
               href="/student/notifications"
               className="text-primary text-xs font-medium hover:underline"
             >

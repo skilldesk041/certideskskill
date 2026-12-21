@@ -59,6 +59,7 @@ export default function FaqPage() {
 
           <div className="pt-6 text-center">
             <Link
+              prefetch={false}
               href="/contact"
               className={buttonVariants({ variant: "primary", size: "md" })}
             >

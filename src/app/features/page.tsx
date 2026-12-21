@@ -42,6 +42,7 @@ export default function FeaturesHubPage() {
           />
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Link
+              prefetch={false}
               href="/register"
               className={buttonVariants({ variant: "primary", size: "md" })}
             >
@@ -49,6 +50,7 @@ export default function FeaturesHubPage() {
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             <Link
+              prefetch={false}
               href="/pricing"
               className={buttonVariants({ variant: "outline", size: "md" })}
             >
@@ -89,6 +91,7 @@ export default function FeaturesHubPage() {
                 </div>
                 <div className="px-6 pt-2 pb-6">
                   <Link
+                    prefetch={false}
                     href={`/features/${feature.slug}`}
                     className="text-primary inline-flex items-center gap-1.5 text-sm font-semibold hover:underline"
                   >
@@ -112,6 +115,7 @@ export default function FeaturesHubPage() {
           <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
             {SOLUTION_PAGES.map((sol) => (
               <Link
+                prefetch={false}
                 key={sol.slug}
                 href={`/solutions/${sol.slug}`}
                 className="border-border bg-background hover:border-primary/40 rounded-2xl border p-6 transition-colors"

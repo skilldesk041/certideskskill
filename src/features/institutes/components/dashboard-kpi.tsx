@@ -69,6 +69,7 @@ export function DashboardKpi({
         </div>
         {children}
         <Link
+          prefetch={false}
           href={href}
           className="text-primary mt-4 inline-flex items-center gap-1 text-sm font-semibold hover:underline"
         >

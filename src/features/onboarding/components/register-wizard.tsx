@@ -421,11 +421,11 @@ export function RegisterWizard({ plans = [] }: { plans?: SubscriptionPlanRecord[
               />
               <span className="text-muted">
                 I accept the{" "}
-                <Link href="/terms" className="text-primary underline">
+                <Link prefetch={false} href="/terms" className="text-primary underline">
                   Terms of Service
                 </Link>{" "}
                 and{" "}
-                <Link href="/privacy" className="text-primary underline">
+                <Link prefetch={false} href="/privacy" className="text-primary underline">
                   Privacy Policy
                 </Link>{" "}
                 for my institute workspace.

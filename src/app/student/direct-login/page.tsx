@@ -112,6 +112,7 @@ function DirectLoginInner() {
                 <span>{error}</span>
               </div>
               <Link
+                prefetch={false}
                 href="/student/login"
                 className={buttonVariants({ variant: "primary", size: "sm" })}
               >

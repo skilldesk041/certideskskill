@@ -105,6 +105,7 @@ export function InstituteDirectoryClient({
           description="Try adjusting your search query or register a new institute."
           action={
             <Link
+              prefetch={false}
               href="/su/institutes/new"
               className={buttonVariants({ variant: "primary", size: "sm" })}
             >
@@ -155,12 +156,14 @@ export function InstituteDirectoryClient({
                         size="sm"
                       />
                       <Link
+                        prefetch={false}
                         href={`/su/institutes/${inst.id}/impression`}
                         className={buttonVariants({ variant: "outline", size: "sm" })}
                       >
                         Snapshot
                       </Link>
                       <Link
+                        prefetch={false}
                         href={`/su/institutes/${inst.id}`}
                         className={buttonVariants({ variant: "outline", size: "sm" })}
                       >

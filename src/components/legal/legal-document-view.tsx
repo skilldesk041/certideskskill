@@ -44,11 +44,19 @@ export function LegalDocumentView({ doc }: LegalDocumentViewProps) {
             aria-label="Breadcrumb"
             className="text-muted mb-5 flex flex-wrap items-center gap-1.5 text-xs print:hidden"
           >
-            <Link href="/" className="hover:text-foreground transition-colors">
+            <Link
+              prefetch={false}
+              href="/"
+              className="hover:text-foreground transition-colors"
+            >
               Home
             </Link>
             <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-            <Link href="/legal" className="hover:text-foreground transition-colors">
+            <Link
+              prefetch={false}
+              href="/legal"
+              className="hover:text-foreground transition-colors"
+            >
               Legal Center
             </Link>
             <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -274,6 +282,7 @@ export function LegalDocumentView({ doc }: LegalDocumentViewProps) {
                           className="flex items-center justify-between gap-2"
                         >
                           <Link
+                            prefetch={false}
                             href={item.href}
                             className={`flex-1 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
                               active
@@ -297,6 +306,7 @@ export function LegalDocumentView({ doc }: LegalDocumentViewProps) {
                     })}
                     <div className="border-border mt-3 border-t pt-3">
                       <Link
+                        prefetch={false}
                         href="/legal"
                         className="text-primary block px-2.5 text-xs font-semibold hover:underline"
                       >

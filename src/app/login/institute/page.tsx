@@ -27,6 +27,7 @@ export default async function InstituteDedicatedLoginPage() {
     <SplitAuthLayout>
       <div className="space-y-4">
         <Link
+          prefetch={false}
           href="/login"
           className="text-muted hover:text-foreground inline-flex items-center gap-1.5 text-xs font-medium"
         >
@@ -41,7 +42,11 @@ export default async function InstituteDedicatedLoginPage() {
         />
         <p className="text-muted text-center text-xs">
           New institute?{" "}
-          <Link href="/register" className="text-primary font-medium hover:underline">
+          <Link
+            prefetch={false}
+            href="/register"
+            className="text-primary font-medium hover:underline"
+          >
             Self-register here
           </Link>
         </p>

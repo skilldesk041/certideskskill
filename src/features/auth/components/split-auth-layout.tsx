@@ -35,6 +35,7 @@ export function SplitAuthLayout({ children }: SplitAuthLayoutProps) {
           {/* Bottom Overlay */}
           <div className="absolute inset-x-0 bottom-0 p-5 sm:p-6">
             <Link
+              prefetch={false}
               href="/"
               className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 py-1 text-xs font-medium text-white backdrop-blur-md transition hover:bg-white/20"
             >

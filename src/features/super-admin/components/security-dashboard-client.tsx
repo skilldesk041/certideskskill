@@ -360,6 +360,7 @@ export function SecurityDashboardClient({
 
             <div className="border-border grid grid-cols-2 gap-2 pt-2">
               <Link
+                prefetch={false}
                 href="/su/security/alerts"
                 className={buttonVariants({ variant: "outline", size: "sm" })}
               >
@@ -367,6 +368,7 @@ export function SecurityDashboardClient({
                 Review Alerts
               </Link>
               <Link
+                prefetch={false}
                 href="/su/security/sessions"
                 className={buttonVariants({ variant: "outline", size: "sm" })}
               >
@@ -374,6 +376,7 @@ export function SecurityDashboardClient({
                 Manage Sessions
               </Link>
               <Link
+                prefetch={false}
                 href="/su/security/logins"
                 className={buttonVariants({ variant: "outline", size: "sm" })}
               >
@@ -381,6 +384,7 @@ export function SecurityDashboardClient({
                 Login Activity
               </Link>
               <Link
+                prefetch={false}
                 href="/su/settings/security"
                 className={buttonVariants({ variant: "outline", size: "sm" })}
               >

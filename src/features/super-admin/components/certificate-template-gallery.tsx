@@ -284,6 +284,7 @@ export function CertificateTemplateGallery({
                 </div>
                 <div className="border-border flex flex-wrap gap-2 border-t pt-3">
                   <Link
+                    prefetch={false}
                     className={buttonVariants({ size: "sm", variant: "outline" })}
                     href={`/su/${documentType}-templates/${encodeURIComponent(template.id)}/editor`}
                   >

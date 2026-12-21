@@ -46,6 +46,7 @@ export default async function SuperAdminInstituteDetailPage({
           <div className="border-border mb-6 flex flex-col justify-between gap-4 border-b pb-5 sm:flex-row sm:items-center">
             <div>
               <Link
+                prefetch={false}
                 href="/su/institutes"
                 className="text-muted hover:text-foreground inline-flex items-center gap-1.5 text-xs font-medium"
               >
@@ -62,12 +63,14 @@ export default async function SuperAdminInstituteDetailPage({
             <div className="flex flex-wrap items-center gap-2">
               <EnterLivePortalButton instituteId={institute.id} />
               <Link
+                prefetch={false}
                 href={`/su/institutes/${institute.id}/impression`}
                 className="border-border bg-background text-foreground hover:bg-surface inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold shadow-xs transition-colors"
               >
                 Impression Summary
               </Link>
               <Link
+                prefetch={false}
                 href={`/su/institutes/${institute.id}/wallet`}
                 className="border-border bg-background text-foreground hover:bg-surface inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold shadow-xs transition-colors"
               >

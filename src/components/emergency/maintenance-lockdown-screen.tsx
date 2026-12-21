@@ -54,12 +54,14 @@ export function MaintenanceLockdownScreen({ policy, portalLabel }: Props) {
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <Link
+            prefetch={false}
             href="/"
             className="border-border text-foreground hover:bg-surface inline-flex items-center rounded-lg border px-4 py-2 text-xs font-medium transition-colors"
           >
             Return to Home
           </Link>
           <Link
+            prefetch={false}
             href="/contact"
             className="bg-primary text-primary-foreground inline-flex items-center rounded-lg px-4 py-2 text-xs font-medium transition-opacity hover:opacity-90"
           >

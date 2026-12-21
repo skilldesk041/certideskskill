@@ -38,6 +38,7 @@ export default async function SuperAdminInstituteWalletPage({
       <div className="border-border flex flex-wrap items-center justify-between gap-4 border-b pb-5">
         <div>
           <Link
+            prefetch={false}
             href={`/su/institutes/${institute.id}`}
             className="text-muted hover:text-foreground inline-flex items-center gap-1.5 text-xs font-medium"
           >

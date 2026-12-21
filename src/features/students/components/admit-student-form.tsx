@@ -395,12 +395,14 @@ export function AdmitStudentForm({
               {copied ? "Copied!" : "Copy Welcome Message"}
             </Button>
             <Link
+              prefetch={false}
               href={`/institute/students/${admitted.studentId}`}
               className={buttonVariants({ variant: "primary" })}
             >
               View Student Profile
             </Link>
             <Link
+              prefetch={false}
               href="/institute/students"
               className={buttonVariants({ variant: "ghost" })}
             >
@@ -443,6 +445,7 @@ export function AdmitStudentForm({
               wallet first.
             </span>
             <Link
+              prefetch={false}
               href="/institute/wallet"
               className={buttonVariants({ variant: "primary", size: "sm" })}
             >
@@ -642,12 +645,14 @@ export function AdmitStudentForm({
                 </span>
                 <div className="flex gap-2">
                   <Link
+                    prefetch={false}
                     href="/institute/courses"
                     className="text-primary font-semibold hover:underline"
                   >
                     + Create Course
                   </Link>
                   <Link
+                    prefetch={false}
                     href="/institute/batches"
                     className="text-primary font-semibold hover:underline"
                   >

@@ -66,11 +66,11 @@ export default async function FeatureDetailPage({
       <Section spacing="md" background="surface">
         <Container>
           <nav aria-label="Breadcrumb" className="text-muted mb-6 text-xs">
-            <Link href="/" className="hover:text-foreground">
+            <Link prefetch={false} href="/" className="hover:text-foreground">
               Home
             </Link>{" "}
             /{" "}
-            <Link href="/features" className="hover:text-foreground">
+            <Link prefetch={false} href="/features" className="hover:text-foreground">
               Features
             </Link>{" "}
             / <span className="text-foreground font-medium">{feature.eyebrow}</span>
@@ -85,6 +85,7 @@ export default async function FeatureDetailPage({
 
           <div className="mt-6 flex flex-wrap gap-3">
             <Link
+              prefetch={false}
               href="/register"
               className={buttonVariants({ variant: "primary", size: "md" })}
             >
@@ -92,6 +93,7 @@ export default async function FeatureDetailPage({
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             <Link
+              prefetch={false}
               href="/how-it-works"
               className={buttonVariants({ variant: "outline", size: "md" })}
             >
@@ -246,6 +248,7 @@ export default async function FeatureDetailPage({
               <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
                 {related.map((item) => (
                   <Link
+                    prefetch={false}
                     key={item.slug}
                     href={`/features/${item.slug}`}
                     className="border-border bg-background hover:border-primary/40 rounded-xl border p-4 transition-colors"

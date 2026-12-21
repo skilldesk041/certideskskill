@@ -36,6 +36,7 @@ export default async function CourseDetailPage({
     <div className="space-y-6">
       <div>
         <Link
+          prefetch={false}
           href="/institute/courses"
           className="text-muted hover:text-foreground inline-flex items-center gap-1.5 text-xs font-medium"
         >

@@ -43,6 +43,7 @@ export default async function EditInstituteStudentPage({
     <div className="space-y-6">
       <div className="border-border border-b pb-4">
         <Link
+          prefetch={false}
           href={`/institute/students/${student.id}`}
           className="text-muted hover:text-foreground inline-flex items-center gap-1.5 text-xs font-medium"
         >

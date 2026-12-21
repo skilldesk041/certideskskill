@@ -215,6 +215,7 @@ export default function VinkalPrajapatiPage() {
                     <div className="flex flex-wrap gap-3 pt-1 text-xs font-semibold">
                       {project.internalHref && (
                         <Link
+                          prefetch={false}
                           href={project.internalHref}
                           className="text-primary inline-flex items-center gap-1 hover:underline"
                         >

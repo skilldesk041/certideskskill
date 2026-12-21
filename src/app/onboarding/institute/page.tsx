@@ -77,12 +77,14 @@ export default async function OnboardingInstitutePage() {
 
               <div className="flex items-center justify-between pt-2">
                 <Link
+                  prefetch={false}
                   href="/onboarding/complete"
                   className={buttonVariants({ variant: "outline" })}
                 >
                   Skip to Summary
                 </Link>
                 <Link
+                  prefetch={false}
                   href="/onboarding/wallet"
                   className={buttonVariants({ variant: "primary" })}
                 >

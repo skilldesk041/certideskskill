@@ -91,15 +91,24 @@ export default function AboutPage() {
             </div>
             <div className="flex flex-wrap gap-3">
               <Link
+                prefetch={false}
                 href="/vinkal-prajapati"
                 className={buttonVariants({ variant: "outline" })}
               >
                 Meet Founder — Vinkal Prajapati
               </Link>
-              <Link href="/contact" className={buttonVariants({ variant: "outline" })}>
+              <Link
+                prefetch={false}
+                href="/contact"
+                className={buttonVariants({ variant: "outline" })}
+              >
                 Contact Us
               </Link>
-              <Link href="/register" className={buttonVariants({ variant: "primary" })}>
+              <Link
+                prefetch={false}
+                href="/register"
+                className={buttonVariants({ variant: "primary" })}
+              >
                 Get Started
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>

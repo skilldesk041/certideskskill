@@ -33,7 +33,11 @@ export default function Error({
         <Button onClick={reset} leftIcon={<RotateCcw className="h-4 w-4" />}>
           Try again
         </Button>
-        <Link href="/" className={buttonVariants({ variant: "outline" })}>
+        <Link
+          prefetch={false}
+          href="/"
+          className={buttonVariants({ variant: "outline" })}
+        >
           Back to Home
         </Link>
       </div>

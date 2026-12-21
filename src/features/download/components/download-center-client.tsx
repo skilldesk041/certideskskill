@@ -113,6 +113,7 @@ export function DownloadCenterClient() {
             </Button>
           )}
           <Link
+            prefetch={false}
             href="/login"
             className="border-border bg-background text-foreground hover:bg-surface inline-flex h-10 items-center gap-1.5 rounded-xl border px-4 text-sm font-semibold"
           >

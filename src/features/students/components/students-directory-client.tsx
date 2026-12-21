@@ -274,6 +274,7 @@ export function StudentsDirectoryClient({
 
         <div className="flex flex-wrap items-center gap-2.5">
           <Link
+            prefetch={false}
             href="/institute/students/new"
             className={buttonVariants({ variant: "primary", size: "sm" })}
           >
@@ -437,6 +438,7 @@ export function StudentsDirectoryClient({
               description="Try adjusting your filters or admit a new student."
               action={
                 <Link
+                  prefetch={false}
                   href="/institute/students/new"
                   className={buttonVariants({ variant: "primary", size: "sm" })}
                 >
@@ -549,6 +551,7 @@ export function StudentsDirectoryClient({
                               </a>
                             ) : (
                               <Link
+                                prefetch={false}
                                 href={`/institute/marksheets?studentId=${encodeURIComponent(stu.id)}`}
                                 className="inline-flex h-8 items-center justify-center rounded-lg bg-slate-200 px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-300"
                               >
@@ -566,6 +569,7 @@ export function StudentsDirectoryClient({
                               </a>
                             ) : (
                               <Link
+                                prefetch={false}
                                 href={`/institute/certificates?studentId=${encodeURIComponent(stu.id)}`}
                                 className="inline-flex h-8 items-center justify-center rounded-lg bg-slate-200 px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-300"
                               >
@@ -763,6 +767,7 @@ export function StudentsDirectoryClient({
                       Fee Details
                     </span>
                     <Link
+                      prefetch={false}
                       href="/institute/fees"
                       className="text-primary text-[11px] font-semibold hover:underline"
                     >
@@ -839,6 +844,7 @@ export function StudentsDirectoryClient({
                       </a>
                     ) : (
                       <Link
+                        prefetch={false}
                         href={`/institute/marksheets?studentId=${encodeURIComponent(selectedStudent.id)}`}
                         className="text-muted hover:text-foreground font-medium"
                       >
@@ -862,6 +868,7 @@ export function StudentsDirectoryClient({
                       </a>
                     ) : (
                       <Link
+                        prefetch={false}
                         href={`/institute/certificates?studentId=${encodeURIComponent(selectedStudent.id)}`}
                         className="text-muted hover:text-foreground font-medium"
                       >
@@ -879,6 +886,7 @@ export function StudentsDirectoryClient({
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <Link
+                    prefetch={false}
                     href="/institute/fees"
                     className={buttonVariants({ variant: "outline", size: "sm" })}
                   >
@@ -886,6 +894,7 @@ export function StudentsDirectoryClient({
                     Add Fee
                   </Link>
                   <Link
+                    prefetch={false}
                     href={`/institute/students/${selectedStudent.id}`}
                     className={buttonVariants({ variant: "outline", size: "sm" })}
                   >
@@ -893,6 +902,7 @@ export function StudentsDirectoryClient({
                     Send Message
                   </Link>
                   <Link
+                    prefetch={false}
                     href={`/institute/students/${selectedStudent.id}`}
                     className={buttonVariants({ variant: "primary", size: "sm" })}
                   >
@@ -912,6 +922,7 @@ export function StudentsDirectoryClient({
           className="border-border bg-surface fixed z-50 w-44 rounded-xl border p-1.5 text-left text-xs shadow-xl"
         >
           <Link
+            prefetch={false}
             href={`/institute/students/${openMenu.student.id}`}
             onClick={() => setOpenMenu(null)}
             className="hover:bg-background block rounded-lg px-2.5 py-2 font-medium"
@@ -919,6 +930,7 @@ export function StudentsDirectoryClient({
             Open Full Profile
           </Link>
           <Link
+            prefetch={false}
             href="/institute/fees"
             onClick={() => setOpenMenu(null)}
             className="hover:bg-background block rounded-lg px-2.5 py-2 font-medium"
@@ -926,6 +938,7 @@ export function StudentsDirectoryClient({
             Collect Fee
           </Link>
           <Link
+            prefetch={false}
             href={`/institute/students/${openMenu.student.id}`}
             onClick={() => setOpenMenu(null)}
             className="hover:bg-background block rounded-lg px-2.5 py-2 font-medium"
