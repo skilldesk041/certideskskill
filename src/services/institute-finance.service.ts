@@ -1278,14 +1278,30 @@ export async function deleteFinanceAccount(
     );
   }
 
-  await ref.delete();
-  await recordAuditLog({
-    action: "ACCOUNT_DELETED",
-    actorUid: actor.uid,
-    actorRole: actor.role,
-    instituteId: institute.id,
-    targetId: accountId,
-    metadata: { name: existing.name, reason: reason.trim() },
+  await getAdminFirestore().runTransaction(async (tx) => {
+    const account = (await tx.get(ref)).data();
+    if (!account || account.instituteId !== institute.id) {
+      throw new AuthError(404, "ACCOUNT_NOT_FOUND", "Account not found.");
+    }
+    if (account.hasUdharPostings) {
+      throw new AuthError(
+        409,
+        "ACCOUNT_IN_USE",
+        "This account has linked Udhar Khata transactions. Deactivate the account instead."
+      );
+    }
+    tx.delete(ref);
+    await recordAuditLog(
+      {
+        action: "ACCOUNT_DELETED",
+        actorUid: actor.uid,
+        actorRole: actor.role,
+        instituteId: institute.id,
+        targetId: accountId,
+        metadata: { name: account.name, reason: reason.trim() },
+      },
+      tx
+    );
   });
   return { deleted: true, accountId };
 }
