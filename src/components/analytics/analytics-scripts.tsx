@@ -10,9 +10,9 @@ export function AnalyticsScripts() {
         <>
           <Script
             src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(gaId)}`}
-            strategy="afterInteractive"
+            strategy="lazyOnload"
           />
-          <Script id="certidesk-ga4-init" strategy="afterInteractive">
+          <Script id="certidesk-ga4-init" strategy="lazyOnload">
             {`
               window.dataLayer = window.dataLayer || [];
               function gtag(){dataLayer.push(arguments);}
@@ -25,9 +25,9 @@ export function AnalyticsScripts() {
 
       <Script
         src={`https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(gtmId)}`}
-        strategy="afterInteractive"
+        strategy="lazyOnload"
       />
-      <Script id="certidesk-gtm-init" strategy="afterInteractive">
+      <Script id="certidesk-gtm-init" strategy="lazyOnload">
         {`
           window.dataLayer = window.dataLayer || [];
           function gtag(){dataLayer.push(arguments);}

@@ -766,7 +766,7 @@ export function StudentDetailClient({
           </CardContent>
         </Card>
 
-        <Card className="lg:col-span-5">
+        <Card id="account-access" className="scroll-mt-24 lg:col-span-5">
           <CardHeader>
             <div className="flex items-center justify-between">
               <CardTitle>Account Access</CardTitle>

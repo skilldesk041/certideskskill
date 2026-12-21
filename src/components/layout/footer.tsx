@@ -42,6 +42,7 @@ export function Footer() {
                     <li key={link.label}>
                       <Link
                         href={link.href}
+                        prefetch={false}
                         className="text-muted hover:text-foreground text-sm transition-colors duration-150"
                       >
                         {link.label}
@@ -61,22 +62,30 @@ export function Footer() {
             &copy; {currentYear} {siteConfig.name}. All rights reserved.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 sm:justify-end">
-            <Link href="/legal" className="hover:text-foreground">
+            <Link href="/legal" prefetch={false} className="hover:text-foreground">
               Legal Center
             </Link>
-            <Link href="/privacy" className="hover:text-foreground">
+            <Link href="/privacy" prefetch={false} className="hover:text-foreground">
               Privacy Policy
             </Link>
-            <Link href="/terms" className="hover:text-foreground">
+            <Link href="/terms" prefetch={false} className="hover:text-foreground">
               Terms of Service
             </Link>
-            <Link href="/refund-policy" className="hover:text-foreground">
+            <Link
+              href="/refund-policy"
+              prefetch={false}
+              className="hover:text-foreground"
+            >
               Refund Policy
             </Link>
-            <Link href="/cookie-policy" className="hover:text-foreground">
+            <Link
+              href="/cookie-policy"
+              prefetch={false}
+              className="hover:text-foreground"
+            >
               Cookie Policy
             </Link>
-            <Link href="/sla" className="hover:text-foreground">
+            <Link href="/sla" prefetch={false} className="hover:text-foreground">
               SLA
             </Link>
           </div>

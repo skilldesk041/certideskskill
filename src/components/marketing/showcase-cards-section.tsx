@@ -113,6 +113,7 @@ export function ShowcaseCardsSection() {
             <Link
               key={card.title}
               href={card.href}
+              prefetch={false}
               className={`group relative flex min-h-[180px] flex-col justify-between overflow-hidden rounded-2xl p-7 shadow-sm transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-md ${card.bgClass}`}
             >
               <h3 className="max-w-[70%] text-2xl font-bold tracking-tight">

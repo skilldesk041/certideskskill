@@ -12,6 +12,7 @@ export function Logo({ href = "/", className, inverted = false }: LogoProps) {
   return (
     <Link
       href={href}
+      prefetch={false}
       className={cn(
         "inline-flex items-center gap-2.5 font-semibold tracking-tight focus-visible:rounded-md",
         inverted ? "text-white" : "text-foreground",
