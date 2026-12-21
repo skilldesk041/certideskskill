@@ -31,6 +31,7 @@ export default async function NewBatchPage() {
   return (
     <div className="space-y-4">
       <Link
+        prefetch={false}
         href="/institute/batches"
         className="text-muted hover:text-foreground inline-flex items-center gap-1.5 text-xs font-medium"
       >

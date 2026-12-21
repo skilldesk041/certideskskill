@@ -41,7 +41,7 @@ export default function DownloadPage() {
       <Section spacing="md" background="surface" className="border-border border-b">
         <Container>
           <nav aria-label="Breadcrumb" className="text-muted mb-4 text-xs">
-            <Link href="/" className="hover:text-foreground">
+            <Link prefetch={false} href="/" className="hover:text-foreground">
               Home
             </Link>{" "}
             / <span className="text-foreground font-medium">Download</span>

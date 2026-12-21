@@ -147,12 +147,17 @@ export function RegisterInstituteForm() {
               {copied ? "Copied!" : "Copy Credentials"}
             </Button>
             <Link
+              prefetch={false}
               href={`/su/institutes/${created.instituteId}`}
               className={buttonVariants({ variant: "primary" })}
             >
               Open Institute Profile
             </Link>
-            <Link href="/su/institutes" className={buttonVariants({ variant: "ghost" })}>
+            <Link
+              prefetch={false}
+              href="/su/institutes"
+              className={buttonVariants({ variant: "ghost" })}
+            >
               Back to Directory
             </Link>
           </div>

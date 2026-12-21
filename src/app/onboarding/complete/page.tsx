@@ -82,6 +82,7 @@ export default async function OnboardingCompletePage() {
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
                 <Link
+                  prefetch={false}
                   href="/institute/wallet/recharge"
                   className={buttonVariants({ variant: "outline" })}
                 >
@@ -89,6 +90,7 @@ export default async function OnboardingCompletePage() {
                   Recharge Wallet
                 </Link>
                 <Link
+                  prefetch={false}
                   href="/institute/dashboard"
                   className={buttonVariants({ variant: "primary" })}
                 >

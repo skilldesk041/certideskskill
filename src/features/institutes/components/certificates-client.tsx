@@ -626,6 +626,7 @@ export function CertificatesClient({
                         </Button>
                       )}
                       <Link
+                        prefetch={false}
                         href={`/verify/${cert.verificationId}`}
                         target="_blank"
                         className={buttonVariants({ variant: "outline", size: "sm" })}

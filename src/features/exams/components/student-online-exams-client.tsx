@@ -250,6 +250,7 @@ export function StudentOnlineExamsClient({
                         </>
                       ) : inProgress ? (
                         <Link
+                          prefetch={false}
                           href={`/student/exams/${exam.id}/attempt/${inProgress.id}`}
                           className="bg-primary text-primary-foreground inline-flex items-center rounded-md px-3 py-1.5 text-xs font-semibold hover:opacity-90"
                         >

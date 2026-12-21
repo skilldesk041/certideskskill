@@ -27,6 +27,7 @@ export default async function StudentDedicatedLoginPage() {
     <SplitAuthLayout>
       <div className="space-y-4">
         <Link
+          prefetch={false}
           href="/login"
           className="text-muted hover:text-foreground inline-flex items-center gap-1.5 text-xs font-medium"
         >
@@ -42,7 +43,11 @@ export default async function StudentDedicatedLoginPage() {
         <p className="text-muted text-center text-xs">
           Need help accessing your student account? Contact your institute administrator
           or{" "}
-          <Link href="/contact" className="text-primary font-medium hover:underline">
+          <Link
+            prefetch={false}
+            href="/contact"
+            className="text-primary font-medium hover:underline"
+          >
             support
           </Link>
           .

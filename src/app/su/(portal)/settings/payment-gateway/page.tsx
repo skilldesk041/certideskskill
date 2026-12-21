@@ -31,6 +31,7 @@ export default async function PaymentGatewayHubPage() {
           <div className="border-border mb-6 flex flex-col justify-between gap-3 border-b pb-5 sm:flex-row sm:items-center">
             <div>
               <Link
+                prefetch={false}
                 href="/su/settings"
                 className="text-muted hover:text-foreground inline-flex items-center gap-1.5 text-xs font-medium"
               >
@@ -46,6 +47,7 @@ export default async function PaymentGatewayHubPage() {
               </p>
             </div>
             <Link
+              prefetch={false}
               href="/su/payments"
               className={buttonVariants({ variant: "outline", size: "sm" })}
             >
@@ -88,6 +90,7 @@ export default async function PaymentGatewayHubPage() {
                 </p>
               </div>
               <Link
+                prefetch={false}
                 href="/su/settings/payment-gateway/razorpay"
                 className={buttonVariants({ variant: "primary", size: "md" })}
               >

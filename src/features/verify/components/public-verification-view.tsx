@@ -237,6 +237,7 @@ export function PublicVerificationView({
 
               <div className="pt-2 text-center">
                 <Link
+                  prefetch={false}
                   href="/"
                   className={buttonVariants({ variant: "outline", size: "sm" })}
                 >

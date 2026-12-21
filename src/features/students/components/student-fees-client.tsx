@@ -200,6 +200,7 @@ export function StudentFeesClient({
           verification.
         </p>
         <Link
+          prefetch={false}
           href="/student/payments"
           className={buttonVariants({ variant: "outline", size: "sm" })}
         >

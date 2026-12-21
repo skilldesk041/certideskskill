@@ -190,6 +190,7 @@ export function StudentCertificateCountdownCard({
               </div>
             </div>
             <Link
+              prefetch={false}
               href={`/verify/${issuedCert.verificationId}`}
               target="_blank"
               className={buttonVariants({ variant: "primary", size: "sm" })}
@@ -218,6 +219,7 @@ export function StudentCertificateCountdownCard({
               </div>
             </div>
             <Link
+              prefetch={false}
               href="/student/fees?pay=1"
               className={buttonVariants({ variant: "primary", size: "sm" })}
             >
@@ -237,6 +239,7 @@ export function StudentCertificateCountdownCard({
               </p>
             </div>
             <Link
+              prefetch={false}
               href="/student/certificates"
               className={buttonVariants({ variant: "outline", size: "sm" })}
             >

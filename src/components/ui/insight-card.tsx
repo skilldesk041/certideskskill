@@ -128,6 +128,7 @@ export function InsightCard({
 
         {detailsHref ? (
           <Link
+            prefetch={false}
             href={detailsHref}
             className="text-primary hover:text-primary-dark inline-flex items-center gap-1 font-medium transition-colors"
           >

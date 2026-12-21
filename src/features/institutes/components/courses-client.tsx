@@ -486,6 +486,7 @@ export function CoursesClient({
                           ) : (
                             <>
                               <Link
+                                prefetch={false}
                                 href={`/institute/courses/${course.id}`}
                                 className={buttonVariants({
                                   variant: "outline",
@@ -584,6 +585,7 @@ export function CoursesClient({
                     ) : (
                       <>
                         <Link
+                          prefetch={false}
                           href={`/institute/courses/${course.id}`}
                           className={buttonVariants({
                             variant: "outline",

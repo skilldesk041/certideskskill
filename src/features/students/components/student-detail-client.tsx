@@ -396,6 +396,7 @@ export function StudentDetailClient({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link
+            prefetch={false}
             href={`/institute/fees/collect?studentId=${encodeURIComponent(student.id)}`}
             className="bg-primary text-primary-foreground inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold hover:opacity-90"
           >
@@ -841,12 +842,14 @@ export function StudentDetailClient({
               )}
               <div className="border-border flex flex-wrap gap-2 border-t pt-3">
                 <Link
+                  prefetch={false}
                   href="/institute/marksheets"
                   className={buttonVariants({ variant: "outline", size: "sm" })}
                 >
                   Add / Edit Marksheet
                 </Link>
                 <Link
+                  prefetch={false}
                   href="/institute/certificates"
                   className={buttonVariants({ variant: "outline", size: "sm" })}
                 >

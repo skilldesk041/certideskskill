@@ -73,6 +73,7 @@ export default async function SolutionDetailPage({
           />
           <div className="mt-6 flex flex-wrap gap-3">
             <Link
+              prefetch={false}
               href="/register"
               className={buttonVariants({ variant: "primary", size: "md" })}
             >
@@ -80,6 +81,7 @@ export default async function SolutionDetailPage({
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             <Link
+              prefetch={false}
               href="/contact"
               className={buttonVariants({ variant: "outline", size: "md" })}
             >
@@ -136,6 +138,7 @@ export default async function SolutionDetailPage({
             <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
               {modules.map((mod) => (
                 <Link
+                  prefetch={false}
                   key={mod.slug}
                   href={`/features/${mod.slug}`}
                   className="border-border bg-background hover:border-primary/40 rounded-xl border p-4 transition-colors"

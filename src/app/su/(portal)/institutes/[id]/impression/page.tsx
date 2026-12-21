@@ -102,6 +102,7 @@ export default async function SuInstituteLiveImpressionPage({
         <div className="flex flex-wrap gap-2">
           <EnterLivePortalButton instituteId={institute.id} />
           <Link
+            prefetch={false}
             href={`/su/institutes/${institute.id}`}
             className="border-border bg-background text-foreground hover:bg-surface inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold"
           >
@@ -109,6 +110,7 @@ export default async function SuInstituteLiveImpressionPage({
             Institute Settings
           </Link>
           <Link
+            prefetch={false}
             href={`/su/institutes/${institute.id}/wallet`}
             className="border-border bg-background text-foreground hover:bg-surface inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold"
           >

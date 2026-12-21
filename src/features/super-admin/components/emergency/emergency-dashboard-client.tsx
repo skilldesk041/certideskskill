@@ -236,12 +236,14 @@ export function EmergencyDashboardClient({
         actions={
           <div className="flex flex-wrap gap-2">
             <Link
+              prefetch={false}
               href="/su/emergency/incidents"
               className={buttonVariants({ variant: "primary", size: "sm" })}
             >
               Declare Incident
             </Link>
             <Link
+              prefetch={false}
               href="/su/emergency/maintenance"
               className={buttonVariants({ variant: "outline", size: "sm" })}
             >
@@ -276,6 +278,7 @@ export function EmergencyDashboardClient({
               </div>
             </div>
             <Link
+              prefetch={false}
               href="/su/emergency/recovery"
               className={buttonVariants({ variant: "outline", size: "sm" })}
             >
@@ -289,7 +292,7 @@ export function EmergencyDashboardClient({
       {/* 8 Real KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {kpiCards.map((kpi) => (
-          <Link key={kpi.label} href={kpi.href} className="group block">
+          <Link prefetch={false} key={kpi.label} href={kpi.href} className="group block">
             <Card className="transition-colors group-hover:border-blue-300">
               <CardContent className="p-5">
                 <div className="flex items-center justify-between">
@@ -345,6 +348,7 @@ export function EmergencyDashboardClient({
           </CardHeader>
           <CardContent className="space-y-2.5">
             <Link
+              prefetch={false}
               href="/su/emergency/incidents"
               className="border-border hover:bg-surface flex items-center justify-between rounded-lg border p-3 transition-colors"
             >
@@ -361,6 +365,7 @@ export function EmergencyDashboardClient({
             </Link>
 
             <Link
+              prefetch={false}
               href="/su/emergency/maintenance"
               className="border-border hover:bg-surface flex items-center justify-between rounded-lg border p-3 transition-colors"
             >
@@ -380,6 +385,7 @@ export function EmergencyDashboardClient({
             </Link>
 
             <Link
+              prefetch={false}
               href="/su/emergency/lockdown"
               className="border-border hover:bg-surface flex items-center justify-between rounded-lg border p-3 transition-colors"
             >
@@ -398,6 +404,7 @@ export function EmergencyDashboardClient({
             </Link>
 
             <Link
+              prefetch={false}
               href="/su/emergency/restrictions"
               className="border-border hover:bg-surface flex items-center justify-between rounded-lg border p-3 transition-colors"
             >
@@ -416,6 +423,7 @@ export function EmergencyDashboardClient({
             </Link>
 
             <Link
+              prefetch={false}
               href="/su/emergency/recovery"
               className="border-border hover:bg-surface flex items-center justify-between rounded-lg border p-3 transition-colors"
             >

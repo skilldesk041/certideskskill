@@ -97,7 +97,11 @@ export function BlogIndexClient({ articles }: { articles: BlogArticleSpec[] }) {
 
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
             {/* Left: Featured Post */}
-            <Link href={`/blog/${featured.slug}`} className="group block lg:col-span-6">
+            <Link
+              prefetch={false}
+              href={`/blog/${featured.slug}`}
+              className="group block lg:col-span-6"
+            >
               <div className="bg-surface relative aspect-[16/10] w-full overflow-hidden rounded-xl">
                 <Image
                   src={featured.coverImage}
@@ -129,6 +133,7 @@ export function BlogIndexClient({ articles }: { articles: BlogArticleSpec[] }) {
             <div className="flex flex-col gap-8 lg:col-span-6">
               {secondaryRecent.map((post) => (
                 <Link
+                  prefetch={false}
                   key={post.slug}
                   href={`/blog/${post.slug}`}
                   className="group grid grid-cols-1 items-start gap-5 sm:grid-cols-12"
@@ -228,6 +233,7 @@ export function BlogIndexClient({ articles }: { articles: BlogArticleSpec[] }) {
           <div className="grid grid-cols-1 gap-x-8 gap-y-10 md:grid-cols-2 lg:grid-cols-3">
             {pagedArticles.map((post) => (
               <Link
+                prefetch={false}
                 key={post.slug}
                 href={`/blog/${post.slug}`}
                 className="group flex flex-col"

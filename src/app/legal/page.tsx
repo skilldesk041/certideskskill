@@ -80,6 +80,7 @@ export default function LegalHubPage() {
 
                   <div className="border-border flex flex-wrap items-center gap-2.5 border-t pt-4">
                     <Link
+                      prefetch={false}
                       href={doc.href}
                       className={buttonVariants({ variant: "outline", size: "sm" })}
                     >
@@ -122,6 +123,7 @@ export default function LegalHubPage() {
             </div>
             <div className="flex flex-wrap gap-3 lg:justify-end">
               <Link
+                prefetch={false}
                 href="/security"
                 className={buttonVariants({ variant: "outline", size: "md" })}
               >

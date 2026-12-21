@@ -24,12 +24,14 @@ export default function OfflinePage() {
         </p>
         <div className="mt-6 flex justify-center gap-3">
           <Link
+            prefetch={false}
             href="/"
             className="bg-primary inline-flex h-10 items-center justify-center rounded-xl px-5 text-sm font-semibold text-white"
           >
             Retry Connection
           </Link>
           <Link
+            prefetch={false}
             href="/download"
             className="border-border bg-background text-foreground inline-flex h-10 items-center justify-center rounded-xl border px-5 text-sm font-semibold"
           >

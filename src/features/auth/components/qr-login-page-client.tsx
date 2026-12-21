@@ -198,6 +198,7 @@ export function QrLoginPageClient() {
     <div className="bg-surface flex min-h-[calc(100vh-4rem)] flex-col items-center justify-center px-4 py-8">
       <div className="w-full max-w-[660px] space-y-4">
         <Link
+          prefetch={false}
           href="/login"
           className="text-muted hover:text-foreground inline-flex items-center gap-1.5 text-xs font-medium"
         >

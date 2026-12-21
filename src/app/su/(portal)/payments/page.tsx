@@ -30,6 +30,7 @@ export default async function SuperAdminPaymentsPage() {
           <div className="border-border mb-6 flex flex-col justify-between gap-3 border-b pb-5 sm:flex-row sm:items-center">
             <div>
               <Link
+                prefetch={false}
                 href="/su/dashboard"
                 className="text-muted hover:text-foreground inline-flex items-center gap-1.5 text-xs font-medium"
               >
@@ -41,6 +42,7 @@ export default async function SuperAdminPaymentsPage() {
               </h1>
             </div>
             <Link
+              prefetch={false}
               href="/su/settings/payment-gateway/razorpay"
               className={buttonVariants({ variant: "outline", size: "sm" })}
             >

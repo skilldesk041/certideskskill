@@ -35,6 +35,7 @@ export default async function AdmitStudentPage() {
         <Container size="md">
           <div className="border-border mb-6 border-b pb-5">
             <Link
+              prefetch={false}
               href="/institute/students"
               className="text-muted hover:text-foreground inline-flex items-center gap-1.5 text-xs font-medium"
             >

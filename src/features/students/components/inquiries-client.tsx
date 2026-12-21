@@ -187,6 +187,7 @@ export function InquiriesClient({
           </p>
         </div>
         <Link
+          prefetch={false}
           href="/institute/students/new"
           className={buttonVariants({ variant: "primary", size: "md" })}
         >

@@ -42,6 +42,7 @@ export default async function SuperAdminSettingsPage() {
         <Container size="lg">
           <div className="border-border mb-6 border-b pb-5">
             <Link
+              prefetch={false}
               href="/su/dashboard"
               className="text-muted hover:text-foreground inline-flex items-center gap-1.5 text-xs font-medium"
             >
@@ -106,12 +107,14 @@ export default async function SuperAdminSettingsPage() {
                 </p>
                 <div className="flex shrink-0 gap-2">
                   <Link
+                    prefetch={false}
                     href="/su/settings/payment-gateway/razorpay"
                     className={buttonVariants({ variant: "primary", size: "sm" })}
                   >
                     Razorpay Settings
                   </Link>
                   <Link
+                    prefetch={false}
                     href="/su/payments"
                     className={buttonVariants({ variant: "outline", size: "sm" })}
                   >

@@ -543,6 +543,7 @@ export function ReportsClient({
                 Close
               </Button>
               <Link
+                prefetch={false}
                 href={activeKpiModal.href}
                 className={buttonVariants({ variant: "primary", size: "sm" })}
               >

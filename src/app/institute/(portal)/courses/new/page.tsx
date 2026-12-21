@@ -24,6 +24,7 @@ export default async function NewCoursePage() {
   return (
     <div className="space-y-4">
       <Link
+        prefetch={false}
         href="/institute/courses"
         className="text-muted hover:text-foreground inline-flex items-center gap-1.5 text-xs font-medium"
       >

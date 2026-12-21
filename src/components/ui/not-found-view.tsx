@@ -75,12 +75,14 @@ export function NotFoundView({
           Go Back Now
         </button>
         <Link
+          prefetch={false}
           href={primaryHref}
           className="border-border text-foreground hover:bg-surface bg-background inline-flex h-10 items-center justify-center rounded-full border px-6 text-sm font-medium transition-colors"
         >
           {primaryLabel}
         </Link>
         <Link
+          prefetch={false}
           href={secondaryHref}
           className="border-border text-foreground hover:bg-surface bg-background inline-flex h-10 items-center justify-center rounded-full border px-6 text-sm font-medium transition-colors"
         >

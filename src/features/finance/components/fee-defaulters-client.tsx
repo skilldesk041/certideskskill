@@ -229,6 +229,7 @@ export function FeeDefaultersClient({
                         <td className="px-3 py-2.5">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <Link
+                              prefetch={false}
                               href={`/institute/students/${plan.studentId}`}
                               className="border-border hover:bg-surface inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-medium"
                             >
@@ -236,6 +237,7 @@ export function FeeDefaultersClient({
                               Profile
                             </Link>
                             <Link
+                              prefetch={false}
                               href={`/institute/fees/collect?studentId=${encodeURIComponent(plan.studentId)}`}
                               className="bg-primary text-primary-foreground inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium hover:opacity-90"
                             >

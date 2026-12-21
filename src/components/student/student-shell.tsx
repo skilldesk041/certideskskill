@@ -267,7 +267,11 @@ export function StudentShell({
                 {breadcrumbs.map((crumb) => (
                   <React.Fragment key={crumb.href}>
                     <span>/</span>
-                    <Link href={crumb.href} className="hover:text-foreground">
+                    <Link
+                      prefetch={false}
+                      href={crumb.href}
+                      className="hover:text-foreground"
+                    >
                       {crumb.label}
                     </Link>
                   </React.Fragment>
@@ -311,6 +315,7 @@ export function StudentShell({
                   </div>
                   <div className="mt-1 space-y-0.5 text-xs">
                     <Link
+                      prefetch={false}
                       href="/student/profile"
                       onClick={() => setProfileOpen(false)}
                       className="text-foreground hover:bg-surface block rounded-lg px-2.5 py-2"
@@ -318,6 +323,7 @@ export function StudentShell({
                       My Profile
                     </Link>
                     <Link
+                      prefetch={false}
                       href="/student/settings"
                       onClick={() => setProfileOpen(false)}
                       className="text-foreground hover:bg-surface block rounded-lg px-2.5 py-2"
@@ -325,6 +331,7 @@ export function StudentShell({
                       Password &amp; Security
                     </Link>
                     <Link
+                      prefetch={false}
                       href="/scan-login"
                       onClick={() => setProfileOpen(false)}
                       className="text-primary hover:bg-surface block rounded-lg px-2.5 py-2 font-semibold"

@@ -82,6 +82,7 @@ function Panel({
         </h3>
         {href && (
           <Link
+            prefetch={false}
             className="text-primary inline-flex items-center gap-1 text-xs font-semibold hover:underline"
             href={href}
           >
@@ -322,6 +323,7 @@ export default async function InstituteDashboardPage({
           >
             {Object.entries(ranges).map(([key, label]) => (
               <Link
+                prefetch={false}
                 key={key}
                 aria-current={key === range ? "true" : undefined}
                 className={`hover:bg-surface block rounded-lg px-3 py-2 text-sm ${key === range ? "text-primary font-semibold" : ""}`}
@@ -436,6 +438,7 @@ export default async function InstituteDashboardPage({
               {data.recentAdmissions.length ? (
                 data.recentAdmissions.map((student) => (
                   <Link
+                    prefetch={false}
                     className="hover:bg-surface flex min-w-0 flex-wrap items-center gap-2 rounded-md px-1 py-2 text-xs"
                     key={student.id}
                     href={`/institute/students/${student.id}`}
@@ -492,6 +495,7 @@ export default async function InstituteDashboardPage({
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {actions.map(({ title, href, icon: Icon }, i) => (
                 <Link
+                  prefetch={false}
                   key={title}
                   href={href}
                   className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl p-2 text-center text-xs font-semibold hover:brightness-90 ${tones[i % tones.length]}`}

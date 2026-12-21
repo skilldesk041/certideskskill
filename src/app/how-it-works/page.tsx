@@ -95,6 +95,7 @@ export default function HowItWorksPage() {
                     <CardTitle>{item.title}</CardTitle>
                   </div>
                   <Link
+                    prefetch={false}
                     href={item.link.href}
                     className="text-primary inline-flex items-center gap-1 text-sm font-medium hover:underline"
                   >
@@ -120,6 +121,7 @@ export default function HowItWorksPage() {
               </p>
             </div>
             <Link
+              prefetch={false}
               href="/register"
               className={buttonVariants({ variant: "primary", size: "lg" })}
             >

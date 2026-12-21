@@ -209,12 +209,14 @@ export function FinancialDashboardClient({
         </div>
         <div className="flex flex-wrap gap-2">
           <Link
+            prefetch={false}
             href="/institute/fees/collect"
             className={buttonVariants({ variant: "primary", size: "sm" })}
           >
             Collect Fee
           </Link>
           <Link
+            prefetch={false}
             href="/institute/fees/students"
             className={buttonVariants({ variant: "outline", size: "sm" })}
           >
@@ -747,6 +749,7 @@ export function FinancialDashboardClient({
                   <tr key={p.id}>
                     <td className="px-3 py-2">
                       <Link
+                        prefetch={false}
                         href={`/institute/fees/students?student=${encodeURIComponent(p.studentId)}`}
                         className="text-primary font-semibold hover:underline"
                       >

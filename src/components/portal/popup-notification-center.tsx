@@ -129,13 +129,6 @@ export function PopupNotificationCenter({
   React.useEffect(() => {
     void Promise.resolve().then(() => fetchNotifications());
 
-    const onVisible = () => {
-      if (document.visibilityState === "visible") {
-        void fetchNotifications();
-      }
-    };
-    document.addEventListener("visibilitychange", onVisible);
-
     let unsubSnapshot: (() => void) | undefined;
     if (isFirebaseClientConfigured()) {
       try {
@@ -165,7 +158,6 @@ export function PopupNotificationCenter({
     }
 
     return () => {
-      document.removeEventListener("visibilitychange", onVisible);
       if (unsubSnapshot) unsubSnapshot();
     };
   }, [fetchNotifications]);
@@ -287,6 +279,7 @@ export function PopupNotificationCenter({
               <div className="sidebar-scroll mt-2.5 max-h-80 space-y-2 overflow-y-auto pr-1 text-xs">
                 {extraAlert && (
                   <Link
+                    prefetch={false}
                     href={extraAlert.href}
                     onClick={() => setOpen(false)}
                     className="bg-warning-soft text-warning block rounded-xl border border-amber-200/80 p-2.5"
@@ -331,6 +324,7 @@ export function PopupNotificationCenter({
                         <span className="text-muted">From: {m.senderName}</span>
                         {m.ctaHref && (
                           <Link
+                            prefetch={false}
                             href={m.ctaHref}
                             onClick={() => {
                               setOpen(false);
@@ -350,6 +344,7 @@ export function PopupNotificationCenter({
               {viewAllHref && (
                 <div className="border-border mt-2.5 border-t pt-2 text-center">
                   <Link
+                    prefetch={false}
                     href={viewAllHref}
                     onClick={() => setOpen(false)}
                     className="text-primary text-xs font-semibold hover:underline"
@@ -411,6 +406,7 @@ export function PopupNotificationCenter({
               <div className="mt-5 flex flex-wrap justify-end gap-2">
                 {activePopup.ctaHref && (
                   <Link
+                    prefetch={false}
                     href={activePopup.ctaHref}
                     onClick={dismissPopup}
                     className="bg-primary hover:bg-primary-dark inline-flex h-9 items-center rounded-lg px-4 text-xs font-semibold text-white"
@@ -513,6 +509,7 @@ export function PopupNotificationCenter({
 
               <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
                 <Link
+                  prefetch={false}
                   href="/student/fees?pay=1"
                   onClick={() =>
                     void handleFeeReminderAction(activeFeeReminder.id, "mark_read")

@@ -93,30 +93,35 @@ export default function SecurityPage() {
 
           <div className="mt-10 flex flex-wrap gap-4">
             <Link
+              prefetch={false}
               href="/legal"
               className={buttonVariants({ variant: "outline", size: "md" })}
             >
               Legal & Compliance Hub
             </Link>
             <Link
+              prefetch={false}
               href="/dpa"
               className={buttonVariants({ variant: "outline", size: "md" })}
             >
               Data Processing Addendum
             </Link>
             <Link
+              prefetch={false}
               href="/privacy"
               className={buttonVariants({ variant: "outline", size: "md" })}
             >
               Read Privacy Policy
             </Link>
             <Link
+              prefetch={false}
               href="/terms"
               className={buttonVariants({ variant: "outline", size: "md" })}
             >
               Read Terms of Service
             </Link>
             <Link
+              prefetch={false}
               href="/register"
               className={buttonVariants({ variant: "primary", size: "md" })}
             >

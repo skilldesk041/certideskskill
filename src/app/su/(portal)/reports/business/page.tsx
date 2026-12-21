@@ -169,6 +169,7 @@ export default async function SuReportsBusinessPage() {
                     <tr key={inst.id}>
                       <td className="px-4 py-2.5">
                         <Link
+                          prefetch={false}
                           href={`/su/institutes/${inst.id}`}
                           className="text-primary font-semibold hover:underline"
                         >

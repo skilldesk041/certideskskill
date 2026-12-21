@@ -378,7 +378,11 @@ export function SuShell({
                 {breadcrumbs.map((crumb) => (
                   <React.Fragment key={crumb.href}>
                     <span>/</span>
-                    <Link href={crumb.href} className="hover:text-foreground">
+                    <Link
+                      prefetch={false}
+                      href={crumb.href}
+                      className="hover:text-foreground"
+                    >
                       {crumb.label}
                     </Link>
                   </React.Fragment>
@@ -453,6 +457,7 @@ export function SuShell({
                     ) : (
                       searchResults.map((item) => (
                         <Link
+                          prefetch={false}
                           key={item.id}
                           href={item.href}
                           onClick={() => setSearchOpen(false)}
@@ -525,6 +530,7 @@ export function SuShell({
                   <div className="mt-2.5 space-y-2 text-xs">
                     {!alerts.gatewayEnabled && (
                       <Link
+                        prefetch={false}
                         href="/su/settings/payment-gateway/razorpay"
                         onClick={() => setNotificationsOpen(false)}
                         className="bg-warning-soft text-warning block rounded-xl border border-amber-200/80 p-2.5 transition hover:opacity-90"
@@ -537,6 +543,7 @@ export function SuShell({
                     )}
                     {alerts.suspendedInstitutes > 0 && (
                       <Link
+                        prefetch={false}
                         href="/su/institutes?status=suspended"
                         onClick={() => setNotificationsOpen(false)}
                         className="border-border bg-surface text-foreground hover:bg-surface-2 block rounded-xl border p-2.5 transition"
@@ -562,6 +569,7 @@ export function SuShell({
                   </div>
                   <div className="border-border mt-3 flex items-center justify-between border-t pt-2.5 text-[11px]">
                     <Link
+                      prefetch={false}
                       href="/su/audit"
                       onClick={() => setNotificationsOpen(false)}
                       className="text-primary font-medium hover:underline"
@@ -569,6 +577,7 @@ export function SuShell({
                       View Audit Logs
                     </Link>
                     <Link
+                      prefetch={false}
                       href="/su/users"
                       onClick={() => setNotificationsOpen(false)}
                       className="text-muted hover:text-foreground font-medium"
@@ -626,6 +635,7 @@ export function SuShell({
                   </div>
                   <div className="mt-2 space-y-0.5 text-xs">
                     <Link
+                      prefetch={false}
                       href="/su/users"
                       onClick={() => setProfileOpen(false)}
                       className="text-foreground hover:bg-surface flex items-center justify-between rounded-lg px-2.5 py-2 transition"
@@ -633,6 +643,7 @@ export function SuShell({
                       <span>All Users &amp; Access Control</span>
                     </Link>
                     <Link
+                      prefetch={false}
                       href="/su/subscriptions"
                       onClick={() => setProfileOpen(false)}
                       className="text-foreground hover:bg-surface flex items-center justify-between rounded-lg px-2.5 py-2 transition"
@@ -640,6 +651,7 @@ export function SuShell({
                       <span>Monthly Subscriptions &amp; Fees</span>
                     </Link>
                     <Link
+                      prefetch={false}
                       href="/su/settings"
                       onClick={() => setProfileOpen(false)}
                       className="text-foreground hover:bg-surface flex items-center justify-between rounded-lg px-2.5 py-2 transition"
@@ -647,6 +659,7 @@ export function SuShell({
                       <span>Platform Settings</span>
                     </Link>
                     <Link
+                      prefetch={false}
                       href="/scan-login"
                       onClick={() => setProfileOpen(false)}
                       className="text-primary hover:bg-surface flex items-center justify-between rounded-lg px-2.5 py-2 font-semibold transition"
@@ -654,6 +667,7 @@ export function SuShell({
                       <span>Scan &amp; Login on PC</span>
                     </Link>
                     <Link
+                      prefetch={false}
                       href="/su/settings/security"
                       onClick={() => setProfileOpen(false)}
                       className="text-foreground hover:bg-surface flex items-center justify-between rounded-lg px-2.5 py-2 transition"

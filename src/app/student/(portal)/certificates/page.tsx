@@ -70,6 +70,7 @@ export default async function StudentCertificatesPage() {
               </div>
               {cert.status === "issued" ? (
                 <Link
+                  prefetch={false}
                   href={`/verify/${cert.verificationId}`}
                   target="_blank"
                   className={buttonVariants({ variant: "outline", size: "sm" })}

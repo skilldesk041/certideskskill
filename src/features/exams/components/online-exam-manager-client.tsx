@@ -682,6 +682,7 @@ export function OnlineExamManagerClient({
                       ) : null}
 
                       <Link
+                        prefetch={false}
                         href={`/institute/exams/${ex.id}/results`}
                         className="text-primary ml-auto inline-flex items-center px-2 py-1 font-semibold hover:underline"
                       >

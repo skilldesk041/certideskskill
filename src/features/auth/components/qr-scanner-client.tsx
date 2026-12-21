@@ -192,6 +192,7 @@ export function QrScannerClient({ user, initialCodeId, initialToken }: Props) {
     <div className="bg-surface flex min-h-[calc(100vh-4rem)] flex-col items-center justify-center px-4 py-8">
       <div className="w-full max-w-md space-y-4">
         <Link
+          prefetch={false}
           href={dashboardHref}
           className="text-muted hover:text-foreground inline-flex items-center gap-1.5 text-xs font-medium"
         >
@@ -230,6 +231,7 @@ export function QrScannerClient({ user, initialCodeId, initialToken }: Props) {
                   Your PC browser is now authenticated as {user.email}.
                 </p>
                 <Link
+                  prefetch={false}
                   href={dashboardHref}
                   className="bg-primary inline-flex h-10 items-center justify-center rounded-xl px-5 text-xs font-semibold text-white"
                 >

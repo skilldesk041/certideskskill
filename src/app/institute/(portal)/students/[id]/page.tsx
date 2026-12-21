@@ -229,6 +229,7 @@ export default async function InstituteStudentProfilePage({
   return (
     <div className="mx-auto max-w-[1680px] space-y-4 sm:space-y-5">
       <Link
+        prefetch={false}
         href="/institute/students"
         className="text-muted hover:text-foreground inline-flex items-center gap-2 text-sm"
       >
@@ -284,7 +285,11 @@ export default async function InstituteStudentProfilePage({
         </div>
         <div className="flex shrink-0 flex-wrap gap-2 lg:max-w-60 lg:justify-end print:hidden">
           {canCollect && (
-            <Link href={collectUrl} className={buttonVariants({ size: "sm" })}>
+            <Link
+              prefetch={false}
+              href={collectUrl}
+              className={buttonVariants({ size: "sm" })}
+            >
               <Wallet className="size-4" aria-hidden /> Collect fee
             </Link>
           )}
@@ -300,6 +305,7 @@ export default async function InstituteStudentProfilePage({
           )}
           {canEdit && (
             <Link
+              prefetch={false}
               href={base + "?tab=manage"}
               className={buttonVariants({ size: "sm", variant: "outline" })}
             >
@@ -338,6 +344,7 @@ export default async function InstituteStudentProfilePage({
             },
           ].map(({ label, value, icon: Icon, tone }) => (
             <Link
+              prefetch={false}
               href={base + "?tab=fees"}
               key={label}
               className={
@@ -362,6 +369,7 @@ export default async function InstituteStudentProfilePage({
       >
         {tabs.map(({ key, title, icon: Icon }) => (
           <Link
+            prefetch={false}
             key={key}
             aria-current={key === tab ? "page" : undefined}
             href={base + (key === "overview" ? "" : "?tab=" + key)}
@@ -383,6 +391,7 @@ export default async function InstituteStudentProfilePage({
             action={
               canEdit && (
                 <Link
+                  prefetch={false}
                   href={base + "?tab=manage"}
                   className={buttonVariants({ size: "sm", variant: "outline" })}
                 >
@@ -438,6 +447,7 @@ export default async function InstituteStudentProfilePage({
                 icon={CalendarCheck2}
                 action={
                   <Link
+                    prefetch={false}
                     href={base + "?tab=attendance"}
                     className="text-primary text-xs font-semibold"
                   >
@@ -472,6 +482,7 @@ export default async function InstituteStudentProfilePage({
               <StatusChip status={student.status} />
               {canEdit && (
                 <Link
+                  prefetch={false}
                   href={base + "?tab=manage#account-access"}
                   className="text-primary ml-3 text-xs font-semibold"
                 >
@@ -483,6 +494,7 @@ export default async function InstituteStudentProfilePage({
               <div className="grid grid-cols-2 gap-2">
                 {canCollect && (
                   <Link
+                    prefetch={false}
                     href={collectUrl}
                     className={buttonVariants({ size: "sm", variant: "outline" })}
                   >
@@ -491,6 +503,7 @@ export default async function InstituteStudentProfilePage({
                 )}
                 {canFees && (
                   <Link
+                    prefetch={false}
                     href={base + "?tab=fees"}
                     className={buttonVariants({ size: "sm", variant: "outline" })}
                   >
@@ -499,6 +512,7 @@ export default async function InstituteStudentProfilePage({
                 )}
                 {canEdit && (
                   <Link
+                    prefetch={false}
                     href={base + "?tab=manage#account-access"}
                     className={buttonVariants({ size: "sm", variant: "outline" })}
                   >
@@ -507,6 +521,7 @@ export default async function InstituteStudentProfilePage({
                 )}
                 {allowed("certificates:issue") && (
                   <Link
+                    prefetch={false}
                     href={"/institute/certificates" + studentParam}
                     className={buttonVariants({ size: "sm", variant: "outline" })}
                   >
@@ -522,6 +537,7 @@ export default async function InstituteStudentProfilePage({
               icon={GraduationCap}
               action={
                 <Link
+                  prefetch={false}
                   href={base + "?tab=marksheets"}
                   className="text-primary text-xs font-semibold"
                 >
@@ -570,6 +586,7 @@ export default async function InstituteStudentProfilePage({
             icon={Activity}
             action={
               <Link
+                prefetch={false}
                 href={base + "?tab=activity"}
                 className="text-primary text-xs font-semibold"
               >
@@ -584,6 +601,7 @@ export default async function InstituteStudentProfilePage({
             icon={ClipboardList}
             action={
               <Link
+                prefetch={false}
                 href={base + "?tab=notes"}
                 className="text-primary text-xs font-semibold"
               >
@@ -621,6 +639,7 @@ export default async function InstituteStudentProfilePage({
                 No fee plan assigned yet.{" "}
                 {canCollect && (
                   <Link
+                    prefetch={false}
                     href={collectUrl}
                     className="text-primary font-semibold hover:underline"
                   >
@@ -799,6 +818,7 @@ export default async function InstituteStudentProfilePage({
           icon={ClipboardList}
           action={
             <Link
+              prefetch={false}
               href={"/institute/marksheets" + studentParam}
               className="text-primary text-xs font-semibold"
             >
@@ -821,6 +841,7 @@ export default async function InstituteStudentProfilePage({
                     </p>
                   </div>
                   <Link
+                    prefetch={false}
                     target="_blank"
                     href={
                       "/api/institute/marksheets/" + encodeURIComponent(item.id) + "/pdf"
@@ -843,6 +864,7 @@ export default async function InstituteStudentProfilePage({
           icon={Award}
           action={
             <Link
+              prefetch={false}
               href={"/institute/certificates" + studentParam}
               className="text-primary text-xs font-semibold"
             >
@@ -864,6 +886,7 @@ export default async function InstituteStudentProfilePage({
                     </p>
                   </div>
                   <Link
+                    prefetch={false}
                     target="_blank"
                     href={
                       "/api/institute/certificates/" +

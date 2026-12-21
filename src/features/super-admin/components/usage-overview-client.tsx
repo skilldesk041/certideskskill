@@ -275,6 +275,7 @@ export function UsageOverviewClient({
                     <div key={inst.instituteId} className="space-y-1">
                       <div className="flex items-center justify-between text-xs">
                         <Link
+                          prefetch={false}
                           href={`/su/institutes/${inst.instituteId}/impression`}
                           className="text-foreground hover:text-primary truncate font-medium"
                         >
@@ -347,6 +348,7 @@ export function UsageOverviewClient({
                     <td className="px-4 py-3">{inst.feeReceipts}</td>
                     <td className="px-4 py-3 text-right">
                       <Link
+                        prefetch={false}
                         href={`/su/institutes/${inst.instituteId}/impression`}
                         className="text-primary font-semibold hover:underline"
                       >

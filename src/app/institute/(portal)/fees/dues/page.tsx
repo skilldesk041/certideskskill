@@ -41,6 +41,7 @@ export default async function InstituteFeeDuesPage() {
         <div className="flex flex-wrap items-center gap-2">
           <SendDuesReminderButton dueCount={duePlans.length} />
           <Link
+            prefetch={false}
             href="/institute/fees/collect"
             className={buttonVariants({ variant: "primary", size: "sm" })}
           >
