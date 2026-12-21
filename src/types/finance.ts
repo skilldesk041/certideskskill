@@ -83,6 +83,7 @@ export interface InstituteAccountRecord {
   accountType: "cash" | "bank" | "upi";
   openingBalancePaise: number;
   ledgerBalancePaise: number;
+  hasUdharPostings?: boolean;
   status: "active" | "inactive";
   createdAt: string;
   updatedAt: string;

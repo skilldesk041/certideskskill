@@ -120,6 +120,12 @@ export const PERMISSION_CATALOG = [
   },
   { group: "Finance & Wallet", key: "fees:read", label: "View Student Fees" },
   { group: "Finance & Wallet", key: "fees:write", label: "Collect & Manage Fees" },
+  { group: "Finance & Wallet", key: "udhar:read", label: "Udhar Khata: read" },
+  { group: "Finance & Wallet", key: "udhar:manage", label: "Udhar Khata: manage" },
+  { group: "Finance & Wallet", key: "udhar:post", label: "Udhar Khata: post" },
+  { group: "Finance & Wallet", key: "udhar:reverse", label: "Udhar Khata: reverse" },
+  { group: "Finance & Wallet", key: "udhar:followup", label: "Udhar Khata: followup" },
+  { group: "Finance & Wallet", key: "udhar:export", label: "Udhar Khata: export" },
   {
     group: "Finance & Wallet",
     key: "wallet:read",

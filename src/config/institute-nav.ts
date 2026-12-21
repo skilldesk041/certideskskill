@@ -185,6 +185,12 @@ export const instituteNavGroups: InstituteNavGroup[] = [
     title: "ACCOUNTS",
     items: [
       {
+        label: "Udhar Khata",
+        href: "/institute/accounts/udhar",
+        icon: "wallet",
+        requiredPermission: "udhar:read",
+      },
+      {
         label: "Income",
         href: "/institute/accounts/income",
         icon: "indianRupee",
