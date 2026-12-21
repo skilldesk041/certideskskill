@@ -124,6 +124,7 @@ export function PricingSection({ plans }: { plans?: SubscriptionPlanRecord[] }) 
                 <div className="mt-8">
                   <Link
                     href={tier.ctaHref}
+                    prefetch={false}
                     className={buttonVariants({
                       variant: tier.highlighted ? "primary" : "outline",
                       size: "lg",

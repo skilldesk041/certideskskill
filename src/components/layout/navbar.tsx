@@ -10,6 +10,8 @@ import { IconButton } from "@/components/ui/icon-button";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Logo } from "./logo";
 
+const HIGH_PRIORITY_NAV_HREFS = new Set(["/features", "/pricing"]);
+
 export function Navbar() {
   const { isOpen, toggle, close } = useMobileMenu();
 
@@ -28,6 +30,7 @@ export function Navbar() {
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch={HIGH_PRIORITY_NAV_HREFS.has(item.href) ? null : false}
                   className="text-muted hover:text-foreground text-sm font-medium transition-colors duration-150"
                 >
                   {item.label}
@@ -39,12 +42,14 @@ export function Navbar() {
               <ThemeToggle />
               <Link
                 href="/login"
+                prefetch={false}
                 className={buttonVariants({ variant: "ghost", size: "sm" })}
               >
                 Sign In
               </Link>
               <Link
                 href="/register"
+                prefetch={false}
                 className={buttonVariants({ variant: "primary", size: "sm" })}
               >
                 Get Started
@@ -103,6 +108,7 @@ export function Navbar() {
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch={false}
                   onClick={close}
                   className="text-foreground hover:bg-surface rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors"
                 >
@@ -114,6 +120,7 @@ export function Navbar() {
             <div className="border-border mt-4 flex flex-col gap-2.5 border-t pt-4">
               <Link
                 href="/login"
+                prefetch={false}
                 onClick={close}
                 className={buttonVariants({
                   variant: "outline",
@@ -125,6 +132,7 @@ export function Navbar() {
               </Link>
               <Link
                 href="/register"
+                prefetch={false}
                 onClick={close}
                 className={buttonVariants({
                   variant: "primary",

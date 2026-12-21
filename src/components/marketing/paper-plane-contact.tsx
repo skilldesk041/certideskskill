@@ -567,12 +567,12 @@ function drawLetter(
   c.lineTo(cx - k * 0.1, cy + k * 0.7);
   c.closePath();
   c.fill();
-  c.font = `600 ${sw * 0.13}px Geist, ui-sans-serif, sans-serif`;
+  c.font = `600 ${sw * 0.13}px system-ui, -apple-system, ui-sans-serif, sans-serif`;
   c.textAlign = "center";
   c.fillText("AIR MAIL", cx, sy + sh * 0.88);
   c.textAlign = "left";
   c.fillStyle = "rgba(30,30,40,.45)";
-  c.font = `500 ${Math.max(10, W * 0.026)}px "Geist Mono", ui-monospace, monospace`;
+  c.font = `500 ${Math.max(10, W * 0.026)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
   c.fillText(`TO · ${to.toUpperCase()}`, pad, pad * 1.1);
   c.fillText(
     new Date()
@@ -582,17 +582,17 @@ function drawLetter(
     pad * 1.1 + W * 0.04
   );
   c.fillStyle = "#1d2433";
-  c.font = `600 ${W * 0.07}px Caveat, "Segoe Print", cursive`;
+  c.font = `600 ${W * 0.07}px "Segoe Print", "Bradley Hand", cursive`;
   c.fillText(`Dear ${to},`, pad, H * 0.3 - 8);
-  c.font = `500 ${W * 0.058}px Caveat, "Segoe Print", cursive`;
+  c.font = `500 ${W * 0.058}px "Segoe Print", "Bradley Hand", cursive`;
   const lines = wrap(c, d.message || "…", W - pad * 2);
   lines
     .slice(0, Math.floor((H * 0.5) / 30))
     .forEach((l, i) => c.fillText(l, pad, H * 0.3 + 30 * (i + 1) - 8));
-  c.font = `600 ${W * 0.062}px Caveat, "Segoe Print", cursive`;
+  c.font = `600 ${W * 0.062}px "Segoe Print", "Bradley Hand", cursive`;
   c.textAlign = "right";
   c.fillText(`— ${d.name || "a friend"}`, W - pad, H - pad * 1.25);
-  c.font = `500 ${Math.max(10, W * 0.026)}px "Geist Mono", ui-monospace, monospace`;
+  c.font = `500 ${Math.max(10, W * 0.026)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
   c.fillStyle = "rgba(30,30,40,.45)";
   c.fillText(d.email, W - pad, H - pad * 0.7);
 }
@@ -862,13 +862,6 @@ export function PaperPlane({
       setPhase("sent");
       return;
     }
-    try {
-      await (document as Document & { fonts?: FontFaceSet }).fonts?.load(
-        '600 30px "Caveat"'
-      );
-    } catch {
-      // ignore font load errors
-    }
     const rect = card.getBoundingClientRect();
     const tex = document.createElement("canvas");
     drawLetter(
@@ -890,19 +883,18 @@ export function PaperPlane({
   };
 
   const css = `
-@import url('https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap');
-.${sc2}{--ac:${accent};font-family:Geist,ui-sans-serif,system-ui,sans-serif;container-type:inline-size}
+.${sc2}{--ac:${accent};font-family:var(--font-inter),ui-sans-serif,system-ui,sans-serif;container-type:inline-size}
 .${sc2} .pp-slot{position:relative;width:100%;max-width:440px;margin:0 auto;aspect-ratio:440/560}
 .${sc2} .pp-paper{position:absolute;inset:0;display:flex;flex-direction:column;padding:9% 9% 7%;background:#fbf9f4;color:#1d2433;border-radius:4px;box-shadow:0 1px 0 rgba(0,0,0,.04),0 24px 50px -28px rgba(40,30,10,.45),0 2px 6px rgba(40,30,10,.08);
   background-image:repeating-linear-gradient(transparent 0 29px,rgba(60,90,160,.13) 29px 30px);background-position:0 calc(30% - 9px);background-size:100% 100%}
 .${sc2} .pp-paper[data-hide]{visibility:hidden}
 .${sc2} .pp-paper[data-shake]{animation:${sc2}sh .45s cubic-bezier(.3,1.6,.5,1)}
 @keyframes ${sc2}sh{20%{transform:translateX(-8px) rotate(-.6deg)}50%{transform:translateX(7px) rotate(.5deg)}80%{transform:translateX(-3px)}}
-.${sc2} .pp-meta{font-family:"Geist Mono",ui-monospace,monospace;font-size:clamp(9px,2.6cqw,11.5px);letter-spacing:.06em;color:rgba(30,30,40,.45);line-height:1.6}
+.${sc2} .pp-meta{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:clamp(9px,2.6cqw,11.5px);letter-spacing:.06em;color:rgba(30,30,40,.45);line-height:1.6}
 .${sc2} .pp-stamp{position:absolute;right:9%;top:6.5%;width:16%;aspect-ratio:1/1.2;background:var(--ac);outline:3px solid #fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6%;color:#fff;font-size:clamp(7px,2cqw,9px);font-weight:600;letter-spacing:.06em;box-shadow:0 2px 6px rgba(0,0,0,.12);transform:rotate(3deg)}
 .${sc2} .pp-stamp svg{width:46%}
-.${sc2} .pp-dear{margin-top:auto;margin-bottom:0;font-family:Caveat,"Segoe Print",cursive;font-weight:600;font-size:clamp(24px,7cqw,31px);line-height:30px}
-.${sc2} .pp-msg{all:unset;display:block;width:100%;flex:1;min-height:0;margin-top:0;font-family:Caveat,"Segoe Print",cursive;font-weight:500;font-size:clamp(20px,5.8cqw,25.5px);line-height:30px;color:#1d2433;resize:none;white-space:pre-wrap;overflow:auto}
+.${sc2} .pp-dear{margin-top:auto;margin-bottom:0;font-family:"Segoe Print","Bradley Hand","Chalkboard SE",cursive;font-weight:600;font-size:clamp(24px,7cqw,31px);line-height:30px}
+.${sc2} .pp-msg{all:unset;display:block;width:100%;flex:1;min-height:0;margin-top:0;font-family:"Segoe Print","Bradley Hand","Chalkboard SE",cursive;font-weight:500;font-size:clamp(20px,5.8cqw,25.5px);line-height:30px;color:#1d2433;resize:none;white-space:pre-wrap;overflow:auto}
 .${sc2} .pp-msg::placeholder{color:rgba(29,36,51,.32)}
 .${sc2} .pp-row{display:flex;gap:10px;margin-top:10px}
 .${sc2} .pp-in{all:unset;box-sizing:border-box;flex:1;min-width:0;height:36px;border-bottom:1.5px dashed rgba(29,36,51,.22);font-size:14px;color:#1d2433;padding:0 2px;transition:border-color .2s}
@@ -919,7 +911,7 @@ export function PaperPlane({
 .${sc2} .pp-sent{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:10%;border-radius:22px;background:color-mix(in oklab,var(--ac),#fff 92%);color:#1d2433;box-shadow:inset 0 0 0 1.5px color-mix(in oklab,var(--ac),transparent 75%);animation:${sc2}in .7s cubic-bezier(.2,.9,.2,1) both}
 .dark .${sc2} .pp-sent,.${sc2}.dark .pp-sent{background:color-mix(in oklab,var(--ac),#111 88%);color:#f4f1ea}
 @keyframes ${sc2}in{from{opacity:0;transform:scale(.94) translateY(10px)}}
-.${sc2} .pp-sent h3{margin:0;font-family:Caveat,cursive;font-weight:600;font-size:clamp(30px,9cqw,42px);line-height:1}
+.${sc2} .pp-sent h3{margin:0;font-family:"Segoe Print","Bradley Hand","Chalkboard SE",cursive;font-weight:600;font-size:clamp(30px,9cqw,42px);line-height:1}
 .${sc2} .pp-sent p{margin:0;font-size:14px;line-height:1.5;opacity:.7;max-width:30ch}
 .${sc2} .pp-dots{display:flex;gap:6px}
 .${sc2} .pp-dots i{width:6px;height:6px;border-radius:50%;background:var(--ac);opacity:.25;animation:${sc2}dot 1.4s ease-in-out infinite}

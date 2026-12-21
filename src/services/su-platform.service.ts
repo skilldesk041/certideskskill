@@ -1,4 +1,5 @@
 import "server-only";
+import { revalidateTag, unstable_cache } from "next/cache";
 import type { CollectionReference } from "firebase-admin/firestore";
 import { getAdminAuth, getAdminFirestore } from "@/lib/firebase/admin";
 import {
@@ -368,20 +369,30 @@ export async function listSubscriptionPlans(actor: SessionUser) {
 
 /**
  * Public read-only loader for active Super Admin subscription plans.
- * Safely returns [] if Firestore is unconfigured or has no active plans.
+ * Cached across requests with tag-based invalidation to avoid unnecessary
+ * Firestore reads on public marketing pages. Safely returns [] if Firestore
+ * is unconfigured or has no active plans.
  */
+const fetchPublicSubscriptionPlansCached = unstable_cache(
+  async (): Promise<SubscriptionPlanRecord[]> => {
+    try {
+      const col = getAdminFirestore().collection(
+        "subscription_plans"
+      ) as CollectionReference<SubscriptionPlanRecord>;
+      const snap = await col.where("active", "==", true).get();
+      return snap.docs
+        .map((d) => d.data())
+        .sort((a, b) => a.monthlyDisplayRupees - b.monthlyDisplayRupees);
+    } catch {
+      return [];
+    }
+  },
+  ["public-subscription-plans"],
+  { revalidate: 3600, tags: ["public-subscription-plans"] }
+);
+
 export async function listPublicSubscriptionPlans(): Promise<SubscriptionPlanRecord[]> {
-  try {
-    const col = getAdminFirestore().collection(
-      "subscription_plans"
-    ) as CollectionReference<SubscriptionPlanRecord>;
-    const snap = await col.where("active", "==", true).get();
-    return snap.docs
-      .map((d) => d.data())
-      .sort((a, b) => a.monthlyDisplayRupees - b.monthlyDisplayRupees);
-  } catch {
-    return [];
-  }
+  return fetchPublicSubscriptionPlansCached();
 }
 
 export async function createSubscriptionPlan(
@@ -401,6 +412,7 @@ export async function createSubscriptionPlan(
     updatedAt: now,
   };
   await col.doc(id).set(record);
+  revalidateTag("public-subscription-plans", "max");
   return record;
 }
 
@@ -428,6 +440,7 @@ export async function createGlobalCertificateTemplate(
     updatedAt: new Date().toISOString(),
   };
   await col.doc(id).set(record);
+  revalidateTag("public-subscription-plans", "max");
   return record;
 }
 
@@ -464,6 +477,7 @@ export async function createPlatformAnnouncement(
     createdAt: new Date().toISOString(),
   };
   await col.doc(id).set(record);
+  revalidateTag("public-subscription-plans", "max");
   return record;
 }
 

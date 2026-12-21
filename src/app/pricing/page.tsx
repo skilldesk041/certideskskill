@@ -12,7 +12,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { PricingSection } from "@/components/marketing/pricing-section";
 import { listPublicSubscriptionPlans } from "@/services/su-platform.service";
 
-export const revalidate = 60;
+export const revalidate = 3600;
 
 export const metadata: Metadata = buildPublicMetadata({
   title: "Pricing & Prepaid Wallet",
@@ -69,6 +69,7 @@ export default async function PricingPage() {
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Link
               href="/register"
+              prefetch={false}
               className={buttonVariants({ variant: "primary", size: "md" })}
             >
               Register Institute Free
@@ -76,6 +77,7 @@ export default async function PricingPage() {
             </Link>
             <Link
               href="/features/wallet"
+              prefetch={false}
               className={buttonVariants({ variant: "outline", size: "md" })}
             >
               How the Prepaid Wallet Works

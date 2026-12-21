@@ -22,6 +22,7 @@ export function FinalCtaSection() {
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
             <Link
               href="/get-started"
+              prefetch={false}
               className={buttonVariants({ variant: "primary", size: "lg" })}
             >
               Request Workspace Setup
@@ -29,6 +30,7 @@ export function FinalCtaSection() {
             </Link>
             <Link
               href="/contact"
+              prefetch={false}
               className={buttonVariants({
                 variant: "outline",
                 size: "lg",
