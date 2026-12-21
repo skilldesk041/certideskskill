@@ -1,7 +1,17 @@
 import type { StaffPermission, UserRole } from "./auth";
 
 export type InstituteStatus = "active" | "suspended";
-export type StudentStatus = "active" | "disabled" | "deleted";
+export type StudentStatus =
+  | "active"
+  | "on_leave"
+  | "dropped"
+  | "completed"
+  | "suspended"
+  | "inactive"
+  | "cancelled"
+  | "disabled"
+  | "deleted";
+export type StudentType = "regular" | "private" | "online" | "hybrid";
 export type OnboardingStatus = "registered" | "verified" | "wallet_skipped" | "completed";
 export type SpendOrderPolicy = "bonus_first" | "paid_first";
 
@@ -99,6 +109,25 @@ export interface StudentRecord {
   courseName: string;
   batchName: string;
   status: StudentStatus;
+  studentType?: StudentType;
+  tags?: string[];
+  leaveStartDate?: string | null;
+  expectedReturnDate?: string | null;
+  leaveFeePolicy?: "pause" | "continue" | null;
+  completionDate?: string | null;
+  feeFrozen?: boolean;
+  feeFrozenAt?: string | null;
+  feeFrozenReason?: string | null;
+  feePaused?: boolean;
+  feePausedAt?: string | null;
+  seatRetained?: boolean;
+  portalAccessEnabled?: boolean;
+  statusReason?: string | null;
+  statusRemarks?: string | null;
+  statusEffectiveDate?: string | null;
+  archivedAt?: string | null;
+  archivedBy?: string | null;
+  archiveReason?: string | null;
   mustChangePassword: boolean;
   welcomeOnboardingCompleted?: boolean;
   welcomeOnboardingCompletedAt?: string;

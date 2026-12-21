@@ -25,10 +25,15 @@ import { AuthError, getInstitutePortalSessionUser } from "@/lib/security/session
 import { resolveAuthorizedInstitute } from "@/lib/security/tenant";
 import { hasStaffPermission } from "@/lib/security/permissions";
 import {
-  getInstituteStudentInsights,
   listStudentStatusHistory,
   listStudentProfileNotes,
+  getInstituteStudentInsights,
 } from "@/services/student.service";
+import {
+  checkStudentCertificateEligibilitySummary,
+  listStudentDocuments,
+  listStudentEnrollmentHistory,
+} from "@/services/student-lifecycle.service";
 import { listBatches, listCourses } from "@/services/academic.service";
 import { Badge, StatusChip } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -36,8 +41,17 @@ import { buttonVariants } from "@/components/ui/button";
 import { StudentDetailClient } from "@/features/students/components/student-detail-client";
 import { PrintStudentProfile } from "@/features/students/components/print-student-profile";
 import { StudentProfileNoteForm } from "@/features/students/components/student-profile-note-form";
+import { StudentLifecycleActions } from "@/features/students/components/student-lifecycle-actions";
+import { StudentDocumentsPanel } from "@/features/students/components/student-documents-panel";
+import { StudentNoteStatusToggle } from "@/features/students/components/student-note-status-toggle";
 import { saveProfileNote } from "./note-action";
 import { computeCourseCountdown } from "@/lib/utils/course-countdown";
+import {
+  computeAcademicProgress,
+  formatBatchLabel,
+  isFollowUpOverdue,
+  STUDENT_STATUS_META,
+} from "@/lib/students/lifecycle";
 
 export const metadata: Metadata = {
   title: "Student Profile",
@@ -140,15 +154,36 @@ export default async function InstituteStudentProfilePage({
     ...(canEdit ? [{ key: "manage", title: "Manage & login", icon: QrCode }] : []),
   ];
   const tab = tabs.find((entry) => entry.key === query.tab)?.key ?? "overview";
-  const [courses, batches, statusHistory, notes] = await Promise.all([
+  const [
+    courses,
+    batches,
+    statusHistory,
+    notes,
+    enrollmentHistory,
+    documents,
+    eligibility,
+  ] = await Promise.all([
     tab === "manage" && allowed("courses:read") ? listCourses(user) : Promise.resolve([]),
     allowed("batches:read") && student.batchId ? listBatches(user) : Promise.resolve([]),
     tab === "activity" ? listStudentStatusHistory(user, student.id) : Promise.resolve([]),
     tab === "notes" || tab === "overview"
       ? listStudentProfileNotes(user, student)
       : Promise.resolve([]),
+    tab === "activity"
+      ? listStudentEnrollmentHistory(user, student.id)
+      : Promise.resolve([]),
+    tab === "manage" ? listStudentDocuments(user, student.id) : Promise.resolve([]),
+    tab === "certificates"
+      ? checkStudentCertificateEligibilitySummary(user, student.id)
+      : Promise.resolve(null),
   ]);
   const batch = batches.find((item) => item.id === student.batchId);
+  const batchDisplay = formatBatchLabel(student.batchName, batch?.timing);
+  const academicProgress = computeAcademicProgress(
+    student.status,
+    marksheets,
+    certificates
+  );
   const countdown = computeCourseCountdown(student);
   const duration =
     countdown.startDate && countdown.endDate
@@ -178,9 +213,18 @@ export default async function InstituteStudentProfilePage({
       id: "status-" + index,
       label:
         "Status changed to " +
-        String(entry.newStatus ?? "updated") +
+        String(entry.newStatus ?? "updated").replace(/_/g, " ") +
         (entry.reason ? " · " + String(entry.reason) : ""),
       at: String(entry.changedAt ?? ""),
+    })),
+    ...enrollmentHistory.map((entry) => ({
+      id: "enroll-" + entry.id,
+      label:
+        entry.type.replace(/_/g, " ") +
+        (entry.newCourseName ? " · " + entry.newCourseName : "") +
+        (entry.newBatchName ? " (" + entry.newBatchName + ")" : "") +
+        (entry.reason ? " · " + entry.reason : ""),
+      at: entry.createdAt,
     })),
     {
       id: "admission",
@@ -257,19 +301,26 @@ export default async function InstituteStudentProfilePage({
             </h2>
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="outline">{student.studentCode}</Badge>
-              <StatusChip status={student.status} />
+              <StatusChip
+                status={student.status}
+                label={STUDENT_STATUS_META[student.status]?.label ?? student.status}
+              />
+              <Badge variant="primary" className="capitalize">
+                {student.studentType ?? "regular"}
+              </Badge>
+              {student.feeFrozen && <Badge variant="warning">Fees Frozen</Badge>}
+              {(student.tags ?? []).map((tag) => (
+                <Badge key={tag} variant="default">
+                  {tag}
+                </Badge>
+              ))}
             </div>
             <div className="text-muted flex flex-wrap gap-x-4 gap-y-2 text-sm">
               <span className="inline-flex items-center gap-1.5">
                 <GraduationCap className="size-4" aria-hidden />
                 {student.courseName || "Course unassigned"}
               </span>
-              {student.batchName && (
-                <span>
-                  {student.batchName}
-                  {batch?.timing ? " · " + batch.timing : ""}
-                </span>
-              )}
+              {batchDisplay && <span>{batchDisplay}</span>}
             </div>
             <div className="text-muted flex flex-wrap gap-x-4 gap-y-2 text-xs">
               <span className="inline-flex items-center gap-1.5">
@@ -312,6 +363,19 @@ export default async function InstituteStudentProfilePage({
               <QrCode className="size-4" aria-hidden /> Login & QR
             </Link>
           )}
+          <StudentLifecycleActions
+            mode="header"
+            student={student}
+            instituteName={institute.name}
+            pendingFeePaise={feePlan?.pendingPaise ?? 0}
+            collectUrl={collectUrl}
+            whatsappUrl={whatsapp}
+            canEdit={canEdit}
+            canCollectFee={canCollect}
+            canFeesRead={canFees}
+            canCommunicate={allowed("communication:send")}
+            canIssueCert={allowed("certificates:issue")}
+          />
           <PrintStudentProfile />
         </div>
       </header>
@@ -414,32 +478,60 @@ export default async function InstituteStudentProfilePage({
           </Panel>
           <div className="space-y-4">
             <Panel title="Course progress" icon={GraduationCap}>
-              {progress === null ? (
-                <p className="text-muted text-sm">
-                  Course start or end date is unavailable.
-                </p>
-              ) : (
-                <>
-                  <div className="mb-2 flex justify-between gap-2 text-sm">
-                    <span>Elapsed course duration</span>
-                    <strong className="text-primary">{progress}%</strong>
+              <div className="space-y-4">
+                <div>
+                  {progress === null ? (
+                    <p className="text-muted text-sm">
+                      Course start or end date is unavailable.
+                    </p>
+                  ) : (
+                    <>
+                      <div className="mb-1.5 flex justify-between gap-2 text-sm">
+                        <span>Elapsed course duration</span>
+                        <strong className="text-primary">{progress}%</strong>
+                      </div>
+                      <progress
+                        aria-label="Elapsed course duration"
+                        value={progress}
+                        max={100}
+                        className="accent-primary h-2.5 w-full"
+                      />
+                      <p className="text-muted mt-1.5 text-xs">
+                        {countdown.isCompleted
+                          ? "Scheduled course end passed"
+                          : countdown.days > 0
+                            ? countdown.days + " days remaining"
+                            : "Less than a day remaining"}{" "}
+                        · {date(countdown.endDate)}
+                      </p>
+                    </>
+                  )}
+                </div>
+                <div className="border-border border-t pt-3">
+                  <div className="mb-1.5 flex justify-between gap-2 text-sm">
+                    <span>Academic progress</span>
+                    <strong className="text-success">
+                      {academicProgress.percentage !== null
+                        ? academicProgress.percentage + "%"
+                        : "—"}
+                    </strong>
                   </div>
-                  <progress
-                    aria-label="Elapsed course duration"
-                    value={progress}
-                    max={100}
-                    className="accent-primary h-3 w-full"
-                  />
-                  <p className="text-muted mt-2 text-xs">
-                    {countdown.isCompleted
-                      ? "Scheduled course end passed"
-                      : countdown.days > 0
-                        ? countdown.days + " days remaining"
-                        : "Less than a day remaining"}{" "}
-                    · {date(countdown.endDate)}
+                  {academicProgress.percentage !== null ? (
+                    <progress
+                      aria-label="Academic progress"
+                      value={academicProgress.percentage}
+                      max={100}
+                      className="h-2.5 w-full accent-emerald-600"
+                    />
+                  ) : null}
+                  <p className="text-muted mt-1.5 text-xs">
+                    <span className="text-foreground font-medium">
+                      {academicProgress.label}
+                    </span>{" "}
+                    · {academicProgress.detail}
                   </p>
-                </>
-              )}
+                </div>
+              </div>
             </Panel>
             {canAttendance && (
               <Panel
@@ -457,9 +549,11 @@ export default async function InstituteStudentProfilePage({
               >
                 {attendanceSummary.totalDays ? (
                   <>
-                    <p className="mb-2 text-sm">
-                      Present {attendanceSummary.presentDays} · Absent{" "}
-                      {attendanceSummary.absentDays} · Leave {attendanceSummary.leaveDays}{" "}
+                    <p className="mb-2 text-xs sm:text-sm">
+                      Classes: <strong>{attendanceSummary.totalDays}</strong> · Present{" "}
+                      <strong>{attendanceSummary.presentDays}</strong> · Absent{" "}
+                      <strong>{attendanceSummary.absentDays}</strong> · Leave{" "}
+                      <strong>{attendanceSummary.leaveDays}</strong> ·{" "}
                       <strong className="text-success">
                         {attendanceSummary.percentage}%
                       </strong>
@@ -491,44 +585,19 @@ export default async function InstituteStudentProfilePage({
               )}
             </Panel>
             <Panel title="Quick actions" icon={ClipboardList}>
-              <div className="grid grid-cols-2 gap-2">
-                {canCollect && (
-                  <Link
-                    prefetch={false}
-                    href={collectUrl}
-                    className={buttonVariants({ size: "sm", variant: "outline" })}
-                  >
-                    Collect fee
-                  </Link>
-                )}
-                {canFees && (
-                  <Link
-                    prefetch={false}
-                    href={base + "?tab=fees"}
-                    className={buttonVariants({ size: "sm", variant: "outline" })}
-                  >
-                    Payment history
-                  </Link>
-                )}
-                {canEdit && (
-                  <Link
-                    prefetch={false}
-                    href={base + "?tab=manage#account-access"}
-                    className={buttonVariants({ size: "sm", variant: "outline" })}
-                  >
-                    Reset login
-                  </Link>
-                )}
-                {allowed("certificates:issue") && (
-                  <Link
-                    prefetch={false}
-                    href={"/institute/certificates" + studentParam}
-                    className={buttonVariants({ size: "sm", variant: "outline" })}
-                  >
-                    Issue certificate
-                  </Link>
-                )}
-              </div>
+              <StudentLifecycleActions
+                mode="panel"
+                student={student}
+                instituteName={institute.name}
+                pendingFeePaise={feePlan?.pendingPaise ?? 0}
+                collectUrl={collectUrl}
+                whatsappUrl={whatsapp}
+                canEdit={canEdit}
+                canCollectFee={canCollect}
+                canFeesRead={canFees}
+                canCommunicate={allowed("communication:send")}
+                canIssueCert={allowed("certificates:issue")}
+              />
             </Panel>
           </div>
           {canExams && (
@@ -760,7 +829,13 @@ export default async function InstituteStudentProfilePage({
             </Badge>
           </CardHeader>
           <CardContent className="space-y-4 text-xs">
-            <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-5">
+              <div className="border-border bg-surface rounded-xl border p-2.5">
+                <p className="text-muted text-[10px]">Total Classes</p>
+                <p className="text-foreground mt-0.5 text-base font-bold tabular-nums">
+                  {attendanceSummary.totalDays}
+                </p>
+              </div>
               <div className="border-border bg-surface rounded-xl border p-2.5">
                 <p className="text-muted text-[10px]">Present</p>
                 <p className="text-success mt-0.5 text-base font-bold tabular-nums">
@@ -777,6 +852,12 @@ export default async function InstituteStudentProfilePage({
                 <p className="text-muted text-[10px]">Leave</p>
                 <p className="text-foreground mt-0.5 text-base font-bold tabular-nums">
                   {attendanceSummary.leaveDays}
+                </p>
+              </div>
+              <div className="border-border bg-surface col-span-2 rounded-xl border p-2.5 sm:col-span-1">
+                <p className="text-muted text-[10px]">Percentage</p>
+                <p className="text-primary mt-0.5 text-base font-bold tabular-nums">
+                  {attendanceSummary.totalDays ? attendanceSummary.percentage + "%" : "—"}
                 </p>
               </div>
             </div>
@@ -859,76 +940,195 @@ export default async function InstituteStudentProfilePage({
         </Panel>
       )}
       {tab === "certificates" && (
-        <Panel
-          title="Issued certificates"
-          icon={Award}
-          action={
-            <Link
-              prefetch={false}
-              href={"/institute/certificates" + studentParam}
-              className="text-primary text-xs font-semibold"
-            >
-              Open registry
-            </Link>
-          }
-        >
-          {certificates.length ? (
-            <ul className="divide-border divide-y">
-              {certificates.map((item) => (
-                <li
-                  key={item.id}
-                  className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
-                >
-                  <div>
-                    <p className="font-semibold">{item.certificateNumber}</p>
-                    <p className="text-muted text-xs">
-                      {item.courseName} · {date(item.issuedAt)}
-                    </p>
-                  </div>
-                  <Link
-                    prefetch={false}
-                    target="_blank"
-                    href={
-                      "/api/institute/certificates/" +
-                      encodeURIComponent(item.id) +
-                      "/pdf"
-                    }
-                    className="text-primary text-xs font-semibold"
-                  >
-                    View PDF
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-muted text-sm">No issued certificate yet.</p>
+        <div className="space-y-4">
+          {eligibility && (
+            <Panel title="Certificate Eligibility Check" icon={CheckCircle2}>
+              <div className="space-y-2 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant={eligibility.eligible ? "success" : "warning"}>
+                    {eligibility.eligible
+                      ? "Eligible (Requires Authorization)"
+                      : "Pending Requirements"}
+                  </Badge>
+                  <span className="text-muted">
+                    Certificates are never auto-issued without admin authorization.
+                  </span>
+                </div>
+                {eligibility.checks.length > 0 && (
+                  <ul className="divide-border divide-y pt-1">
+                    {eligibility.checks.map((chk) => (
+                      <li
+                        key={chk.key}
+                        className="flex flex-wrap items-center justify-between gap-2 py-2"
+                      >
+                        <span className="font-medium">{chk.label}</span>
+                        <span className={chk.passed ? "text-success" : "text-warning"}>
+                          {chk.detail}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </Panel>
           )}
-        </Panel>
+          <Panel
+            title="Issued certificates"
+            icon={Award}
+            action={
+              <Link
+                prefetch={false}
+                href={"/institute/certificates" + studentParam}
+                className="text-primary text-xs font-semibold"
+              >
+                Open registry
+              </Link>
+            }
+          >
+            {certificates.length ? (
+              <ul className="divide-border divide-y">
+                {certificates.map((item) => (
+                  <li
+                    key={item.id}
+                    className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
+                  >
+                    <div>
+                      <p className="font-semibold">{item.certificateNumber}</p>
+                      <p className="text-muted text-xs">
+                        {item.courseName} · {date(item.issuedAt)}
+                      </p>
+                    </div>
+                    <Link
+                      prefetch={false}
+                      target="_blank"
+                      href={
+                        "/api/institute/certificates/" +
+                        encodeURIComponent(item.id) +
+                        "/pdf"
+                      }
+                      className="text-primary text-xs font-semibold"
+                    >
+                      View PDF
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-muted text-sm">No issued certificate yet.</p>
+            )}
+          </Panel>
+        </div>
       )}
       {tab === "activity" && (
-        <Panel title="Student activity" icon={Activity}>
-          {activityList(30)}
-        </Panel>
+        <div className="space-y-4">
+          <Panel title="Student activity" icon={Activity}>
+            {activityList(30)}
+          </Panel>
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <Panel title="Status history" icon={Clock}>
+              {statusHistory.length ? (
+                <ul className="divide-border divide-y text-xs">
+                  {statusHistory.map((entry, idx) => (
+                    <li key={String(entry.id ?? idx)} className="space-y-0.5 py-2.5">
+                      <p className="font-semibold capitalize">
+                        {String(entry.previousStatus ?? "—").replace(/_/g, " ")} →{" "}
+                        {String(entry.newStatus ?? "—").replace(/_/g, " ")}
+                      </p>
+                      <p className="text-muted">
+                        Effective {date(String(entry.effectiveDate ?? ""))} ·{" "}
+                        {String(entry.reason ?? "No reason")}
+                      </p>
+                      <p className="text-muted text-[11px]">
+                        By {String(entry.changedByName ?? "Admin")} ·{" "}
+                        {date(String(entry.changedAt ?? ""))}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-muted text-xs">No status changes recorded yet.</p>
+              )}
+            </Panel>
+            <Panel title="Enrollment history" icon={GraduationCap}>
+              {enrollmentHistory.length ? (
+                <ul className="divide-border divide-y text-xs">
+                  {enrollmentHistory.map((entry) => (
+                    <li key={entry.id} className="space-y-0.5 py-2.5">
+                      <p className="font-semibold capitalize">
+                        {entry.type.replace(/_/g, " ")}
+                      </p>
+                      <p className="text-muted">
+                        {entry.previousCourseName || "—"} → {entry.newCourseName || "—"}
+                        {entry.newBatchName ? ` (${entry.newBatchName})` : ""}
+                      </p>
+                      <p className="text-muted text-[11px]">
+                        Effective {date(entry.effectiveDate)} · {entry.reason}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-muted text-xs">
+                  No batch/course transfers or re-enrollments recorded yet.
+                </p>
+              )}
+            </Panel>
+          </div>
+        </div>
       )}
       {tab === "notes" && (
         <div className="grid items-start gap-4 lg:grid-cols-2">
           {canEdit && (
-            <Panel title="Add note" icon={Edit3}>
+            <Panel title="Add note / schedule follow-up" icon={Edit3}>
               <StudentProfileNoteForm action={saveProfileNote.bind(null, student.id)} />
             </Panel>
           )}
           <Panel title="Recent notes & follow-ups" icon={ClipboardList}>
             {notes.length ? (
               <ul className="divide-border divide-y">
-                {notes.map((note) => (
-                  <li key={note.id} className="py-3">
-                    <p className="text-sm break-words whitespace-pre-wrap">{note.text}</p>
-                    <p className="text-muted mt-1 text-xs">
-                      Added {date(note.createdAt)}
-                      {note.followUpDate ? " · Follow-up " + date(note.followUpDate) : ""}
-                    </p>
-                  </li>
-                ))}
+                {notes.map((note) => {
+                  const overdue = isFollowUpOverdue(note.followUpDate, note.status);
+                  return (
+                    <li key={note.id} className="space-y-1.5 py-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge
+                            variant={
+                              note.priority === "urgent"
+                                ? "danger"
+                                : note.priority === "high"
+                                  ? "warning"
+                                  : "outline"
+                            }
+                            className="capitalize"
+                          >
+                            {note.priority}
+                          </Badge>
+                          {overdue && <Badge variant="danger">Overdue</Badge>}
+                        </div>
+                        {canEdit && (
+                          <StudentNoteStatusToggle
+                            studentId={student.id}
+                            noteId={note.id}
+                            status={note.status}
+                          />
+                        )}
+                      </div>
+                      <p className="text-sm break-words whitespace-pre-wrap">
+                        {note.text}
+                      </p>
+                      <p className="text-muted text-xs">
+                        Added {date(note.createdAt)}
+                        {note.followUpDate
+                          ? " · Follow-up " + date(note.followUpDate)
+                          : ""}
+                        {note.assignedStaffName
+                          ? " · Assigned to " + note.assignedStaffName
+                          : ""}
+                      </p>
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
               <p className="text-muted text-sm">No notes recorded yet.</p>
@@ -937,19 +1137,26 @@ export default async function InstituteStudentProfilePage({
         </div>
       )}
       {tab === "manage" && (
-        <StudentDetailClient
-          initialStudent={student}
-          profileUpdateFeePaise={institute.pricing.profileUpdateFeePaise}
-          chargeForStudentEditing={
-            institute.pricing.chargeForStudentEditing ??
-            institute.pricing.profileUpdateFeePaise > 0
-          }
-          courses={courses}
-          batches={batches}
-          instituteName={institute.name}
-          pendingFeePaise={feePlan?.pendingPaise ?? 0}
-          whatsappNumber={institute.phone}
-        />
+        <div className="space-y-4">
+          <StudentDetailClient
+            initialStudent={student}
+            profileUpdateFeePaise={institute.pricing.profileUpdateFeePaise}
+            chargeForStudentEditing={
+              institute.pricing.chargeForStudentEditing ??
+              institute.pricing.profileUpdateFeePaise > 0
+            }
+            courses={courses}
+            batches={batches}
+            instituteName={institute.name}
+            pendingFeePaise={feePlan?.pendingPaise ?? 0}
+            whatsappNumber={institute.phone}
+          />
+          <StudentDocumentsPanel
+            studentId={student.id}
+            initialDocuments={documents}
+            canEdit={canEdit}
+          />
+        </div>
       )}
     </div>
   );
