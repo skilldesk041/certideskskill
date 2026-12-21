@@ -1068,27 +1068,52 @@ export async function getInstituteStudentInsights(actor: SessionUser, studentId:
   const student = await getInstituteStudentById(actor, studentId);
   const db = getAdminFirestore();
 
-  const [plansSnap, paymentsSnap, attendanceSnap] = await Promise.all([
-    db.collection("student_fee_plans").where("studentId", "==", student.id).get(),
-    db.collection("fee_payments").where("studentId", "==", student.id).get(),
-    db.collection("attendance_records").where("studentId", "==", student.id).get(),
+  const scoped = (collection: string) =>
+    db
+      .collection(collection)
+      .where("studentId", "==", student.id)
+      .where("instituteId", "==", student.instituteId)
+      .get();
+  const fees = hasStaffPermission(actor, "fees:read");
+  const exams = hasStaffPermission(actor, "exams:read");
+  const [
+    plansSnap,
+    paymentsSnap,
+    refundsSnap,
+    attendanceSnap,
+    marksheetsSnap,
+    certificatesSnap,
+  ] = await Promise.all([
+    fees ? scoped("student_fee_plans") : null,
+    fees ? scoped("fee_payments") : null,
+    fees ? scoped("fee_refunds") : null,
+    hasStaffPermission(actor, "attendance:read") ? scoped("attendance_records") : null,
+    exams ? scoped("marksheets") : null,
+    hasStaffPermission(actor, "certificates:read") ? scoped("certificates") : null,
   ]);
 
-  const feePlan =
-    plansSnap.docs
-      .map((d) => d.data() as import("@/types/academic").StudentFeePlanRecord)
-      .find((p) => p.instituteId === student.instituteId) ?? null;
-
   const { computeMonthlyDueBreakdown } = await import("@/lib/finance/monthly-dues");
+  const { isPostedFeePayment, reconcileFeePlansWithPayments } =
+    await import("@/lib/utils/fee-reconciliation");
+  const payments = (paymentsSnap?.docs ?? []).map(
+    (d) => d.data() as import("@/types/academic").FeePaymentRecord
+  );
+  const { reconciledPlans } = reconcileFeePlansWithPayments(
+    (plansSnap?.docs ?? []).map(
+      (d) => d.data() as import("@/types/academic").StudentFeePlanRecord
+    ),
+    payments,
+    (refundsSnap?.docs ?? []).map((d) => d.data())
+  );
+  const feePlan = reconciledPlans[0] ?? null;
   const feeBreakdown = feePlan ? computeMonthlyDueBreakdown(feePlan) : null;
 
-  const recentPayments = paymentsSnap.docs
-    .map((d) => d.data() as import("@/types/academic").FeePaymentRecord)
-    .filter((p) => p.instituteId === student.instituteId)
+  const recentPayments = payments
+    .filter(isPostedFeePayment)
     .sort((a, b) => (b.paidAt || b.createdAt).localeCompare(a.paidAt || a.createdAt))
     .slice(0, 10);
 
-  const attendanceRecords = attendanceSnap.docs
+  const attendanceRecords = (attendanceSnap?.docs ?? [])
     .map((d) => d.data() as import("@/types/academic").AttendanceRecord)
     .filter((a) => a.instituteId === student.instituteId)
     .sort((a, b) => b.date.localeCompare(a.date));
@@ -1101,6 +1126,7 @@ export async function getInstituteStudentInsights(actor: SessionUser, studentId:
     totalDays > 0 ? Number(((presentDays / totalDays) * 100).toFixed(1)) : 0;
 
   return {
+    student,
     feePlan,
     feeBreakdown,
     recentPayments,
@@ -1112,5 +1138,90 @@ export async function getInstituteStudentInsights(actor: SessionUser, studentId:
       percentage,
     },
     recentAttendance: attendanceRecords.slice(0, 15),
+    marksheets: (marksheetsSnap?.docs ?? [])
+      .map(
+        (doc) =>
+          ({
+            ...doc.data(),
+            id: doc.id,
+          }) as import("@/types/academic").StudentMarksheetRecord
+      )
+      .filter((record) => record.published && !record.revoked)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, 10),
+    certificates: (certificatesSnap?.docs ?? [])
+      .map(
+        (doc) =>
+          ({ ...doc.data(), id: doc.id }) as import("@/types/academic").CertificateRecord
+      )
+      .filter((record) => record.status === "issued")
+      .sort((a, b) => b.issuedAt.localeCompare(a.issuedAt))
+      .slice(0, 10),
   };
+}
+
+export async function listStudentProfileNotes(
+  actor: SessionUser,
+  student: StudentRecord
+) {
+  const authorized = await getInstituteStudentById(actor, student.id);
+  const snapshot = await studentsCollection()
+    .doc(authorized.id)
+    .collection("profile_notes")
+    .orderBy("createdAt", "desc")
+    .limit(20)
+    .get();
+  return snapshot.docs.flatMap((doc) => {
+    const note = doc.data();
+    return note.instituteId === authorized.instituteId
+      ? [
+          {
+            id: doc.id,
+            text: String(note.text ?? ""),
+            createdAt: String(note.createdAt ?? ""),
+            followUpDate:
+              typeof note.followUpDate === "string" ? note.followUpDate : null,
+          },
+        ]
+      : [];
+  });
+}
+
+export async function addStudentProfileNote(
+  actor: SessionUser,
+  id: string,
+  text: string,
+  followUpDate: string | null
+) {
+  if (!hasStaffPermission(actor, "students:write"))
+    throw new AuthError(403, "FORBIDDEN", "Missing students:write permission.");
+  const student = await getInstituteStudentById(actor, id);
+  const ref = studentsCollection().doc(student.id).collection("profile_notes").doc();
+  await getAdminFirestore().runTransaction(async (tx) => {
+    const current = (await tx.get(studentsCollection().doc(student.id))).data();
+    if (
+      !current ||
+      current.instituteId !== student.instituteId ||
+      current.status === "deleted"
+    )
+      throw new AuthError(404, "STUDENT_NOT_FOUND", "Student not found.");
+    tx.create(ref, {
+      text,
+      followUpDate,
+      instituteId: student.instituteId,
+      createdAt: new Date().toISOString(),
+      actorUid: actor.uid,
+    });
+    await recordAuditLog(
+      {
+        action: "INSTITUTE_UPDATED",
+        actorUid: actor.uid,
+        actorRole: actor.role,
+        instituteId: student.instituteId,
+        targetId: student.id,
+        metadata: { studentProfileNoteId: ref.id },
+      },
+      tx
+    );
+  });
 }
