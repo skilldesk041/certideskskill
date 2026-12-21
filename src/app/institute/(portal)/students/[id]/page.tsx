@@ -44,6 +44,7 @@ import { StudentProfileNoteForm } from "@/features/students/components/student-p
 import { StudentLifecycleActions } from "@/features/students/components/student-lifecycle-actions";
 import { StudentDocumentsPanel } from "@/features/students/components/student-documents-panel";
 import { StudentNoteStatusToggle } from "@/features/students/components/student-note-status-toggle";
+import { StudentHeaderQr } from "@/features/students/components/student-header-qr";
 import { saveProfileNote } from "./note-action";
 import { computeCourseCountdown } from "@/lib/utils/course-countdown";
 import {
@@ -334,49 +335,54 @@ export default async function InstituteStudentProfilePage({
             </div>
           </div>
         </div>
-        <div className="flex shrink-0 flex-wrap gap-2 lg:max-w-60 lg:justify-end print:hidden">
-          {canCollect && (
-            <Link
-              prefetch={false}
-              href={collectUrl}
-              className={buttonVariants({ size: "sm" })}
-            >
-              <Wallet className="size-4" aria-hidden /> Collect fee
-            </Link>
-          )}
-          {allowed("communication:send") && whatsapp && (
-            <a
-              href={whatsapp}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={buttonVariants({ size: "sm", variant: "outline" })}
-            >
-              <MessageCircle className="size-4" aria-hidden /> WhatsApp
-            </a>
-          )}
+        <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-start lg:justify-end">
           {canEdit && (
-            <Link
-              prefetch={false}
-              href={base + "?tab=manage"}
-              className={buttonVariants({ size: "sm", variant: "outline" })}
-            >
-              <QrCode className="size-4" aria-hidden /> Login & QR
-            </Link>
+            <StudentHeaderQr studentId={student.id} studentCode={student.studentCode} />
           )}
-          <StudentLifecycleActions
-            mode="header"
-            student={student}
-            instituteName={institute.name}
-            pendingFeePaise={feePlan?.pendingPaise ?? 0}
-            collectUrl={collectUrl}
-            whatsappUrl={whatsapp}
-            canEdit={canEdit}
-            canCollectFee={canCollect}
-            canFeesRead={canFees}
-            canCommunicate={allowed("communication:send")}
-            canIssueCert={allowed("certificates:issue")}
-          />
-          <PrintStudentProfile />
+          <div className="flex shrink-0 flex-wrap gap-2 lg:max-w-60 lg:justify-end print:hidden">
+            {canCollect && (
+              <Link
+                prefetch={false}
+                href={collectUrl}
+                className={buttonVariants({ size: "sm" })}
+              >
+                <Wallet className="size-4" aria-hidden /> Collect fee
+              </Link>
+            )}
+            {allowed("communication:send") && whatsapp && (
+              <a
+                href={whatsapp}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={buttonVariants({ size: "sm", variant: "outline" })}
+              >
+                <MessageCircle className="size-4" aria-hidden /> WhatsApp
+              </a>
+            )}
+            {canEdit && (
+              <Link
+                prefetch={false}
+                href={base + "?tab=manage"}
+                className={buttonVariants({ size: "sm", variant: "outline" })}
+              >
+                <QrCode className="size-4" aria-hidden /> Login & QR
+              </Link>
+            )}
+            <StudentLifecycleActions
+              mode="header"
+              student={student}
+              instituteName={institute.name}
+              pendingFeePaise={feePlan?.pendingPaise ?? 0}
+              collectUrl={collectUrl}
+              whatsappUrl={whatsapp}
+              canEdit={canEdit}
+              canCollectFee={canCollect}
+              canFeesRead={canFees}
+              canCommunicate={allowed("communication:send")}
+              canIssueCert={allowed("certificates:issue")}
+            />
+            <PrintStudentProfile />
+          </div>
         </div>
       </header>
       {canFees && (

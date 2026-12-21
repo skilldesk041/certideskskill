@@ -58,15 +58,20 @@ type ModalKey =
 interface CatalogCourse {
   id: string;
   name: string;
+  code?: string;
+  feePaise?: number;
   totalFeePaise?: number;
   durationMonths?: number;
+  status?: string;
 }
 
 interface CatalogBatch {
   id: string;
   name: string;
   courseId?: string;
+  courseName?: string;
   timing?: string;
+  status?: string;
 }
 
 interface Props {
@@ -162,6 +167,8 @@ export function StudentLifecycleActions({
   const [courses, setCourses] = React.useState<CatalogCourse[]>([]);
   const [batches, setBatches] = React.useState<CatalogBatch[]>([]);
   const [catalogLoaded, setCatalogLoaded] = React.useState(false);
+  const [catalogLoading, setCatalogLoading] = React.useState(false);
+  const [catalogError, setCatalogError] = React.useState<string | null>(null);
 
   // Form states
   const today = new Date().toISOString().slice(0, 10);
@@ -211,20 +218,27 @@ export function StudentLifecycleActions({
 
   const ensureCatalog = React.useCallback(async () => {
     if (catalogLoaded) return;
+    setCatalogLoading(true);
+    setCatalogError(null);
     try {
       const res = await fetch(
         `/api/institute/students/${encodeURIComponent(student.id)}/lifecycle?section=catalog`
       );
-      if (res.ok) {
-        const json = (await res.json()) as {
-          data?: { courses?: CatalogCourse[]; batches?: CatalogBatch[] };
-        };
-        setCourses(json.data?.courses ?? []);
-        setBatches(json.data?.batches ?? []);
-        setCatalogLoaded(true);
+      const json = (await res.json()) as {
+        data?: { courses?: CatalogCourse[]; batches?: CatalogBatch[] };
+        error?: { message?: string };
+      };
+      if (!res.ok) {
+        setCatalogError(json.error?.message ?? "Could not load courses/batches.");
+        return;
       }
+      setCourses((json.data?.courses ?? []).filter((c) => c.status !== "deleted"));
+      setBatches((json.data?.batches ?? []).filter((b) => b.status !== "archived"));
+      setCatalogLoaded(true);
     } catch {
-      // ignore catalog fetch errors; user can type names manually
+      setCatalogError("Network error while loading courses and batches.");
+    } finally {
+      setCatalogLoading(false);
     }
   }, [catalogLoaded, student.id]);
 
@@ -693,34 +707,44 @@ export function StudentLifecycleActions({
             }}
             className="space-y-3 text-sm"
           >
-            {batches.length > 0 && (
-              <label className="block font-medium">
-                Select batch
-                <select
-                  value={selectedBatchId}
-                  onChange={(e) => {
-                    const b = batches.find((item) => item.id === e.target.value);
-                    setSelectedBatchId(e.target.value);
-                    if (b) setSelectedBatchName(b.name);
-                  }}
-                  className="border-border bg-background mt-1 block w-full rounded-lg border px-3 py-2 text-sm"
-                >
-                  <option value="">— Custom / unassigned —</option>
-                  {batches.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name}
-                      {b.timing ? ` (${b.timing})` : ""}
-                    </option>
-                  ))}
-                </select>
-              </label>
+            <label className="block font-medium">
+              Select batch
+              <select
+                value={selectedBatchId}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSelectedBatchId(val);
+                  const b = batches.find((item) => item.id === val);
+                  if (b) setSelectedBatchName(b.name);
+                }}
+                disabled={catalogLoading}
+                className="border-border bg-background mt-1 block w-full rounded-lg border px-3 py-2 text-sm disabled:opacity-60"
+              >
+                <option value="">
+                  {catalogLoading
+                    ? "Loading batches..."
+                    : batches.length > 0
+                      ? "— Choose a batch —"
+                      : "— No saved batches (enter custom below) —"}
+                </option>
+                {batches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                    {b.timing ? ` (${b.timing})` : ""}
+                    {b.courseName ? ` · ${b.courseName}` : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {catalogError && <p className="text-danger text-xs">{catalogError}</p>}
+            {!selectedBatchId && (
+              <Input
+                label="Custom batch name"
+                value={selectedBatchName}
+                onChange={(e) => setSelectedBatchName(e.target.value)}
+                required
+              />
             )}
-            <Input
-              label="Batch name"
-              value={selectedBatchName}
-              onChange={(e) => setSelectedBatchName(e.target.value)}
-              required
-            />
             <Input
               type="date"
               label="Effective date"
@@ -774,38 +798,73 @@ export function StudentLifecycleActions({
             }}
             className="space-y-3 text-sm"
           >
-            {courses.length > 0 && (
-              <label className="block font-medium">
-                Select new course
-                <select
-                  value={selectedCourseId}
-                  onChange={(e) => {
-                    const c = courses.find((item) => item.id === e.target.value);
-                    setSelectedCourseId(e.target.value);
-                    if (c) setSelectedCourseName(c.name);
-                  }}
-                  className="border-border bg-background mt-1 block w-full rounded-lg border px-3 py-2 text-sm"
-                >
-                  <option value="">— Select course —</option>
-                  {courses.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+            <label className="block font-medium">
+              Select new course
+              <select
+                value={selectedCourseId}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSelectedCourseId(val);
+                  const c = courses.find((item) => item.id === val);
+                  if (c) setSelectedCourseName(c.name);
+                }}
+                disabled={catalogLoading}
+                className="border-border bg-background mt-1 block w-full rounded-lg border px-3 py-2 text-sm disabled:opacity-60"
+              >
+                <option value="">
+                  {catalogLoading
+                    ? "Loading courses..."
+                    : courses.length > 0
+                      ? "— Choose a course —"
+                      : "— No saved courses (enter custom below) —"}
+                </option>
+                {courses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                    {c.code ? ` (${c.code})` : ""}
+                    {typeof c.feePaise === "number" ? ` · ${inr(c.feePaise)}` : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {!selectedCourseId && (
+              <Input
+                label="Custom course name"
+                value={selectedCourseName}
+                onChange={(e) => setSelectedCourseName(e.target.value)}
+                required
+              />
             )}
-            <Input
-              label="Course name"
-              value={selectedCourseName}
-              onChange={(e) => setSelectedCourseName(e.target.value)}
-              required
-            />
-            <Input
-              label="Target batch name"
-              value={selectedBatchName}
-              onChange={(e) => setSelectedBatchName(e.target.value)}
-            />
+            <label className="block font-medium">
+              Select target batch
+              <select
+                value={selectedBatchId}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSelectedBatchId(val);
+                  const b = batches.find((item) => item.id === val);
+                  if (b) setSelectedBatchName(b.name);
+                }}
+                disabled={catalogLoading}
+                className="border-border bg-background mt-1 block w-full rounded-lg border px-3 py-2 text-sm disabled:opacity-60"
+              >
+                <option value="">
+                  {catalogLoading
+                    ? "Loading batches..."
+                    : batches.length > 0
+                      ? "— Keep current / choose batch —"
+                      : "— No saved batches —"}
+                </option>
+                {batches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                    {b.timing ? ` (${b.timing})` : ""}
+                    {b.courseName ? ` · ${b.courseName}` : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {catalogError && <p className="text-danger text-xs">{catalogError}</p>}
             <Input
               type="date"
               label="New course end date (optional)"
@@ -1076,11 +1135,32 @@ export function StudentLifecycleActions({
               onChange={(e) => setEffectiveDate(e.target.value)}
               required
             />
-            <Input
-              label="Batch name"
-              value={selectedBatchName}
-              onChange={(e) => setSelectedBatchName(e.target.value)}
-            />
+            <label className="block font-medium">
+              Select batch
+              <select
+                value={selectedBatchId}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSelectedBatchId(val);
+                  const b = batches.find((item) => item.id === val);
+                  if (b) setSelectedBatchName(b.name);
+                }}
+                disabled={catalogLoading}
+                className="border-border bg-background mt-1 block w-full rounded-lg border px-3 py-2 text-sm disabled:opacity-60"
+              >
+                <option value="">
+                  {catalogLoading
+                    ? "Loading batches..."
+                    : "— Keep current / choose batch —"}
+                </option>
+                {batches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                    {b.timing ? ` (${b.timing})` : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
             <label className="flex items-center gap-2 text-xs">
               <input
                 type="checkbox"
