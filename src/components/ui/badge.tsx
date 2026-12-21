@@ -120,13 +120,16 @@ const STATUS_TO_VARIANT: Array<{ match: RegExp; variant: BadgeVariant }> = [
     variant: "success",
   },
   { match: /^(in_progress|upcoming|processing|scheduled)$/i, variant: "in_progress" },
-  { match: /^(in_review|ready_for_review|review|partial|leave)$/i, variant: "in_review" },
-  { match: /^(submitted|auto_submitted|sent|delivered)$/i, variant: "submitted" },
-  { match: /^(pending|due|warning|disabled|snoozed)$/i, variant: "pending" },
+  { match: /^(pending|due|warning|disabled|snoozed|suspended)$/i, variant: "pending" },
   {
-    match: /^(failed|fail|overdue|absent|cancelled|deleted|rejected|error)$/i,
+    match: /^(failed|fail|overdue|absent|cancelled|deleted|rejected|error|dropped)$/i,
     variant: "failed",
   },
+  {
+    match: /^(in_review|ready_for_review|review|partial|leave|on_leave)$/i,
+    variant: "in_review",
+  },
+  { match: /^(submitted|auto_submitted|sent|delivered)$/i, variant: "submitted" },
   { match: /^(expired|archived|draft|closed|inactive|dismissed)$/i, variant: "expired" },
 ];
 

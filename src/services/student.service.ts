@@ -21,6 +21,11 @@ import {
   resolveWalletBuckets,
 } from "./wallet.service";
 import { validateCourseAndBatchRelationship } from "./academic.service";
+import {
+  isStudentOccupyingSeat,
+  STUDENT_STATUS_META,
+  validateStatusTransition,
+} from "@/lib/students/lifecycle";
 import type { AdmitStudentInput, UpdateStudentInput } from "@/lib/validation/student";
 import type { SessionUser } from "@/types/auth";
 import type { BatchRecord, CourseRecord } from "@/types/academic";
@@ -743,11 +748,26 @@ export async function updateStudentProfile(
 }
 
 export interface StudentStatusChangeInput {
-  status: "active" | "inactive" | "suspended" | "dropped" | "disabled";
+  status:
+    | "active"
+    | "on_leave"
+    | "dropped"
+    | "completed"
+    | "suspended"
+    | "inactive"
+    | "cancelled"
+    | "disabled";
   effectiveDate?: string | undefined;
   effectiveTime?: string | undefined;
   reason?: string | undefined;
+  remarks?: string | undefined;
   seatRetained?: boolean | undefined;
+  leaveStartDate?: string | undefined;
+  expectedReturnDate?: string | undefined;
+  leaveFeePolicy?: "pause" | "continue" | undefined;
+  completionDate?: string | undefined;
+  portalAccessDisabled?: boolean | undefined;
+  feeAction?: "pause" | "stop" | "continue" | undefined;
 }
 
 export async function setStudentStatus(
@@ -762,10 +782,21 @@ export async function setStudentStatus(
   const normalized: StudentStatusChangeInput =
     typeof input === "string" ? { status: input } : input;
   const nextStatus = normalized.status;
-  const isNonActive = nextStatus !== "active";
+  const meta = STUDENT_STATUS_META[nextStatus];
 
+  const student = await getInstituteStudentById(actor, studentId);
+  const transition = validateStatusTransition(student.status, nextStatus);
+  if (!transition.valid) {
+    throw new AuthError(
+      400,
+      "INVALID_TRANSITION",
+      transition.message ?? "Invalid status transition."
+    );
+  }
+
+  const isNonActive = nextStatus !== "active";
   if (
-    isNonActive &&
+    meta.requiresReason &&
     typeof input !== "string" &&
     (!normalized.reason || normalized.reason.trim().length < 3)
   ) {
@@ -776,22 +807,59 @@ export async function setStudentStatus(
     );
   }
 
-  const student = await getInstituteStudentById(actor, studentId);
+  if (
+    nextStatus === "on_leave" &&
+    normalized.leaveStartDate &&
+    normalized.expectedReturnDate
+  ) {
+    if (normalized.expectedReturnDate < normalized.leaveStartDate) {
+      throw new AuthError(
+        400,
+        "INVALID_LEAVE_DATES",
+        "Expected return date cannot be earlier than leave start date."
+      );
+    }
+  }
+
   const auth = getAdminAuth();
   const db = getAdminFirestore();
   const now = new Date().toISOString();
   const effectiveDate = normalized.effectiveDate || now.slice(0, 10);
   const effectiveTime = normalized.effectiveTime || now.slice(11, 16);
   const effectiveDateTime = `${effectiveDate}T${effectiveTime}:00`;
+
+  const portalDisabled =
+    typeof normalized.portalAccessDisabled === "boolean"
+      ? normalized.portalAccessDisabled
+      : meta.restrictsPortalByDefault;
+
   const seatRetained =
     nextStatus === "active"
       ? true
-      : nextStatus === "suspended"
+      : nextStatus === "suspended" || nextStatus === "on_leave"
         ? normalized.seatRetained !== false
         : false;
 
-  await auth.updateUser(student.uid, { disabled: isNonActive });
-  if (isNonActive) {
+  const feePaused =
+    normalized.feeAction !== undefined
+      ? normalized.feeAction !== "continue"
+      : nextStatus === "on_leave" && normalized.leaveFeePolicy === "continue"
+        ? false
+        : meta.stopsFutureFeesByDefault;
+
+  const leaveStartDate =
+    nextStatus === "on_leave" ? normalized.leaveStartDate || effectiveDate : null;
+  const expectedReturnDate =
+    nextStatus === "on_leave" ? normalized.expectedReturnDate || null : null;
+  const leaveFeePolicy =
+    nextStatus === "on_leave" ? (normalized.leaveFeePolicy ?? "pause") : null;
+  const completionDate =
+    nextStatus === "completed"
+      ? normalized.completionDate || effectiveDate
+      : (student.completionDate ?? null);
+
+  await auth.updateUser(student.uid, { disabled: portalDisabled });
+  if (portalDisabled) {
     await auth.revokeRefreshTokens(student.uid);
   }
 
@@ -807,28 +875,43 @@ export async function setStudentStatus(
     effectiveDate,
     effectiveTime,
     reason: normalized.reason?.trim() || "Status updated",
+    remarks: normalized.remarks?.trim() || null,
     seatRetained,
+    leaveStartDate,
+    expectedReturnDate,
+    leaveFeePolicy,
+    completionDate: nextStatus === "completed" ? completionDate : null,
+    portalAccessDisabled: portalDisabled,
+    feePaused,
     changedByUid: actor.uid,
     changedByName: actor.email || actor.uid,
     changedAt: now,
   };
 
-  const batch = db.batch();
-  batch.update(studentsCollection().doc(studentId), {
+  const studentPatch: Partial<StudentRecord> = {
     status: nextStatus as StudentRecord["status"],
-    feePaused: isNonActive,
-    feePausedAt: isNonActive ? effectiveDateTime : null,
+    feePaused,
+    feePausedAt: feePaused ? effectiveDateTime : null,
     seatRetained,
+    portalAccessEnabled: !portalDisabled,
     statusReason: historyRecord.reason,
+    statusRemarks: historyRecord.remarks,
     statusEffectiveDate: effectiveDate,
+    leaveStartDate,
+    expectedReturnDate,
+    leaveFeePolicy,
+    completionDate,
     updatedAt: now,
-  } as Partial<StudentRecord>);
+  };
+
+  const batch = db.batch();
+  batch.update(studentsCollection().doc(studentId), studentPatch);
   batch.update(usersCollection().doc(student.uid), {
-    disabled: isNonActive,
+    disabled: portalDisabled,
     updatedAt: now,
   });
   batch.update(loginMappingsCollection().doc(`student_${student.studentCode}`), {
-    active: !isNonActive,
+    active: !portalDisabled,
     updatedAt: now,
   });
   batch.set(db.collection("studentStatusHistory").doc(historyId), historyRecord);
@@ -842,15 +925,13 @@ export async function setStudentStatus(
     let occupied = 0;
     for (const doc of batchStudentsSnap.docs) {
       if (doc.id === studentId) {
-        if (nextStatus === "active" || (nextStatus === "suspended" && seatRetained)) {
+        if (isStudentOccupyingSeat(nextStatus, seatRetained)) {
           occupied += 1;
         }
       } else {
         const s = doc.data();
-        const st = (s.status ?? "active").toLowerCase();
         if (
-          st === "active" ||
-          (st === "suspended" && (s as { seatRetained?: boolean }).seatRetained !== false)
+          isStudentOccupyingSeat(s.status, (s as { seatRetained?: boolean }).seatRetained)
         ) {
           occupied += 1;
         }
@@ -876,11 +957,18 @@ export async function setStudentStatus(
       effectiveDate,
       effectiveTime,
       reason: historyRecord.reason,
+      remarks: historyRecord.remarks,
       seatRetained,
+      feePaused,
+      portalAccessDisabled: portalDisabled,
+      leaveStartDate,
+      expectedReturnDate,
+      completionDate: nextStatus === "completed" ? completionDate : null,
+      isNonActive,
     },
   });
 
-  return { ...student, status: nextStatus as StudentRecord["status"], updatedAt: now };
+  return { ...student, ...studentPatch, updatedAt: now };
 }
 
 export async function listStudentStatusHistory(actor: SessionUser, studentId: string) {
@@ -1169,7 +1257,7 @@ export async function listStudentProfileNotes(
     .doc(authorized.id)
     .collection("profile_notes")
     .orderBy("createdAt", "desc")
-    .limit(20)
+    .limit(30)
     .get();
   return snapshot.docs.flatMap((doc) => {
     const note = doc.data();
@@ -1181,6 +1269,15 @@ export async function listStudentProfileNotes(
             createdAt: String(note.createdAt ?? ""),
             followUpDate:
               typeof note.followUpDate === "string" ? note.followUpDate : null,
+            priority: (typeof note.priority === "string" ? note.priority : "normal") as
+              "low" | "normal" | "high" | "urgent",
+            assignedStaffUid:
+              typeof note.assignedStaffUid === "string" ? note.assignedStaffUid : null,
+            assignedStaffName:
+              typeof note.assignedStaffName === "string" ? note.assignedStaffName : null,
+            status: (note.status === "completed" ? "completed" : "pending") as
+              "pending" | "completed",
+            completedAt: typeof note.completedAt === "string" ? note.completedAt : null,
           },
         ]
       : [];
@@ -1191,7 +1288,12 @@ export async function addStudentProfileNote(
   actor: SessionUser,
   id: string,
   text: string,
-  followUpDate: string | null
+  followUpDate: string | null,
+  options?: {
+    priority?: "low" | "normal" | "high" | "urgent";
+    assignedStaffUid?: string | null;
+    assignedStaffName?: string | null;
+  }
 ) {
   if (!hasStaffPermission(actor, "students:write"))
     throw new AuthError(403, "FORBIDDEN", "Missing students:write permission.");
@@ -1208,6 +1310,11 @@ export async function addStudentProfileNote(
     tx.create(ref, {
       text,
       followUpDate,
+      priority: options?.priority ?? "normal",
+      assignedStaffUid: options?.assignedStaffUid ?? null,
+      assignedStaffName: options?.assignedStaffName ?? null,
+      status: "pending",
+      completedAt: null,
       instituteId: student.instituteId,
       createdAt: new Date().toISOString(),
       actorUid: actor.uid,

@@ -25,7 +25,27 @@ export function StudentProfileNoteForm({
           className="border-border bg-background mt-1 block w-full rounded-lg border p-2 text-sm"
         />
       </label>
-      <Input type="date" name="followUpDate" label="Follow-up date (optional)" />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Input type="date" name="followUpDate" label="Follow-up date (optional)" />
+        <label className="block text-sm font-medium">
+          Priority
+          <select
+            name="priority"
+            defaultValue="normal"
+            className="border-border bg-background mt-1 block w-full rounded-lg border px-3 py-2 text-sm"
+          >
+            <option value="low">Low</option>
+            <option value="normal">Normal</option>
+            <option value="high">High</option>
+            <option value="urgent">Urgent</option>
+          </select>
+        </label>
+      </div>
+      <Input
+        name="assignedStaffName"
+        label="Assigned staff (optional)"
+        placeholder="e.g. Counselor name"
+      />
       <Button type="submit" loading={pending} size="sm">
         Save note
       </Button>

@@ -16,8 +16,15 @@ export async function saveProfileNote(
     .object({
       text: z.string().trim().min(1, "Enter a note.").max(1000),
       followUpDate: z.union([z.string().date(), z.literal("")]),
+      priority: z.enum(["low", "normal", "high", "urgent"]).optional(),
+      assignedStaffName: z.string().trim().max(80).optional(),
     })
-    .safeParse({ text: form.get("text"), followUpDate: form.get("followUpDate") });
+    .safeParse({
+      text: form.get("text"),
+      followUpDate: form.get("followUpDate"),
+      priority: form.get("priority") || "normal",
+      assignedStaffName: form.get("assignedStaffName") || undefined,
+    });
   if (!input.success)
     return { error: input.error.issues[0]?.message ?? "Invalid note.", success: false };
   try {
@@ -25,7 +32,11 @@ export async function saveProfileNote(
       user,
       id,
       input.data.text,
-      input.data.followUpDate || null
+      input.data.followUpDate || null,
+      {
+        priority: input.data.priority ?? "normal",
+        assignedStaffName: input.data.assignedStaffName || null,
+      }
     );
   } catch {
     return {
