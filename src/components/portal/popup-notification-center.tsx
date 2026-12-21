@@ -67,7 +67,6 @@ export function PopupNotificationCenter({
     () => false
   );
   const containerRef = React.useRef<HTMLDivElement>(null);
-  const lastFetchAtRef = React.useRef<number>(0);
 
   React.useEffect(() => {
     if (!activePopup && !activeFeeReminder) return;
@@ -78,10 +77,7 @@ export function PopupNotificationCenter({
     };
   }, [activePopup, activeFeeReminder]);
 
-  const fetchNotifications = React.useCallback(async (force = false) => {
-    const now = Date.now();
-    if (!force && now - lastFetchAtRef.current < 30_000) return;
-    lastFetchAtRef.current = now;
+  const fetchNotifications = React.useCallback(async () => {
     try {
       const res = await fetch("/api/popup-messages");
       if (!res.ok) return;
@@ -131,14 +127,7 @@ export function PopupNotificationCenter({
   }, []);
 
   React.useEffect(() => {
-    void Promise.resolve().then(() => fetchNotifications(true));
-
-    const onVisible = () => {
-      if (document.visibilityState === "visible") {
-        void fetchNotifications(false);
-      }
-    };
-    document.addEventListener("visibilitychange", onVisible);
+    void Promise.resolve().then(() => fetchNotifications());
 
     let unsubSnapshot: (() => void) | undefined;
     if (isFirebaseClientConfigured()) {
@@ -158,7 +147,7 @@ export function PopupNotificationCenter({
                 initial = false;
                 return;
               }
-              void fetchNotifications(true);
+              void fetchNotifications();
             },
             () => undefined
           );
@@ -169,7 +158,6 @@ export function PopupNotificationCenter({
     }
 
     return () => {
-      document.removeEventListener("visibilitychange", onVisible);
       if (unsubSnapshot) unsubSnapshot();
     };
   }, [fetchNotifications]);
