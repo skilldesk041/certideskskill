@@ -16,6 +16,7 @@ import {
   GraduationCap,
   IndianRupee,
   MessageCircle,
+  PhoneCall,
   QrCode,
   TriangleAlert,
   UserRound,
@@ -45,6 +46,7 @@ import { StudentLifecycleActions } from "@/features/students/components/student-
 import { StudentDocumentsPanel } from "@/features/students/components/student-documents-panel";
 import { StudentNoteStatusToggle } from "@/features/students/components/student-note-status-toggle";
 import { StudentHeaderQr } from "@/features/students/components/student-header-qr";
+import { StudentFollowUpsTab } from "@/features/finance/components/student-follow-ups-tab";
 import { saveProfileNote } from "./note-action";
 import { computeCourseCountdown } from "@/lib/utils/course-countdown";
 import {
@@ -141,6 +143,9 @@ export default async function InstituteStudentProfilePage({
   const tabs = [
     { key: "overview", title: "Overview", icon: UserRound },
     ...(canFees ? [{ key: "fees", title: "Fees", icon: Wallet }] : []),
+    ...(canFees || allowed("fee_followups:view")
+      ? [{ key: "follow_ups", title: "Follow-ups", icon: PhoneCall }]
+      : []),
     ...(canAttendance
       ? [{ key: "attendance", title: "Attendance", icon: CalendarCheck2 }]
       : []),
@@ -813,6 +818,7 @@ export default async function InstituteStudentProfilePage({
           </CardContent>
         </Card>
       )}
+      {tab === "follow_ups" && <StudentFollowUpsTab studentId={student.id} />}
       {tab === "attendance" && (
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2">

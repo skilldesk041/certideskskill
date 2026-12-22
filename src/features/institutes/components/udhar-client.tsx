@@ -1,6 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  BadgeCheck,
+  BellRing,
+  CalendarClock,
+  CheckCircle2,
+  Clock,
+  TrendingUp,
+  Users,
+  Wallet,
+} from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -234,16 +246,131 @@ export function UdharClient({ permissions }: { permissions: Permissions }) {
       ).getUTCDate();
   const details = profile?.person.id === person ? profile : undefined;
   const metrics = [
-    ["given", "Total money given", true],
-    ["recovered", "Total money recovered", true],
-    ["outstanding", "Outstanding balance", true],
-    ["overdue", "Overdue amount", true],
-    ["dueToday", "Due today", true],
-    ["upcoming", "Upcoming payments", true],
-    ["active", "Active debtors", false],
-    ["settled", "Settled accounts", false],
-    ["pending", "Pending follow-ups", false],
-    ["recovery", "Recovery percentage", false],
+    {
+      key: "given",
+      label: "Total money given",
+      currency: true,
+      Icon: ArrowUpRight,
+      cardClass:
+        "border-blue-200/80 bg-gradient-to-br from-blue-50 to-indigo-50/60 dark:border-blue-800/50 dark:from-blue-950/50 dark:to-indigo-950/30",
+      accentBar: "bg-blue-500",
+      iconBox: "bg-blue-500/15 text-blue-600 dark:bg-blue-400/20 dark:text-blue-300",
+      labelClass: "text-blue-800/80 dark:text-blue-200/80",
+      valueClass: "text-blue-950 dark:text-blue-50",
+    },
+    {
+      key: "recovered",
+      label: "Total money recovered",
+      currency: true,
+      Icon: CheckCircle2,
+      cardClass:
+        "border-emerald-200/80 bg-gradient-to-br from-emerald-50 to-teal-50/60 dark:border-emerald-800/50 dark:from-emerald-950/50 dark:to-teal-950/30",
+      accentBar: "bg-emerald-500",
+      iconBox:
+        "bg-emerald-500/15 text-emerald-600 dark:bg-emerald-400/20 dark:text-emerald-300",
+      labelClass: "text-emerald-800/80 dark:text-emerald-200/80",
+      valueClass: "text-emerald-950 dark:text-emerald-50",
+    },
+    {
+      key: "outstanding",
+      label: "Outstanding balance",
+      currency: true,
+      Icon: Wallet,
+      cardClass:
+        "border-amber-200/80 bg-gradient-to-br from-amber-50 to-orange-50/60 dark:border-amber-800/50 dark:from-amber-950/50 dark:to-orange-950/30",
+      accentBar: "bg-amber-500",
+      iconBox: "bg-amber-500/15 text-amber-600 dark:bg-amber-400/20 dark:text-amber-300",
+      labelClass: "text-amber-800/80 dark:text-amber-200/80",
+      valueClass: "text-amber-950 dark:text-amber-50",
+    },
+    {
+      key: "overdue",
+      label: "Overdue amount",
+      currency: true,
+      Icon: AlertTriangle,
+      cardClass:
+        "border-rose-200/80 bg-gradient-to-br from-rose-50 to-red-50/60 dark:border-rose-800/50 dark:from-rose-950/50 dark:to-red-950/30",
+      accentBar: "bg-rose-500",
+      iconBox: "bg-rose-500/15 text-rose-600 dark:bg-rose-400/20 dark:text-rose-300",
+      labelClass: "text-rose-800/80 dark:text-rose-200/80",
+      valueClass: "text-rose-950 dark:text-rose-50",
+    },
+    {
+      key: "dueToday",
+      label: "Due today",
+      currency: true,
+      Icon: CalendarClock,
+      cardClass:
+        "border-violet-200/80 bg-gradient-to-br from-violet-50 to-purple-50/60 dark:border-violet-800/50 dark:from-violet-950/50 dark:to-purple-950/30",
+      accentBar: "bg-violet-500",
+      iconBox:
+        "bg-violet-500/15 text-violet-600 dark:bg-violet-400/20 dark:text-violet-300",
+      labelClass: "text-violet-800/80 dark:text-violet-200/80",
+      valueClass: "text-violet-950 dark:text-violet-50",
+    },
+    {
+      key: "upcoming",
+      label: "Upcoming payments",
+      currency: true,
+      Icon: Clock,
+      cardClass:
+        "border-sky-200/80 bg-gradient-to-br from-sky-50 to-cyan-50/60 dark:border-sky-800/50 dark:from-sky-950/50 dark:to-cyan-950/30",
+      accentBar: "bg-sky-500",
+      iconBox: "bg-sky-500/15 text-sky-600 dark:bg-sky-400/20 dark:text-sky-300",
+      labelClass: "text-sky-800/80 dark:text-sky-200/80",
+      valueClass: "text-sky-950 dark:text-sky-50",
+    },
+    {
+      key: "active",
+      label: "Active debtors",
+      currency: false,
+      Icon: Users,
+      cardClass:
+        "border-indigo-200/80 bg-gradient-to-br from-indigo-50 to-slate-50/70 dark:border-indigo-800/50 dark:from-indigo-950/50 dark:to-slate-900/40",
+      accentBar: "bg-indigo-500",
+      iconBox:
+        "bg-indigo-500/15 text-indigo-600 dark:bg-indigo-400/20 dark:text-indigo-300",
+      labelClass: "text-indigo-800/80 dark:text-indigo-200/80",
+      valueClass: "text-indigo-950 dark:text-indigo-50",
+    },
+    {
+      key: "settled",
+      label: "Settled accounts",
+      currency: false,
+      Icon: BadgeCheck,
+      cardClass:
+        "border-teal-200/80 bg-gradient-to-br from-teal-50 to-emerald-50/60 dark:border-teal-800/50 dark:from-teal-950/50 dark:to-emerald-950/30",
+      accentBar: "bg-teal-500",
+      iconBox: "bg-teal-500/15 text-teal-600 dark:bg-teal-400/20 dark:text-teal-300",
+      labelClass: "text-teal-800/80 dark:text-teal-200/80",
+      valueClass: "text-teal-950 dark:text-teal-50",
+    },
+    {
+      key: "pending",
+      label: "Pending follow-ups",
+      currency: false,
+      Icon: BellRing,
+      cardClass:
+        "border-fuchsia-200/80 bg-gradient-to-br from-fuchsia-50 to-pink-50/60 dark:border-fuchsia-800/50 dark:from-fuchsia-950/50 dark:to-pink-950/30",
+      accentBar: "bg-fuchsia-500",
+      iconBox:
+        "bg-fuchsia-500/15 text-fuchsia-600 dark:bg-fuchsia-400/20 dark:text-fuchsia-300",
+      labelClass: "text-fuchsia-800/80 dark:text-fuchsia-200/80",
+      valueClass: "text-fuchsia-950 dark:text-fuchsia-50",
+    },
+    {
+      key: "recovery",
+      label: "Recovery percentage",
+      currency: false,
+      Icon: TrendingUp,
+      cardClass:
+        "border-emerald-200/80 bg-gradient-to-br from-emerald-50 to-lime-50/60 dark:border-emerald-800/50 dark:from-emerald-950/50 dark:to-lime-950/30",
+      accentBar: "bg-emerald-500",
+      iconBox:
+        "bg-emerald-500/15 text-emerald-600 dark:bg-emerald-400/20 dark:text-emerald-300",
+      labelClass: "text-emerald-800/80 dark:text-emerald-200/80",
+      valueClass: "text-emerald-950 dark:text-emerald-50",
+    },
   ] as const;
 
   function followupRows(items: Followup[]) {
@@ -367,23 +494,65 @@ export function UdharClient({ permissions }: { permissions: Permissions }) {
       {data && (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
-            {metrics.map(([key, label, currency]) => (
-              <div key={key} className={panel}>
-                <p className="text-muted text-xs font-semibold">{label}</p>
-                <p className="mt-2 text-lg font-bold break-words tabular-nums sm:text-xl">
-                  {currency ? money(data.metrics[key] ?? 0) : (data.metrics[key] ?? 0)}
-                  {key === "recovery" ? "%" : ""}
-                </p>
-                {key === "recovery" && (
-                  <progress
-                    className="mt-2 w-full"
-                    max={100}
-                    value={data.metrics.recovery ?? 0}
-                    aria-label="Recovery percentage"
-                  />
-                )}
-              </div>
-            ))}
+            {metrics.map(
+              ({
+                key,
+                label,
+                currency,
+                Icon,
+                cardClass,
+                accentBar,
+                iconBox,
+                labelClass,
+                valueClass,
+              }) => {
+                const rawVal = data.metrics[key] ?? 0;
+                const pct = Math.min(100, Math.max(0, rawVal));
+                return (
+                  <div
+                    key={key}
+                    className={`relative min-w-0 overflow-hidden rounded-xl border p-4 shadow-xs transition-transform duration-150 hover:-translate-y-0.5 sm:p-4.5 ${cardClass}`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`absolute inset-x-0 top-0 h-1 ${accentBar}`}
+                    />
+                    <div className="flex items-start justify-between gap-2">
+                      <p className={`text-xs font-semibold leading-snug ${labelClass}`}>
+                        {label}
+                      </p>
+                      <span
+                        className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${iconBox}`}
+                        aria-hidden="true"
+                      >
+                        <Icon className="h-4 w-4" />
+                      </span>
+                    </div>
+                    <p
+                      className={`mt-2.5 text-lg font-extrabold break-words tabular-nums tracking-tight sm:text-xl ${valueClass}`}
+                    >
+                      {currency ? money(rawVal) : rawVal}
+                      {key === "recovery" ? "%" : ""}
+                    </p>
+                    {key === "recovery" && (
+                      <div
+                        className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-emerald-200/70 dark:bg-emerald-900/60"
+                        role="progressbar"
+                        aria-label="Recovery percentage"
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={pct}
+                      >
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all duration-300"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    )}
+                  </div>
+                );
+              }
+            )}
           </div>
           {data.followups.some(
             (f) =>

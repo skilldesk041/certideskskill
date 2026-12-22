@@ -426,6 +426,13 @@ export async function collectInstituteFee(
       );
       const newPlanId = generateId("FPL");
       const nowIso = new Date().toISOString();
+      const resolvedStartMonth = (
+        st.sessionFromDate ||
+        st.admissionDate ||
+        st.createdAt ||
+        nowIso
+      ).slice(0, 7);
+      const hasValidMonth = /^\d{4}-\d{2}$/.test(resolvedStartMonth);
       const newPlan: StudentFeePlanRecord = {
         id: newPlanId,
         instituteId: institute.id,
@@ -443,7 +450,10 @@ export async function collectInstituteFee(
         ...(matchedCourse?.admissionFeePaise
           ? { admissionFeePaise: matchedCourse.admissionFeePaise }
           : {}),
-        startDate: st.admissionDate || st.createdAt || nowIso,
+        startDate: hasValidMonth
+          ? `${resolvedStartMonth}-01`
+          : st.admissionDate || st.createdAt || nowIso,
+        ...(hasValidMonth ? { feeStartMonth: resolvedStartMonth } : {}),
         discountPaise: 0,
         paidPaise: 0,
         pendingPaise: totalPaise,
@@ -647,6 +657,17 @@ export async function collectInstituteFee(
     () => undefined
   );
 
+  // Sync verified fee payment with active payment promises (idempotent)
+  const { allocatePaymentToPromises } = await import("./fee-followup.service");
+  await allocatePaymentToPromises({
+    instituteId: institute.id,
+    studentId: result.plan.studentId,
+    paymentId: result.payment.id,
+    receiptNo: result.receipt.receiptNumber,
+    amountPaise,
+    actorUid: actor.uid,
+  }).catch(() => undefined);
+
   return result;
 }
 
@@ -829,6 +850,19 @@ export async function refundInstituteFee(
       reason: refundRecord.reason,
     },
   });
+
+  // Reverse linked payment promise allocations on refund (idempotent)
+  const { reversePromiseAllocationsForPayment } = await import("./fee-followup.service");
+  await reversePromiseAllocationsForPayment({
+    instituteId: institute.id,
+    studentId: refundRecord.studentId,
+    paymentId: input.paymentId,
+    refundOrReversalId: refundRecord.id,
+    amountPaise,
+    reason: refundRecord.reason,
+    actorUid: actor.uid,
+    kind: "refund",
+  }).catch(() => undefined);
 
   return refundRecord;
 }
@@ -1594,6 +1628,22 @@ export async function cancelInstituteReceipt(
       nextPendingPaise: result.nextPendingPaise,
     },
   });
+
+  if (result.paymentId) {
+    const { reversePromiseAllocationsForPayment } = await import(
+      "./fee-followup.service"
+    );
+    await reversePromiseAllocationsForPayment({
+      instituteId: institute.id,
+      studentId: result.studentId,
+      paymentId: result.paymentId,
+      refundOrReversalId: result.reversalRef,
+      amountPaise: result.amountPaise,
+      reason: input.reason.trim(),
+      actorUid: actor.uid,
+      kind: "reversal",
+    }).catch(() => undefined);
+  }
 
   return result;
 }

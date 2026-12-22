@@ -33,13 +33,33 @@ function addMonths(base: Date, offset: number): Date {
   return new Date(base.getFullYear(), base.getMonth() + offset, 1);
 }
 
+function parseStartMonthDate(raw: string | undefined, fallback: Date): Date {
+  if (raw) {
+    const match = /^(\d{4})-(\d{2})/.exec(raw.trim());
+    if (match) {
+      const year = Number(match[1]);
+      const month = Number(match[2]);
+      if (Number.isInteger(year) && Number.isInteger(month) && month >= 1 && month <= 12) {
+        return new Date(year, month - 1, 1);
+      }
+    }
+    const parsed = new Date(raw);
+    if (!Number.isNaN(parsed.getTime())) {
+      return new Date(parsed.getFullYear(), parsed.getMonth(), 1);
+    }
+  }
+  return new Date(fallback.getFullYear(), fallback.getMonth(), 1);
+}
+
 export function computeMonthlyDueBreakdown(
   plan: StudentFeePlanRecord,
   nowDate = new Date()
 ): MonthlyDueBreakdown {
   const currentMonthKey = toMonthKey(nowDate);
-  const startBase = new Date(plan.startDate || plan.createdAt || nowDate.toISOString());
-  const validStart = Number.isNaN(startBase.getTime()) ? nowDate : startBase;
+  const validStart = parseStartMonthDate(
+    plan.feeStartMonth || plan.startDate || plan.createdAt,
+    nowDate
+  );
 
   const months = plan.durationMonths && plan.durationMonths > 0 ? plan.durationMonths : 0;
   const monthly = plan.monthlyFeePaise ?? 0;

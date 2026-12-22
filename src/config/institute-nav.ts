@@ -11,6 +11,7 @@ export type InstituteNavIcon =
   | "clipboardCheck"
   | "award"
   | "indianRupee"
+  | "phoneCall"
   | "wallet"
   | "barChart3"
   | "messageSquare"
@@ -150,6 +151,12 @@ export const instituteNavGroups: InstituteNavGroup[] = [
         requiredPermission: "fees:read",
       },
       {
+        label: "Fee Follow-ups",
+        href: "/institute/fees/follow-ups",
+        icon: "phoneCall",
+        requiredPermission: "fees:read",
+      },
+      {
         label: "Fee Receipts",
         href: "/institute/fees/receipts",
         icon: "fileSpreadsheet",
@@ -270,6 +277,7 @@ export const instituteRouteTitles: Record<string, string> = {
   "/institute/fees/collect": "Collect Fee",
   "/institute/fees/students": "Student Fee Ledger",
   "/institute/fees/dues": "Fee Dues",
+  "/institute/fees/follow-ups": "Fee Follow-ups",
   "/institute/fees/receipts": "Fee Receipts",
   "/institute/fees/transactions": "Fee Transactions",
   "/institute/fees/structure": "Fee Structure",

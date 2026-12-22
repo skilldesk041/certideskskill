@@ -45,6 +45,14 @@ import type {
   ReportExportRecord,
   ReportScheduleRecord,
 } from "@/types/reports";
+import type {
+  FeeFollowUpActivityRecord,
+  FeeFollowUpRecord,
+  FeeFollowUpReminderRecord,
+  FeePaymentPromiseRecord,
+  FeePromiseAllocationRecord,
+  NotificationDeliveryRecord,
+} from "@/types/fee-followups";
 
 export const COLLECTIONS = {
   INSTITUTES: "institutes",
@@ -79,6 +87,12 @@ export const COLLECTIONS = {
   INSTITUTE_CATEGORIES: "instituteCategories",
   INSTITUTE_ACCOUNTS: "instituteAccounts",
   INSTITUTE_LEDGER_ENTRIES: "instituteLedgerEntries",
+  FEE_FOLLOW_UPS: "feeFollowUps",
+  FEE_PAYMENT_PROMISES: "feePaymentPromises",
+  FEE_PROMISE_ALLOCATIONS: "feePromiseAllocations",
+  FEE_FOLLOW_UP_REMINDERS: "feeFollowUpReminders",
+  FEE_FOLLOW_UP_ACTIVITIES: "feeFollowUpActivities",
+  FEE_FOLLOW_UP_NOTIFICATION_DELIVERIES: "feeFollowUpNotificationDeliveries",
 } as const;
 
 function typedCollection<T extends DocumentData>(name: string): CollectionReference<T> {
@@ -214,5 +228,33 @@ export function instituteAccountsCollection() {
 export function instituteLedgerEntriesCollection() {
   return typedCollection<InstituteLedgerEntryRecord>(
     COLLECTIONS.INSTITUTE_LEDGER_ENTRIES
+  );
+}
+
+export function feeFollowUpsCollection() {
+  return typedCollection<FeeFollowUpRecord>(COLLECTIONS.FEE_FOLLOW_UPS);
+}
+
+export function feePaymentPromisesCollection() {
+  return typedCollection<FeePaymentPromiseRecord>(COLLECTIONS.FEE_PAYMENT_PROMISES);
+}
+
+export function feePromiseAllocationsCollection() {
+  return typedCollection<FeePromiseAllocationRecord>(
+    COLLECTIONS.FEE_PROMISE_ALLOCATIONS
+  );
+}
+
+export function feeFollowUpRemindersCollection() {
+  return typedCollection<FeeFollowUpReminderRecord>(COLLECTIONS.FEE_FOLLOW_UP_REMINDERS);
+}
+
+export function feeFollowUpActivitiesCollection() {
+  return typedCollection<FeeFollowUpActivityRecord>(COLLECTIONS.FEE_FOLLOW_UP_ACTIVITIES);
+}
+
+export function feeFollowUpNotificationDeliveriesCollection() {
+  return typedCollection<NotificationDeliveryRecord>(
+    COLLECTIONS.FEE_FOLLOW_UP_NOTIFICATION_DELIVERIES
   );
 }

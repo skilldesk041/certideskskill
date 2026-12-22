@@ -2,11 +2,21 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { IndianRupee, MessageCircle, Search, User } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { IndianRupee, MessageCircle, PhoneCall, Search, User } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  AddFollowUpModal,
+  type AddFollowUpStudentPreset,
+} from "./add-follow-up-modal";
+import {
+  CALL_OUTCOME_LABELS,
+  PROMISE_STATUS_LABELS,
+} from "@/lib/finance/fee-followups";
 import type { StudentFeePlanRecord } from "@/types/academic";
 import type { FeeRefundRecord } from "@/types/finance";
+import type { FeeFollowUpStudentRow } from "@/types/fee-followups";
 
 interface DefaulterStudentSummary {
   id: string;
@@ -27,14 +37,30 @@ export function FeeDefaultersClient({
   plans,
   refunds,
   students,
+  followUpRows = [],
+  todayIso = "",
+  staffOptions = [],
 }: {
   plans: StudentFeePlanRecord[];
   refunds: FeeRefundRecord[];
   students: DefaulterStudentSummary[];
+  followUpRows?: FeeFollowUpStudentRow[];
+  todayIso?: string;
+  staffOptions?: Array<{ uid: string; name: string }>;
 }) {
+  const router = useRouter();
   const [search, setSearch] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState("all");
   const [courseFilter, setCourseFilter] = React.useState("all");
+  const [quickFilter, setQuickFilter] = React.useState("all");
+  const [followUpTarget, setFollowUpTarget] =
+    React.useState<AddFollowUpStudentPreset | null>(null);
+
+  const followUpByStudent = React.useMemo(() => {
+    const map = new Map<string, FeeFollowUpStudentRow>();
+    for (const r of followUpRows) map.set(r.studentId, r);
+    return map;
+  }, [followUpRows]);
 
   const studentMap = React.useMemo(() => {
     const map = new Map<string, DefaulterStudentSummary>();
@@ -69,6 +95,30 @@ export function FeeDefaultersClient({
       .filter((row) => {
         if (statusFilter !== "all" && row.lifecycleStatus !== statusFilter) return false;
         if (courseFilter !== "all" && row.plan.courseName !== courseFilter) return false;
+        const fu = followUpByStudent.get(row.plan.studentId);
+        if (quickFilter === "never_contacted" && fu && fu.totalFollowUps > 0) return false;
+        if (quickFilter === "followup_due_today" && fu?.nextFollowUpDate !== todayIso)
+          return false;
+        if (quickFilter === "payment_promised" && !(fu && fu.activePromisedPaise > 0))
+          return false;
+        if (quickFilter === "promise_due_today" && fu?.promiseStatus !== "due_today")
+          return false;
+        if (quickFilter === "missed_promise" && fu?.promiseStatus !== "missed")
+          return false;
+        if (
+          quickFilter === "no_response" &&
+          fu?.latestOutcome !== "call_not_answered" &&
+          fu?.latestOutcome !== "phone_switched_off" &&
+          fu?.latestOutcome !== "unable_to_reach"
+        )
+          return false;
+        if (
+          quickFilter === "followup_required" &&
+          fu?.followUpStatus !== "overdue" &&
+          fu?.followUpStatus !== "due_today" &&
+          fu?.followUpStatus !== "never_contacted"
+        )
+          return false;
         if (!q) return true;
         return (
           row.plan.studentName.toLowerCase().includes(q) ||
@@ -78,7 +128,17 @@ export function FeeDefaultersClient({
         );
       })
       .sort((a, b) => b.plan.pendingPaise - a.plan.pendingPaise);
-  }, [plans, studentMap, refundByStudent, search, statusFilter, courseFilter]);
+  }, [
+    plans,
+    studentMap,
+    refundByStudent,
+    followUpByStudent,
+    todayIso,
+    search,
+    statusFilter,
+    courseFilter,
+    quickFilter,
+  ]);
 
   const courses = React.useMemo(
     () => Array.from(new Set(plans.map((p) => p.courseName).filter(Boolean))),
@@ -159,6 +219,31 @@ export function FeeDefaultersClient({
               ))}
             </select>
           </div>
+          <div className="mb-4 flex flex-wrap gap-1.5">
+            {[
+              ["all", "All"],
+              ["never_contacted", "Never Contacted"],
+              ["followup_due_today", "Follow-up Due Today"],
+              ["payment_promised", "Payment Promised"],
+              ["promise_due_today", "Promise Due Today"],
+              ["missed_promise", "Missed Promise"],
+              ["no_response", "No Response"],
+              ["followup_required", "Follow-up Required"],
+            ].map(([val, lbl]) => (
+              <button
+                key={val}
+                type="button"
+                onClick={() => setQuickFilter(val!)}
+                className={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                  quickFilter === val
+                    ? "bg-primary text-primary-foreground"
+                    : "border-border bg-surface text-muted hover:text-foreground border"
+                }`}
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -171,18 +256,20 @@ export function FeeDefaultersClient({
                   <th className="px-3 py-2.5 font-semibold">Paid</th>
                   <th className="px-3 py-2.5 font-semibold">Refunded</th>
                   <th className="px-3 py-2.5 font-semibold">Pending</th>
+                  <th className="px-3 py-2.5 font-semibold">Follow-up / Promise</th>
                   <th className="px-3 py-2.5 font-semibold">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-border divide-y">
                 {defaulters.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="text-muted px-3 py-6 text-center">
+                    <td colSpan={9} className="text-muted px-3 py-6 text-center">
                       No fee defaulters found.
                     </td>
                   </tr>
                 ) : (
                   defaulters.map(({ plan, student, lifecycleStatus, refundedPaise }) => {
+                    const fu = followUpByStudent.get(plan.studentId);
                     const waUrl = formatWhatsAppUrl(
                       student?.phone,
                       `Hello ${plan.studentName} (${plan.studentCode}), your pending fee for ${plan.courseName} is ₹${(plan.pendingPaise / 100).toFixed(2)}. Please clear your dues at the earliest.`
@@ -226,8 +313,53 @@ export function FeeDefaultersClient({
                         <td className="text-danger px-3 py-2.5 font-bold tabular-nums">
                           ₹{(plan.pendingPaise / 100).toFixed(2)}
                         </td>
+                        <td className="px-3 py-2.5 text-[11px]">
+                          {fu && fu.totalFollowUps > 0 ? (
+                            <div className="space-y-0.5">
+                              <p className="text-foreground font-medium">
+                                {fu.latestOutcome
+                                  ? CALL_OUTCOME_LABELS[fu.latestOutcome]
+                                  : "Contacted"}
+                              </p>
+                              <p className="text-muted">
+                                {fu.latestContactAt
+                                  ? `Last: ${fu.latestContactAt.slice(0, 10)}`
+                                  : ""}
+                                {fu.nextFollowUpDate
+                                  ? ` · Next: ${fu.nextFollowUpDate}`
+                                  : ""}
+                              </p>
+                              {fu.activePromisedPaise > 0 && fu.promiseStatus && (
+                                <p className="text-primary font-semibold">
+                                  ₹{(fu.activePromisedPaise / 100).toFixed(0)} (
+                                  {PROMISE_STATUS_LABELS[fu.promiseStatus]}
+                                  {fu.nextPromiseDate ? ` · ${fu.nextPromiseDate}` : ""})
+                                </p>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-muted">Never contacted</span>
+                          )}
+                        </td>
                         <td className="px-3 py-2.5">
                           <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setFollowUpTarget({
+                                  studentId: plan.studentId,
+                                  studentCode: plan.studentCode,
+                                  fullName: plan.studentName,
+                                  courseName: plan.courseName,
+                                  remainingFeePaise: plan.pendingPaise,
+                                  overdueFeePaise: fu?.overdueFeePaise ?? 0,
+                                })
+                              }
+                              className="border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 inline-flex cursor-pointer items-center gap-1 rounded border px-2 py-1 text-[11px] font-semibold"
+                            >
+                              <PhoneCall className="h-3 w-3" />
+                              Follow-up
+                            </button>
                             <Link
                               prefetch={false}
                               href={`/institute/students/${plan.studentId}`}
@@ -267,6 +399,14 @@ export function FeeDefaultersClient({
           </div>
         </CardContent>
       </Card>
+
+      <AddFollowUpModal
+        open={Boolean(followUpTarget)}
+        onClose={() => setFollowUpTarget(null)}
+        onSaved={() => router.refresh()}
+        presetStudent={followUpTarget}
+        staffOptions={staffOptions}
+      />
     </div>
   );
 }

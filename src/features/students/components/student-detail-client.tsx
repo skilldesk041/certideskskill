@@ -253,8 +253,10 @@ export function StudentDetailClient({
         return;
       }
       setStudent(json.data.student);
+      setSessionFromDate(json.data.student.sessionFromDate ?? "");
+      setSessionToDate(json.data.student.sessionToDate ?? "");
       setShowEditChargeConfirm(false);
-      setMessage("Student profile updated successfully.");
+      setMessage("Student profile updated successfully. Fee schedule start month stays synced with Session From date.");
       router.refresh();
     } finally {
       setLoading(false);
@@ -619,19 +621,25 @@ export function StudentDetailClient({
                   onChange={(e) => setQualification(e.target.value)}
                 />
               </div>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Input
-                  label="Session From"
-                  type="date"
-                  value={sessionFromDate}
-                  onChange={(e) => setSessionFromDate(e.target.value)}
-                />
-                <Input
-                  label="Session To"
-                  type="date"
-                  value={sessionToDate}
-                  onChange={(e) => setSessionToDate(e.target.value)}
-                />
+              <div className="space-y-1.5">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <Input
+                    label="Session From"
+                    type="date"
+                    value={sessionFromDate}
+                    onChange={(e) => setSessionFromDate(e.target.value)}
+                  />
+                  <Input
+                    label="Session To"
+                    type="date"
+                    value={sessionToDate}
+                    onChange={(e) => setSessionToDate(e.target.value)}
+                  />
+                </div>
+                <p className="text-muted text-[11px]">
+                  Changing <span className="font-medium text-foreground">Session From</span>{" "}
+                  automatically syncs the student&apos;s starting month in Fee Collect.
+                </p>
               </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Input
