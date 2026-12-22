@@ -8,7 +8,7 @@ import { listInstituteStaff } from "@/services/staff.service";
 import { PageContainer } from "@/components/layout";
 import { Container } from "@/components/ui/container";
 import { Section } from "@/components/ui/section";
-import { StaffManagementClient } from "@/features/staff/components/staff-management-client";
+import { StaffPageTabs } from "@/features/staff/components/staff-page-tabs";
 
 export const metadata: Metadata = {
   title: "Institute Staff",
@@ -41,11 +41,11 @@ export default async function InstituteStaffPage() {
               Back to Dashboard
             </Link>
             <h1 className="text-foreground mt-2 text-2xl font-bold tracking-tight">
-              Staff &amp; Permissions
+              Staff, Permissions &amp; Payroll
             </h1>
           </div>
 
-          <StaffManagementClient
+          <StaffPageTabs
             initialStaff={staff}
             canCreate={user.role === "institute_admin"}
           />
