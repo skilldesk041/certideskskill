@@ -12,10 +12,12 @@ import { certificateBoxBounds } from "./certificate-geometry";
 import { renderCertificateChromiumBatch } from "./chromium-certificate-pdf";
 import {
   printPageGeometry,
+  PSD_MAX_PAGES,
   type CertificatePressOptions,
 } from "./certificate-press-options";
 import type { CertificatePlaceholderValues } from "./certificate-placeholders";
 import type { CertificateTemplateRecord } from "@/types/templates";
+import { convertPrintPdfToPsd, supportsPrintPsd } from "./print-psd";
 
 const run = promisify(execFile);
 const PT = 72 / 25.4;
@@ -46,6 +48,7 @@ export function getCertificatePressCapabilities() {
     svg: Boolean(cairo),
     eps: Boolean(cairo),
     cmyk: Boolean(ghostscript && cmyk),
+    psd: supportsPrintPsd(),
     nativeCdr: false,
   };
 }
@@ -193,6 +196,13 @@ export async function exportCertificatePress(
 ) {
   const { cairo, ghostscript, cmyk } = converterSettings();
   const vector = options.format === "svg" || options.format === "eps";
+  const psd = options.format === "psd";
+  if (psd && items.length > PSD_MAX_PAGES)
+    throw new AuthError(
+      413,
+      "PSD_EXPORT_TOO_LARGE",
+      "Select up to 12 certificates for PSD export."
+    );
   if (vector && !cairo)
     throw new AuthError(
       503,
@@ -206,7 +216,7 @@ export async function exportCertificatePress(
       "The print server has no CMYK converter and ICC profile configured."
     );
   }
-  if (vector && options.colorProfile === "cmyk")
+  if ((vector || psd) && options.colorProfile === "cmyk")
     throw new AuthError(
       400,
       "INVALID_COLOR_PROFILE",
@@ -328,6 +338,11 @@ export async function exportCertificatePress(
         "Export fewer certificates in one batch."
       );
     const name = bulk ? "Certificates-Print.pdf" : items[0]!.filename;
+    if (psd)
+      return {
+        ...(await convertPrintPdfToPsd(bytes, name.replace(/\.pdf$/i, ""), bulk)),
+        warnings,
+      };
     return { name, bytes, mime: "application/pdf", warnings };
   } catch (error) {
     if (error instanceof AuthError) throw error;

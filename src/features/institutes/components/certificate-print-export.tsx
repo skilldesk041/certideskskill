@@ -4,8 +4,9 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { PSD_MAX_PAGES } from "@/lib/pdf/certificate-press-options";
 
-type Capabilities = { svg: boolean; eps: boolean; cmyk: boolean };
+type Capabilities = { svg: boolean; eps: boolean; cmyk: boolean; psd: boolean };
 
 export function CertificatePrintExport({
   ids,
@@ -24,7 +25,8 @@ export function CertificatePrintExport({
   const [downloaded, setDownloaded] = useState(false);
   const [loading, setLoading] = useState(false);
   const endpoint = `/api/institute/${documentType}s/${encodeURIComponent(ids[0]!)}/pdf`;
-  const batchLimit = documentType === "marksheet" ? 30 : 50;
+  const batchLimit =
+    format === "psd" ? PSD_MAX_PAGES : documentType === "marksheet" ? 30 : 50;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -117,14 +119,19 @@ export function CertificatePrintExport({
               { value: "pdf", label: "Print-ready PDF" },
               ...(capabilities?.svg ? [{ value: "svg", label: "SVG" }] : []),
               ...(capabilities?.eps ? [{ value: "eps", label: "EPS" }] : []),
+              ...(capabilities?.psd
+                ? [{ value: "psd", label: "Photoshop PSD · 300 DPI" }]
+                : []),
             ]}
           />
           <p className="text-muted text-xs">
             {format === "corel"
-              ? "Import the vector PDF in CorelDRAW and use Save As to create a native CDR file."
-              : format === "svg" || format === "eps"
-                ? "Conversion may outline fonts. Bulk exports download as a ZIP."
-                : "Bulk exports download as one multipage PDF."}
+              ? "Import the vector PDF in licensed CorelDRAW and use Save As to create the CDR file."
+              : format === "psd"
+                ? "Flattened RGB artwork at 300 DPI. Multipage and bulk exports download one PSD per page in a ZIP."
+                : format === "svg" || format === "eps"
+                  ? "Conversion may outline fonts. Bulk exports download as a ZIP."
+                  : "Bulk exports download as one multipage PDF."}
             {capabilities &&
               (!capabilities.svg || !capabilities.eps) &&
               " The server needs a converter to offer SVG and EPS."}
