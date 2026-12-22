@@ -16,7 +16,11 @@ import {
   convertPrintPdf,
   getCertificatePressCapabilities,
 } from "@/lib/pdf/certificate-press";
-import { certificatePressSchema } from "@/lib/pdf/certificate-press-options";
+import {
+  certificatePressSchema,
+  PSD_MAX_PAGES,
+} from "@/lib/pdf/certificate-press-options";
+import { convertPrintPdfToPsd } from "@/lib/pdf/print-psd";
 import { handleApiError, jsonError } from "@/lib/utils/api-response";
 import type { StudentMarksheetRecord } from "@/types/academic";
 
@@ -35,11 +39,11 @@ export async function GET(
     const query = request.nextUrl.searchParams;
     const format = query.get("format") ?? "pdf";
     const press = query.get("press");
-    if (!["pdf", "corel", "html", "svg", "eps"].includes(format))
+    if (!["pdf", "corel", "html", "svg", "eps", "psd"].includes(format))
       return jsonError(400, "INVALID_FORMAT", "Choose a supported marksheet format.");
     const bulk = query.get("bulkIds");
     if (
-      (bulk || press || ["corel", "svg", "eps"].includes(format)) &&
+      (bulk || press || ["corel", "svg", "eps", "psd"].includes(format)) &&
       actor.role !== "institute_admin" &&
       actor.role !== "super_admin"
     ) {
@@ -51,7 +55,9 @@ export async function GET(
     }
     if (press === "capabilities")
       return Response.json({ ...getCertificatePressCapabilities(), cmyk: false });
-    const professional = Boolean(press || ["corel", "svg", "eps"].includes(format));
+    const professional = Boolean(
+      press || ["corel", "svg", "eps", "psd"].includes(format)
+    );
     const options = professional
       ? certificatePressSchema.safeParse(Object.fromEntries(query))
       : undefined;
@@ -62,15 +68,16 @@ export async function GET(
         "Choose valid print settings and the RGB profile."
       );
     const ids = bulk ? [...new Set(bulk.split(","))] : [id];
+    const batchLimit = format === "psd" ? PSD_MAX_PAGES : 30;
     if (
-      ids.length > 30 ||
+      ids.length > batchLimit ||
       ids.some((value) => !/^[\w-]{1,180}$/.test(value)) ||
       (bulk && format === "html")
     ) {
       return jsonError(
         400,
         "INVALID_BATCH",
-        "Choose up to 30 valid marksheets for PDF export."
+        `Choose up to ${batchLimit} valid marksheets for export.`
       );
     }
     const db = getAdminFirestore();
@@ -145,10 +152,12 @@ export async function GET(
       !professional && !bulk && !first.record.templateVersion && format === "pdf"
         ? await renderMarksheetPdfBuffer({ ...first, marksheet: first.record })
         : await renderMarksheetBatch(items, options?.data);
-    const vector =
+    const converted =
       format === "svg" || format === "eps"
         ? await convertPrintPdf(bytes, format, bulk ? "Marksheets" : id)
-        : undefined;
+        : format === "psd"
+          ? await convertPrintPdfToPsd(bytes, bulk ? "Marksheets" : id, Boolean(bulk))
+          : undefined;
     if (bulk || professional)
       await recordAuditLog({
         action: "INSTITUTE_UPDATED",
@@ -158,11 +167,11 @@ export async function GET(
         targetId: bulk ? null : first.record.id,
         metadata: { marksheetExport: format, count: items.length },
       });
-    if (vector)
-      return new Response(Buffer.from(vector.bytes), {
+    if (converted)
+      return new Response(Buffer.from(converted.bytes), {
         headers: {
-          "Content-Type": vector.mime,
-          "Content-Disposition": `attachment; filename="${vector.name}"`,
+          "Content-Type": converted.mime,
+          "Content-Disposition": `attachment; filename="${converted.name}"`,
           "Cache-Control": "no-store",
         },
       });

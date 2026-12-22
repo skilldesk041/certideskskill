@@ -17,15 +17,21 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-  serverExternalPackages: ["playwright-core", "@sparticuz/chromium"],
+  serverExternalPackages: ["playwright-core", "@sparticuz/chromium", "@hyzyla/pdfium"],
   outputFileTracingIncludes: {
     "/api/institute/certificates/[id]/pdf": [
       "./node_modules/playwright-core/**/*",
       "./node_modules/@sparticuz/chromium/**/*",
+      "./node_modules/@hyzyla/pdfium/dist/pdfium.wasm",
     ],
     "/api/institute/certificates/**": [
       "./node_modules/playwright-core/**/*",
       "./node_modules/@sparticuz/chromium/**/*",
+    ],
+    "/api/institute/marksheets/[id]/pdf": [
+      "./node_modules/playwright-core/**/*",
+      "./node_modules/@sparticuz/chromium/**/*",
+      "./node_modules/@hyzyla/pdfium/dist/pdfium.wasm",
     ],
   },
   images: {

@@ -75,11 +75,32 @@ export function AdmitStudentForm({
   const [photoDataUrl, setPhotoDataUrl] = React.useState("");
   const [photoError, setPhotoError] = React.useState<string | null>(null);
   const [address, setAddress] = React.useState("");
-  const [admissionDate, setAdmissionDate] = React.useState(
+  const formatMonthValue = (date: Date) =>
+    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+
+  const parseLocalDate = (dateStr: string): Date | null => {
+    if (!dateStr) return null;
+    const d = new Date(`${dateStr}T00:00:00`);
+    return Number.isNaN(d.getTime()) ? null : d;
+  };
+
+  const getDefaultFeeStartMonth = (
+    nextSessionFrom: string,
+    nextAdmissionDate: string
+  ) => {
+    const base =
+      parseLocalDate(nextSessionFrom) ?? parseLocalDate(nextAdmissionDate) ?? new Date();
+    const admDate = parseLocalDate(nextAdmissionDate);
+    const day = admDate ? admDate.getDate() : base.getDate();
+    const offset = day > 15 ? 1 : 0;
+    return formatMonthValue(new Date(base.getFullYear(), base.getMonth() + offset, 1));
+  };
+
+  const [admissionDate, setAdmissionDate] = React.useState(() =>
     new Date().toISOString().slice(0, 10)
   );
   const [feeStartMonth, setFeeStartMonth] = React.useState(() =>
-    new Date().toISOString().slice(0, 7)
+    getDefaultFeeStartMonth("", new Date().toISOString().slice(0, 10))
   );
   const [courseName, setCourseName] = React.useState("");
   const [batchName, setBatchName] = React.useState("");
@@ -96,20 +117,19 @@ export function AdmitStudentForm({
   const activeBatchObj = eligibleBatches.find((b) => b.id === effectiveBatchId);
 
   const feeStartMonthOptions = React.useMemo(() => {
-    const base = sessionFromDate ? new Date(`${sessionFromDate}T00:00:00`) : new Date();
-    const validBase = Number.isNaN(base.getTime()) ? new Date() : base;
-    const opts: Array<{ value: string; label: string }> = [];
-    for (let offset = -2; offset <= 12; offset++) {
-      const d = new Date(validBase.getFullYear(), validBase.getMonth() + offset, 1);
-      const val = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-      const label = d.toLocaleDateString("en-IN", {
-        month: "long",
-        year: "numeric",
-      });
-      opts.push({ value: val, label });
-    }
-    return opts;
-  }, [sessionFromDate]);
+    const base =
+      parseLocalDate(sessionFromDate) ?? parseLocalDate(admissionDate) ?? new Date();
+    return [0, 1].map((offset) => {
+      const d = new Date(base.getFullYear(), base.getMonth() + offset, 1);
+      return {
+        value: formatMonthValue(d),
+        label: d.toLocaleDateString("en-IN", {
+          month: "long",
+          year: "numeric",
+        }),
+      };
+    });
+  }, [sessionFromDate, admissionDate]);
 
   const recalcSessionEndDate = (
     nextCourse: CourseRecord | undefined,
@@ -136,6 +156,12 @@ export function AdmitStudentForm({
   const handleSessionFromChange = (nextFromDate: string) => {
     setSessionFromDate(nextFromDate);
     recalcSessionEndDate(activeCourseObj, nextFromDate);
+    setFeeStartMonth(getDefaultFeeStartMonth(nextFromDate, admissionDate));
+  };
+
+  const handleAdmissionDateChange = (nextAdmissionDate: string) => {
+    setAdmissionDate(nextAdmissionDate);
+    setFeeStartMonth(getDefaultFeeStartMonth(sessionFromDate, nextAdmissionDate));
   };
   const effectiveAdmissionFeePaise = resolveAuthoritativeAdmissionChargePaise(
     admissionFeePaise,
@@ -608,7 +634,7 @@ export function AdmitStudentForm({
               label="Admission Date"
               type="date"
               value={admissionDate}
-              onChange={(e) => setAdmissionDate(e.target.value)}
+              onChange={(e) => handleAdmissionDateChange(e.target.value)}
             />
           </div>
           {activeCourses.length > 0 ? (
