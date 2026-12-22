@@ -14,7 +14,6 @@ import {
   MoreVertical,
   Phone,
   Plus,
-  Send,
   Users,
   X,
 } from "lucide-react";
@@ -134,47 +133,63 @@ export function StudentsDirectoryClient({
     };
   }, [openMenu]);
 
-  const fetchStudents = async (
-    nextPage: number,
-    nextSearch = search,
-    nextStatus = status
-  ) => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams({
-        page: String(nextPage),
-        status: nextStatus,
-      });
-      if (nextSearch.trim()) params.set("search", nextSearch.trim());
-      const res = await fetch(`/api/institute/students?${params.toString()}`);
-      const json = (await res.json()) as {
-        ok: boolean;
-        data?: {
-          items: EnrichedStudent[];
-          total: number;
-          page: number;
-          totalPages: number;
+  const fetchStudents = React.useCallback(
+    async (
+      nextPage: number,
+      nextSearch: string,
+      nextStatus: "all" | "active" | "disabled"
+    ) => {
+      setLoading(true);
+      try {
+        const params = new URLSearchParams({
+          page: String(nextPage),
+          status: nextStatus,
+        });
+        if (nextSearch.trim()) params.set("search", nextSearch.trim());
+        const res = await fetch(`/api/institute/students?${params.toString()}`);
+        const json = (await res.json()) as {
+          ok: boolean;
+          data?: {
+            items: EnrichedStudent[];
+            total: number;
+            page: number;
+            totalPages: number;
+          };
         };
-      };
-      if (res.ok && json.ok && json.data) {
-        setItems(json.data.items);
-        setTotal(json.data.total);
-        setPage(json.data.page);
-        setTotalPages(json.data.totalPages);
-        if (json.data.items.length > 0) {
-          setSelectedStudent((prev) =>
-            prev && json.data!.items.some((i) => i.id === prev.id)
-              ? prev
-              : json.data!.items[0]!
-          );
-        } else {
-          setSelectedStudent(null);
+        if (res.ok && json.ok && json.data) {
+          setItems(json.data.items);
+          setTotal(json.data.total);
+          setPage(json.data.page);
+          setTotalPages(json.data.totalPages);
+          if (json.data.items.length > 0) {
+            setSelectedStudent((prev) =>
+              prev && json.data!.items.some((i) => i.id === prev.id)
+                ? prev
+                : json.data!.items[0]!
+            );
+          } else {
+            setSelectedStudent(null);
+          }
         }
+      } finally {
+        setLoading(false);
       }
-    } finally {
-      setLoading(false);
+    },
+    []
+  );
+
+  // Realtime debounced search
+  const hasMountedRef = React.useRef(false);
+  React.useEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
     }
-  };
+    const timer = setTimeout(() => {
+      void fetchStudents(1, search, status);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [search, status, fetchStudents]);
 
   const courseCategories = React.useMemo(() => {
     const unique = Array.from(
@@ -618,7 +633,7 @@ export function StudentsDirectoryClient({
                 variant="outline"
                 size="sm"
                 disabled={page <= 1 || loading}
-                onClick={() => fetchStudents(page - 1)}
+                onClick={() => fetchStudents(page - 1, search, status)}
                 leftIcon={<ChevronLeft className="h-3.5 w-3.5" />}
               >
                 Prev
@@ -631,7 +646,7 @@ export function StudentsDirectoryClient({
                 variant="outline"
                 size="sm"
                 disabled={page >= totalPages || loading}
-                onClick={() => fetchStudents(page + 1)}
+                onClick={() => fetchStudents(page + 1, search, status)}
                 rightIcon={<ChevronRight className="h-3.5 w-3.5" />}
               >
                 Next
@@ -887,19 +902,11 @@ export function StudentsDirectoryClient({
                 <div className="flex flex-wrap gap-2">
                   <Link
                     prefetch={false}
-                    href="/institute/fees"
+                    href={`/institute/fees/collect?studentId=${encodeURIComponent(selectedStudent.id)}`}
                     className={buttonVariants({ variant: "outline", size: "sm" })}
                   >
                     <IndianRupee className="h-3.5 w-3.5" aria-hidden="true" />
-                    Add Fee
-                  </Link>
-                  <Link
-                    prefetch={false}
-                    href={`/institute/students/${selectedStudent.id}`}
-                    className={buttonVariants({ variant: "outline", size: "sm" })}
-                  >
-                    <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                    Send Message
+                    Collect Fee
                   </Link>
                   <Link
                     prefetch={false}
@@ -931,7 +938,7 @@ export function StudentsDirectoryClient({
           </Link>
           <Link
             prefetch={false}
-            href="/institute/fees"
+            href={`/institute/fees/collect?studentId=${encodeURIComponent(openMenu.student.id)}`}
             onClick={() => setOpenMenu(null)}
             className="hover:bg-background block rounded-lg px-2.5 py-2 font-medium"
           >

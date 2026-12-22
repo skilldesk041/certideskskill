@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, BookOpen, CheckCircle2 } from "lucide-react";
+import { AlertCircle, BookOpen, CheckCircle2, Sparkles } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -58,6 +58,151 @@ function mapCourseSubjectsToRows(course: CourseRecord | undefined): SubjectRow[]
     });
 }
 
+function generateVariedMarksForPercentage(
+  rows: SubjectRow[],
+  targetPct: number
+): SubjectRow[] {
+  const totalMax = rows.reduce((sum, r) => sum + r.maxMarks, 0);
+  if (rows.length === 0 || totalMax <= 0) return rows;
+
+  const clampedPct = Math.max(0, Math.min(100, targetPct));
+  const targetTotal = Math.max(
+    0,
+    Math.min(totalMax, Math.round((clampedPct / 100) * totalMax))
+  );
+
+  // Proportional base totals per subject
+  const subjectTotals = rows.map((r) => {
+    const raw = (r.maxMarks / totalMax) * targetTotal;
+    return Math.max(0, Math.min(r.maxMarks, Math.floor(raw)));
+  });
+
+  // Determine per-subject floor to keep subjects passing when target allows it
+  const minBounds = rows.map((r) => {
+    const passFloor = Math.min(r.maxMarks, r.passingMarks);
+    return passFloor;
+  });
+  const totalPassFloor = minBounds.reduce((s, m) => s + m, 0);
+  const effectiveMins = targetTotal >= totalPassFloor ? minBounds : rows.map(() => 0);
+
+  // Adjust sum to exactly targetTotal
+  let currentSum = subjectTotals.reduce((s, v) => s + v, 0);
+  let guard = 0;
+  while (currentSum < targetTotal && guard < totalMax * 2) {
+    guard++;
+    const candidates = rows
+      .map((r, i) => (subjectTotals[i]! < r.maxMarks ? i : -1))
+      .filter((i) => i >= 0);
+    if (candidates.length === 0) break;
+    const idx = candidates[Math.floor(Math.random() * candidates.length)]!;
+    subjectTotals[idx] = subjectTotals[idx]! + 1;
+    currentSum++;
+  }
+  while (currentSum > targetTotal && guard < totalMax * 4) {
+    guard++;
+    const candidates = rows
+      .map((_r, i) => (subjectTotals[i]! > effectiveMins[i]! ? i : -1))
+      .filter((i) => i >= 0);
+    if (candidates.length === 0) break;
+    const idx = candidates[Math.floor(Math.random() * candidates.length)]!;
+    subjectTotals[idx] = subjectTotals[idx]! - 1;
+    currentSum--;
+  }
+
+  // Spread values naturally (zero-sum random transfers) so subjects differ
+  const spreadRounds = Math.max(rows.length * 6, 20);
+  for (let round = 0; round < spreadRounds; round++) {
+    if (rows.length < 2) break;
+    const i = Math.floor(Math.random() * rows.length);
+    const j = Math.floor(Math.random() * rows.length);
+    if (i === j) continue;
+    const maxStep = Math.min(
+      3,
+      rows[i]!.maxMarks - subjectTotals[i]!,
+      subjectTotals[j]! - effectiveMins[j]!
+    );
+    if (maxStep <= 0) continue;
+    const delta = 1 + Math.floor(Math.random() * maxStep);
+    subjectTotals[i] = subjectTotals[i]! + delta;
+    subjectTotals[j] = subjectTotals[j]! - delta;
+  }
+
+  // De-duplicate identical totals where possible using zero-sum +-1/+-2 swaps
+  for (let pass = 0; pass < 3; pass++) {
+    const seen = new Map<number, number>();
+    for (let i = 0; i < subjectTotals.length; i++) {
+      const val = subjectTotals[i]!;
+      if (!seen.has(val)) {
+        seen.set(val, i);
+        continue;
+      }
+      // Try swapping +1/-1 with another index that produces unique values
+      const existingSet = new Set(subjectTotals);
+      for (let j = 0; j < subjectTotals.length; j++) {
+        if (i === j) continue;
+        const canIncI =
+          subjectTotals[i]! + 1 <= rows[i]!.maxMarks &&
+          subjectTotals[j]! - 1 >= effectiveMins[j]!;
+        const canDecI =
+          subjectTotals[i]! - 1 >= effectiveMins[i]! &&
+          subjectTotals[j]! + 1 <= rows[j]!.maxMarks;
+        if (
+          canIncI &&
+          !existingSet.has(subjectTotals[i]! + 1) &&
+          !existingSet.has(subjectTotals[j]! - 1)
+        ) {
+          subjectTotals[i] = subjectTotals[i]! + 1;
+          subjectTotals[j] = subjectTotals[j]! - 1;
+          break;
+        }
+        if (
+          canDecI &&
+          !existingSet.has(subjectTotals[i]! - 1) &&
+          !existingSet.has(subjectTotals[j]! + 1)
+        ) {
+          subjectTotals[i] = subjectTotals[i]! - 1;
+          subjectTotals[j] = subjectTotals[j]! + 1;
+          break;
+        }
+      }
+      seen.set(subjectTotals[i]!, i);
+    }
+  }
+
+  // Split each subject total naturally into theory & lab
+  return rows.map((r, i) => {
+    const total = subjectTotals[i]!;
+    if (r.labMax <= 0) {
+      return {
+        ...r,
+        theoryObtained: String(total),
+        labObtained: "0",
+      };
+    }
+    if (r.theoryMax <= 0) {
+      return {
+        ...r,
+        theoryObtained: "0",
+        labObtained: String(total),
+      };
+    }
+
+    const baseLab = Math.round((r.labMax / r.maxMarks) * total);
+    const minLab = Math.max(0, total - r.theoryMax);
+    const maxLab = Math.min(r.labMax, total);
+    // Slight natural variance (+/- 2 marks) clamped to bounds
+    const jitter = Math.floor(Math.random() * 5) - 2;
+    const lab = Math.max(minLab, Math.min(maxLab, baseLab + jitter));
+    const theory = total - lab;
+
+    return {
+      ...r,
+      theoryObtained: String(theory),
+      labObtained: String(lab),
+    };
+  });
+}
+
 export function DirectMarksheetEntry({
   students,
   courses = [],
@@ -97,10 +242,43 @@ export function DirectMarksheetEntry({
     setRows(mapCourseSubjectsToRows(nextCourse));
   };
   const [saving, setSaving] = React.useState(false);
+  const [targetPct, setTargetPct] = React.useState("");
   const [feedback, setFeedback] = React.useState<{
     type: "success" | "error";
     text: string;
   } | null>(null);
+
+  const handleAutoFillByPercentage = () => {
+    if (rows.length === 0) {
+      setFeedback({ type: "error", text: "Add subjects to this course first." });
+      return;
+    }
+    const parsed = Number(targetPct);
+    if (
+      targetPct.trim() === "" ||
+      !Number.isFinite(parsed) ||
+      parsed < 0 ||
+      parsed > 100
+    ) {
+      setFeedback({
+        type: "error",
+        text: "Enter a valid target percentage between 0 and 100.",
+      });
+      return;
+    }
+    const generated = generateVariedMarksForPercentage(rows, parsed);
+    setRows(generated);
+    const totalMax = generated.reduce((s, r) => s + r.maxMarks, 0);
+    const totalObt = generated.reduce(
+      (s, r) => s + Number(r.theoryObtained || 0) + Number(r.labObtained || 0),
+      0
+    );
+    const actualPct = totalMax > 0 ? Math.round((totalObt / totalMax) * 10000) / 100 : 0;
+    setFeedback({
+      type: "success",
+      text: `Auto-filled varied marks: ${totalObt} / ${totalMax} (${actualPct}%). Click Auto-Fill again for another variation.`,
+    });
+  };
 
   const summary = React.useMemo(() => {
     let totalMax = 0;
@@ -260,6 +438,47 @@ export function DirectMarksheetEntry({
               value={examDate}
               onChange={(event) => setExamDate(event.target.value)}
             />
+            <div className="space-y-1.5">
+              <label
+                htmlFor="target-pct-autofill"
+                className="text-foreground block text-xs font-medium"
+              >
+                Auto-Fill by Target Percentage (%)
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  id="target-pct-autofill"
+                  type="number"
+                  min={0}
+                  max={100}
+                  step="0.01"
+                  placeholder="e.g. 91"
+                  value={targetPct}
+                  onChange={(e) => setTargetPct(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleAutoFillByPercentage();
+                    }
+                  }}
+                  className="border-border bg-background text-foreground placeholder:text-muted focus:border-primary h-10 w-full rounded-lg border px-3 text-sm tabular-nums focus:outline-none"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={rows.length === 0}
+                  onClick={handleAutoFillByPercentage}
+                  className="h-10 shrink-0 whitespace-nowrap"
+                >
+                  <Sparkles className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                  Auto-Fill
+                </Button>
+              </div>
+              <p className="text-muted text-[11px]">
+                Generates varied theory &amp; lab marks matching your exact target %.
+              </p>
+            </div>
           </div>
 
           <div className="border-border overflow-x-auto rounded-xl border">

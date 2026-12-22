@@ -42,7 +42,8 @@ export async function listInquiries(actor: SessionUser): Promise<InquiryRecord[]
   const institute = await resolveAuthorizedInstitute(actor);
   const snap = await inquiriesCol().where("instituteId", "==", institute.id).get();
   return snap.docs
-    .map((d) => d.data() as InquiryRecord)
+    .map((d) => d.data() as InquiryRecord & { deleted?: boolean })
+    .filter((item) => !item.deleted)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
