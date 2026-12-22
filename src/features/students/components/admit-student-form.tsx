@@ -84,8 +84,12 @@ export function AdmitStudentForm({
     return Number.isNaN(d.getTime()) ? null : d;
   };
 
-  const getDefaultFeeStartMonth = (nextSessionFrom: string, nextAdmissionDate: string) => {
-    const base = parseLocalDate(nextSessionFrom) ?? parseLocalDate(nextAdmissionDate) ?? new Date();
+  const getDefaultFeeStartMonth = (
+    nextSessionFrom: string,
+    nextAdmissionDate: string
+  ) => {
+    const base =
+      parseLocalDate(nextSessionFrom) ?? parseLocalDate(nextAdmissionDate) ?? new Date();
     const admDate = parseLocalDate(nextAdmissionDate);
     const day = admDate ? admDate.getDate() : base.getDate();
     const offset = day > 15 ? 1 : 0;
