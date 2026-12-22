@@ -107,6 +107,8 @@ export interface StudentFeePlanRecord {
   durationMonths?: number;
   admissionFeePaise?: number;
   startDate?: string;
+  feeStartMonth?: string;
+  paidByLabel?: Record<string, number>;
   discountPaise: number;
   paidPaise: number;
   pendingPaise: number;

@@ -671,10 +671,16 @@ export async function updateStudentProfile(
     after: string | null;
   }> = [];
 
+  const feePlansCol = db.collection("student_fee_plans");
+  const feePlansQuery = feePlansCol
+    .where("instituteId", "==", institute.id)
+    .where("studentId", "==", studentId);
+
   const updated = await db.runTransaction(async (tx) => {
-    const [studentSnap, instSnap] = await Promise.all([
+    const [studentSnap, instSnap, feePlansSnap] = await Promise.all([
       tx.get(studentRef),
       tx.get(instRef),
+      tx.get(feePlansQuery),
     ]);
     const existing = studentSnap.data();
     const latestInst = instSnap.data();
@@ -684,6 +690,26 @@ export async function updateStudentProfile(
     }
     if (!instSnap.exists || !latestInst || latestInst.status !== "active") {
       throw new AuthError(423, "INSTITUTE_SUSPENDED", "Institute is not active.");
+    }
+
+    const nextSessionFromDate =
+      input.sessionFromDate !== undefined
+        ? input.sessionFromDate
+        : (existing.sessionFromDate ?? "");
+    const nextSessionToDate =
+      input.sessionToDate !== undefined
+        ? input.sessionToDate
+        : (existing.sessionToDate ?? "");
+    if (
+      nextSessionFromDate &&
+      nextSessionToDate &&
+      nextSessionToDate <= nextSessionFromDate
+    ) {
+      throw new AuthError(
+        400,
+        "INVALID_SESSION_DATES",
+        "Session To Date must be after Session From Date."
+      );
     }
 
     chargeableChanges = detectChargeableProfileChanges(existing, input);
@@ -715,20 +741,75 @@ export async function updateStudentProfile(
       });
     }
 
+    const nowIso = new Date().toISOString();
     const nextRecord: StudentRecord = {
       ...existing,
       fullName: input.fullName,
       phone: input.phone,
       guardianName: input.guardianName ?? existing.guardianName ?? "",
+      motherName: input.motherName ?? existing.motherName ?? "",
       guardianPhone: input.guardianPhone ?? existing.guardianPhone ?? "",
+      dob: input.dob ?? existing.dob ?? "",
+      ...(input.gender !== undefined
+        ? { gender: input.gender }
+        : existing.gender
+          ? { gender: existing.gender }
+          : {}),
+      sessionFromDate: nextSessionFromDate,
+      sessionToDate: nextSessionToDate,
+      qualification: input.qualification ?? existing.qualification ?? "",
+      idProofType: input.idProofType ?? existing.idProofType ?? "",
+      idProofNumber: input.idProofNumber ?? existing.idProofNumber ?? "",
       address: input.address ?? existing.address ?? "",
       courseId: input.courseId ?? existing.courseId ?? null,
       batchId: input.batchId ?? existing.batchId ?? null,
       courseName: input.courseName,
       batchName: input.batchName,
-      updatedAt: new Date().toISOString(),
+      updatedAt: nowIso,
     };
     tx.set(studentRef, nextRecord);
+
+    // Dynamically sync fee plan starting month whenever session start date / fee start month changes
+    const prevSessionMonth = (existing.sessionFromDate ?? "").slice(0, 7);
+    const nextSessionMonth = nextSessionFromDate.slice(0, 7);
+    const explicitFeeStartMonth = input.feeStartMonth?.trim() ?? "";
+    const resolvedFeeStartMonth =
+      explicitFeeStartMonth ||
+      (
+        nextSessionFromDate ||
+        existing.admissionDate ||
+        existing.createdAt.slice(0, 10)
+      ).slice(0, 7);
+    const sessionMonthChanged =
+      Boolean(explicitFeeStartMonth) ||
+      (Boolean(nextSessionMonth) && nextSessionMonth !== prevSessionMonth);
+
+    if (
+      sessionMonthChanged &&
+      /^\d{4}-\d{2}$/.test(resolvedFeeStartMonth) &&
+      !feePlansSnap.empty
+    ) {
+      const nextStartDate = `${resolvedFeeStartMonth}-01`;
+      for (const planDoc of feePlansSnap.docs) {
+        const planData = planDoc.data() as {
+          startDate?: string;
+          feeStartMonth?: string;
+        };
+        const currentPlanMonth = (
+          planData.feeStartMonth ||
+          planData.startDate ||
+          ""
+        ).slice(0, 7);
+        if (currentPlanMonth !== resolvedFeeStartMonth) {
+          tx.update(planDoc.ref, {
+            startDate: nextStartDate,
+            feeStartMonth: resolvedFeeStartMonth,
+            updatedAt: nowIso,
+          });
+        }
+      }
+    }
+
     return nextRecord;
   });
 

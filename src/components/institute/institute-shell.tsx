@@ -20,6 +20,7 @@ import {
   LogOut,
   Menu,
   MessageSquare,
+  PhoneCall,
   Search,
   Settings,
   User,
@@ -62,6 +63,7 @@ const iconComponents: Record<InstituteNavIcon, LucideIcon> = {
   clipboardCheck: ClipboardCheck,
   award: Award,
   indianRupee: IndianRupee,
+  phoneCall: PhoneCall,
   wallet: Wallet,
   barChart3: BarChart3,
   messageSquare: MessageSquare,
@@ -94,6 +96,22 @@ export function InstituteShell({ user, institute, children }: InstituteShellProp
     Array<{ id: string; fullName: string; studentCode: string; courseName: string }>
   >([]);
   const [searchOpen, setSearchOpen] = React.useState(false);
+  const [followUpBadge, setFollowUpBadge] = React.useState<number>(0);
+
+  React.useEffect(() => {
+    let active = true;
+    fetch("/api/institute/finance/follow-ups/badge")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { ok?: boolean; data?: { count?: number } } | null) => {
+        if (active && json?.ok && typeof json.data?.count === "number") {
+          setFollowUpBadge(json.data.count);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   React.useEffect(() => {
     const q = searchQuery.trim();
@@ -151,9 +169,12 @@ export function InstituteShell({ user, institute, children }: InstituteShellProp
           label: item.label,
           href: item.href,
           icon: iconComponents[item.icon],
+          ...(item.href === "/institute/fees/follow-ups" && followUpBadge > 0
+            ? { badgeCount: followUpBadge }
+            : {}),
         })),
       })),
-    [visibleGroups]
+    [visibleGroups, followUpBadge]
   );
 
   const pageTitle = React.useMemo(() => {

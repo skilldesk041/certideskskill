@@ -21,6 +21,8 @@ export interface FeeCollectStudentOption {
   studentId: string;
   fullName: string;
   courseName: string;
+  phone?: string | undefined;
+  sessionFromDate?: string | undefined;
   admissionDate?: string | undefined;
   courseFeePaise?: number | undefined;
   monthlyFeePaise?: number | undefined;
@@ -112,8 +114,25 @@ export function FeeCollectClient({
   // Build synthetic plan preview if student has no plan yet so monthly breakdown works seamlessly
   const effectivePlan = React.useMemo<StudentFeePlanRecord | null>(() => {
     if (!selectedEntry) return null;
-    if (selectedEntry.plan) return selectedEntry.plan;
     const meta = selectedEntry.studentMeta;
+    const sessionStartRaw = meta?.sessionFromDate || meta?.admissionDate || "";
+    const sessionStartMonth = /^\d{4}-\d{2}/.test(sessionStartRaw)
+      ? sessionStartRaw.slice(0, 7)
+      : "";
+    if (selectedEntry.plan) {
+      if (
+        !selectedEntry.plan.feeStartMonth &&
+        !selectedEntry.plan.startDate &&
+        sessionStartMonth
+      ) {
+        return {
+          ...selectedEntry.plan,
+          feeStartMonth: sessionStartMonth,
+          startDate: `${sessionStartMonth}-01`,
+        };
+      }
+      return selectedEntry.plan;
+    }
     const total = meta?.courseFeePaise ?? 0;
     if (total <= 0) return null;
     return {
@@ -133,7 +152,10 @@ export function FeeCollectClient({
       ...(meta?.admissionFeePaise !== undefined
         ? { admissionFeePaise: meta.admissionFeePaise }
         : {}),
-      startDate: meta?.admissionDate || new Date().toISOString(),
+      startDate: sessionStartMonth
+        ? `${sessionStartMonth}-01`
+        : meta?.admissionDate || new Date().toISOString(),
+      ...(sessionStartMonth ? { feeStartMonth: sessionStartMonth } : {}),
       discountPaise: 0,
       paidPaise: 0,
       pendingPaise: total,

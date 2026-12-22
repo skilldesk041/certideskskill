@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, CheckCircle2, Trash2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, MessageCircle, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,9 +13,13 @@ import type { FeePaymentRecord, StudentFeePlanRecord } from "@/types/academic";
 export function FeeTransactionsClient({
   initialPayments,
   plans = [],
+  studentPhones = {},
+  instituteName = "",
 }: {
   initialPayments: FeePaymentRecord[];
   plans?: StudentFeePlanRecord[];
+  studentPhones?: Record<string, string>;
+  instituteName?: string;
 }) {
   const router = useRouter();
   const [payments, setPayments] = React.useState(initialPayments);
@@ -107,6 +111,30 @@ export function FeeTransactionsClient({
     } finally {
       setLoading(false);
     }
+  };
+
+  const buildWhatsAppUrl = (p: FeePaymentRecord, plan?: StudentFeePlanRecord) => {
+    const rawPhone = studentPhones[p.studentId] ?? "";
+    const digits = rawPhone.replace(/\D/g, "");
+    const phoneWithCountry = digits.length === 10 ? `91${digits}` : digits;
+    const isReversed = p.status === "reversed";
+    const lines = [
+      instituteName ? `*${instituteName} — Fee Transaction*` : "*Fee Transaction Detail*",
+      `Student: ${p.studentName}${plan?.studentCode ? ` (${plan.studentCode})` : ""}`,
+      ...(plan?.courseName ? [`Course: ${plan.courseName}`] : []),
+      `Transaction ID: ${p.id}`,
+      ...(p.receiptNo ? [`Receipt No: ${p.receiptNo}`] : []),
+      ...(p.note ? [`Period / Ref: ${p.note}`] : []),
+      `Amount: Rs. ${(p.amountPaise / 100).toFixed(2)}`,
+      `Payment Method: ${p.paymentMode.toUpperCase()}`,
+      `Status: ${isReversed ? `Reversed${p.reversalRef ? ` (${p.reversalRef})` : ""}` : "Posted"}`,
+      ...(plan ? [`Remaining Balance: Rs. ${(plan.pendingPaise / 100).toFixed(2)}`] : []),
+      `Date: ${(p.paidAt || p.createdAt).slice(0, 10)}`,
+    ];
+    const base = phoneWithCountry
+      ? `https://wa.me/${phoneWithCountry}`
+      : "https://wa.me/";
+    return `${base}?text=${encodeURIComponent(lines.join("\n"))}`;
   };
 
   return (
@@ -252,20 +280,32 @@ export function FeeTransactionsClient({
                           {p.createdAt.slice(0, 10)}
                         </td>
                         <td className="px-3 py-2.5">
-                          {!isReversed && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              aria-label={`Delete / Reverse ${p.id}`}
-                              onClick={() => setDeleteTarget(p)}
+                          <div className="flex items-center gap-1">
+                            <a
+                              href={buildWhatsAppUrl(p, plan)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title="Send transaction details on WhatsApp"
+                              aria-label={`Send ${p.id} details on WhatsApp`}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-emerald-600 transition-colors hover:bg-emerald-500/15 dark:text-emerald-400"
                             >
-                              <Trash2
-                                className="text-danger h-3.5 w-3.5"
-                                aria-hidden="true"
-                              />
-                            </Button>
-                          )}
+                              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                            </a>
+                            {!isReversed && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                aria-label={`Delete / Reverse ${p.id}`}
+                                onClick={() => setDeleteTarget(p)}
+                              >
+                                <Trash2
+                                  className="text-danger h-3.5 w-3.5"
+                                  aria-hidden="true"
+                                />
+                              </Button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
