@@ -47,7 +47,9 @@ export function AddFollowUpModal({
   defaultCreatePromise?: boolean;
 }) {
   const [search, setSearch] = React.useState("");
-  const [searchResults, setSearchResults] = React.useState<AddFollowUpStudentPreset[]>([]);
+  const [searchResults, setSearchResults] = React.useState<AddFollowUpStudentPreset[]>(
+    []
+  );
   const [selectedStudent, setSelectedStudent] =
     React.useState<AddFollowUpStudentPreset | null>(presetStudent ?? null);
 
@@ -82,8 +84,19 @@ export function AddFollowUpModal({
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [success, setSuccess] = React.useState<string | null>(null);
+  const [prevOpen, setPrevOpen] = React.useState(open);
+  const [prevPresetStudent, setPrevPresetStudent] = React.useState(presetStudent);
+  const [prevDefaultCreatePromise, setPrevDefaultCreatePromise] =
+    React.useState(defaultCreatePromise);
 
-  React.useEffect(() => {
+  if (
+    open !== prevOpen ||
+    presetStudent !== prevPresetStudent ||
+    defaultCreatePromise !== prevDefaultCreatePromise
+  ) {
+    setPrevOpen(open);
+    setPrevPresetStudent(presetStudent);
+    setPrevDefaultCreatePromise(defaultCreatePromise);
     if (open) {
       setSelectedStudent(presetStudent ?? null);
       setCreatePromise(defaultCreatePromise);
@@ -96,17 +109,17 @@ export function AddFollowUpModal({
       setCustomDelayReason("");
       setNextFollowUpDate("");
     }
-  }, [open, presetStudent, defaultCreatePromise]);
+  }
 
   // Debounced student search when no preset student is selected
   React.useEffect(() => {
     if (!open || presetStudent) return;
     const q = search.trim();
-    if (q.length < 2) {
-      setSearchResults([]);
-      return;
-    }
     const timer = setTimeout(async () => {
+      if (q.length < 2) {
+        setSearchResults([]);
+        return;
+      }
       try {
         const res = await fetch(
           `/api/institute/finance/follow-ups?search=${encodeURIComponent(q)}&pageSize=8`
@@ -291,7 +304,8 @@ export function AddFollowUpModal({
                       className="hover:bg-background flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-xs"
                     >
                       <span>
-                        <strong>{st.fullName}</strong> ({st.studentCode}) · {st.courseName}
+                        <strong>{st.fullName}</strong> ({st.studentCode}) ·{" "}
+                        {st.courseName}
                       </span>
                       <span className="text-danger font-semibold tabular-nums">
                         {st.remainingFeePaise !== undefined
@@ -363,10 +377,7 @@ export function AddFollowUpModal({
               onChange={(e) => {
                 const next = e.target.value as FollowUpCallOutcome;
                 setCallOutcome(next);
-                if (
-                  next === "promised_to_pay" ||
-                  next === "partial_payment_promised"
-                ) {
+                if (next === "promised_to_pay" || next === "partial_payment_promised") {
                   setCreatePromise(true);
                 }
               }}
@@ -515,9 +526,7 @@ export function AddFollowUpModal({
               <Select
                 label="Priority"
                 value={reminderPriority}
-                onChange={(e) =>
-                  setReminderPriority(e.target.value as FollowUpPriority)
-                }
+                onChange={(e) => setReminderPriority(e.target.value as FollowUpPriority)}
                 options={[
                   { value: "low", label: "Low" },
                   { value: "normal", label: "Normal" },

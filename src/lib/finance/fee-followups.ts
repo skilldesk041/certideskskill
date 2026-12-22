@@ -184,7 +184,9 @@ export function renderFollowUpTemplate(
     .replace(/\{remaining_amount\}/gi, vars.remainingAmount ?? "0");
 }
 
-export function normalizeIndianWhatsAppPhone(raw: string | null | undefined): string | null {
+export function normalizeIndianWhatsAppPhone(
+  raw: string | null | undefined
+): string | null {
   if (!raw) return null;
   const digits = raw.replace(/\D/g, "");
   if (digits.length < 10) return null;

@@ -775,10 +775,11 @@ export async function updateStudentProfile(
     const explicitFeeStartMonth = input.feeStartMonth?.trim() ?? "";
     const resolvedFeeStartMonth =
       explicitFeeStartMonth ||
-      (nextSessionFromDate || existing.admissionDate || existing.createdAt.slice(0, 10)).slice(
-        0,
-        7
-      );
+      (
+        nextSessionFromDate ||
+        existing.admissionDate ||
+        existing.createdAt.slice(0, 10)
+      ).slice(0, 7);
     const sessionMonthChanged =
       Boolean(explicitFeeStartMonth) ||
       (Boolean(nextSessionMonth) && nextSessionMonth !== prevSessionMonth);

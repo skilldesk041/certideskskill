@@ -518,7 +518,7 @@ export function UdharClient({ permissions }: { permissions: Permissions }) {
                       className={`absolute inset-x-0 top-0 h-1 ${accentBar}`}
                     />
                     <div className="flex items-start justify-between gap-2">
-                      <p className={`text-xs font-semibold leading-snug ${labelClass}`}>
+                      <p className={`text-xs leading-snug font-semibold ${labelClass}`}>
                         {label}
                       </p>
                       <span
@@ -529,7 +529,7 @@ export function UdharClient({ permissions }: { permissions: Permissions }) {
                       </span>
                     </div>
                     <p
-                      className={`mt-2.5 text-lg font-extrabold break-words tabular-nums tracking-tight sm:text-xl ${valueClass}`}
+                      className={`mt-2.5 text-lg font-extrabold tracking-tight break-words tabular-nums sm:text-xl ${valueClass}`}
                     >
                       {currency ? money(rawVal) : rawVal}
                       {key === "recovery" ? "%" : ""}

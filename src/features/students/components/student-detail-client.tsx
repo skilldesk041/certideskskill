@@ -256,7 +256,9 @@ export function StudentDetailClient({
       setSessionFromDate(json.data.student.sessionFromDate ?? "");
       setSessionToDate(json.data.student.sessionToDate ?? "");
       setShowEditChargeConfirm(false);
-      setMessage("Student profile updated successfully. Fee schedule start month stays synced with Session From date.");
+      setMessage(
+        "Student profile updated successfully. Fee schedule start month stays synced with Session From date."
+      );
       router.refresh();
     } finally {
       setLoading(false);
@@ -637,7 +639,8 @@ export function StudentDetailClient({
                   />
                 </div>
                 <p className="text-muted text-[11px]">
-                  Changing <span className="font-medium text-foreground">Session From</span>{" "}
+                  Changing{" "}
+                  <span className="text-foreground font-medium">Session From</span>{" "}
                   automatically syncs the student&apos;s starting month in Fee Collect.
                 </p>
               </div>

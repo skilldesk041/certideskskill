@@ -1630,9 +1630,8 @@ export async function cancelInstituteReceipt(
   });
 
   if (result.paymentId) {
-    const { reversePromiseAllocationsForPayment } = await import(
-      "./fee-followup.service"
-    );
+    const { reversePromiseAllocationsForPayment } =
+      await import("./fee-followup.service");
     await reversePromiseAllocationsForPayment({
       instituteId: institute.id,
       studentId: result.studentId,

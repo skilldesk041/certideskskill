@@ -115,8 +115,7 @@ export function FeeCollectClient({
   const effectivePlan = React.useMemo<StudentFeePlanRecord | null>(() => {
     if (!selectedEntry) return null;
     const meta = selectedEntry.studentMeta;
-    const sessionStartRaw =
-      meta?.sessionFromDate || meta?.admissionDate || "";
+    const sessionStartRaw = meta?.sessionFromDate || meta?.admissionDate || "";
     const sessionStartMonth = /^\d{4}-\d{2}/.test(sessionStartRaw)
       ? sessionStartRaw.slice(0, 7)
       : "";

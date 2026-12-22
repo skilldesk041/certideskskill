@@ -1,16 +1,8 @@
 export type FollowUpContactMethod =
-  | "phone_call"
-  | "whatsapp"
-  | "sms"
-  | "in_person"
-  | "other";
+  "phone_call" | "whatsapp" | "sms" | "in_person" | "other";
 
 export type FollowUpContactedPerson =
-  | "student"
-  | "father"
-  | "mother"
-  | "guardian"
-  | "other";
+  "student" | "father" | "mother" | "guardian" | "other";
 
 export type FollowUpCallOutcome =
   | "promised_to_pay"
@@ -36,11 +28,7 @@ export type FollowUpDelayReason =
   | "other";
 
 export type FollowUpTaskStatus =
-  | "pending"
-  | "due_today"
-  | "overdue"
-  | "completed"
-  | "cancelled";
+  "pending" | "due_today" | "overdue" | "completed" | "cancelled";
 
 export type PaymentPromiseStatus =
   | "active"

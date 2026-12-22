@@ -20,10 +20,16 @@ export function WhatsAppPreviewModal({
   initialMessage: string;
 }) {
   const [message, setMessage] = React.useState(initialMessage);
+  const [prevOpen, setPrevOpen] = React.useState(open);
+  const [prevInitialMessage, setPrevInitialMessage] = React.useState(initialMessage);
 
-  React.useEffect(() => {
-    if (open) setMessage(initialMessage);
-  }, [open, initialMessage]);
+  if (open !== prevOpen || initialMessage !== prevInitialMessage) {
+    setPrevOpen(open);
+    setPrevInitialMessage(initialMessage);
+    if (open) {
+      setMessage(initialMessage);
+    }
+  }
 
   if (!open) return null;
 

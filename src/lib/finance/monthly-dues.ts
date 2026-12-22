@@ -39,7 +39,12 @@ function parseStartMonthDate(raw: string | undefined, fallback: Date): Date {
     if (match) {
       const year = Number(match[1]);
       const month = Number(match[2]);
-      if (Number.isInteger(year) && Number.isInteger(month) && month >= 1 && month <= 12) {
+      if (
+        Number.isInteger(year) &&
+        Number.isInteger(month) &&
+        month >= 1 &&
+        month <= 12
+      ) {
         return new Date(year, month - 1, 1);
       }
     }

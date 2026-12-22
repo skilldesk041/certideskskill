@@ -272,15 +272,21 @@ export async function getFeeFollowUpsOverview(
       ? params.month
       : todayIso.slice(0, 7);
 
-  const [studentsSnap, plansSnap, followUpsSnap, promisesSnap, allocationsSnap, staffMap] =
-    await Promise.all([
-      studentsCollection().where("instituteId", "==", institute.id).get(),
-      feePlansCol().where("instituteId", "==", institute.id).get(),
-      feeFollowUpsCollection().where("instituteId", "==", institute.id).get(),
-      feePaymentPromisesCollection().where("instituteId", "==", institute.id).get(),
-      feePromiseAllocationsCollection().where("instituteId", "==", institute.id).get(),
-      resolveStaffNameMap(institute.id),
-    ]);
+  const [
+    studentsSnap,
+    plansSnap,
+    followUpsSnap,
+    promisesSnap,
+    allocationsSnap,
+    staffMap,
+  ] = await Promise.all([
+    studentsCollection().where("instituteId", "==", institute.id).get(),
+    feePlansCol().where("instituteId", "==", institute.id).get(),
+    feeFollowUpsCollection().where("instituteId", "==", institute.id).get(),
+    feePaymentPromisesCollection().where("instituteId", "==", institute.id).get(),
+    feePromiseAllocationsCollection().where("instituteId", "==", institute.id).get(),
+    resolveStaffNameMap(institute.id),
+  ]);
 
   const students = studentsSnap.docs
     .map((d) => d.data())
@@ -356,7 +362,10 @@ export async function getFeeFollowUpsOverview(
     });
     const nextFollowUpDate =
       stFollowUps
-        .filter((f) => f.nextFollowUpDate && f.status !== "completed" && f.status !== "cancelled")
+        .filter(
+          (f) =>
+            f.nextFollowUpDate && f.status !== "completed" && f.status !== "cancelled"
+        )
         .map((f) => f.nextFollowUpDate!)
         .sort()[0] ?? null;
 
@@ -534,12 +543,23 @@ export async function getFeeFollowUpsOverview(
     if (sortBy === "name") return dir * a.fullName.localeCompare(b.fullName);
     if (sortBy === "remaining") return dir * (a.remainingFeePaise - b.remainingFeePaise);
     if (sortBy === "overdue") return dir * (a.overdueFeePaise - b.overdueFeePaise);
-    if (sortBy === "promised") return dir * (a.activePromisedPaise - b.activePromisedPaise);
+    if (sortBy === "promised")
+      return dir * (a.activePromisedPaise - b.activePromisedPaise);
     if (sortBy === "promise_date") {
-      return dir * (a.nextPromiseDate || "9999-99-99").localeCompare(b.nextPromiseDate || "9999-99-99");
+      return (
+        dir *
+        (a.nextPromiseDate || "9999-99-99").localeCompare(
+          b.nextPromiseDate || "9999-99-99"
+        )
+      );
     }
     if (sortBy === "next_followup") {
-      return dir * (a.nextFollowUpDate || "9999-99-99").localeCompare(b.nextFollowUpDate || "9999-99-99");
+      return (
+        dir *
+        (a.nextFollowUpDate || "9999-99-99").localeCompare(
+          b.nextFollowUpDate || "9999-99-99"
+        )
+      );
     }
     // Default priority sort: missed > due_today > overdue > pending amount
     const rank = (r: FeeFollowUpStudentRow) => {
@@ -643,7 +663,10 @@ export async function getFeeFollowUpsOverview(
 
     for (const f of followUps) {
       if (!f.nextFollowUpDate) continue;
-      if (f.nextFollowUpDate < monthBounds.start || f.nextFollowUpDate > monthBounds.end) {
+      if (
+        f.nextFollowUpDate < monthBounds.start ||
+        f.nextFollowUpDate > monthBounds.end
+      ) {
         continue;
       }
       const eff = computeEffectiveFollowUpStatus(f, todayIso);
@@ -686,16 +709,30 @@ export async function getFeeFollowUpsOverview(
         p.promiseDate <= monthBounds.end
     );
     const monthFollowUps = followUps.filter(
-      (f) => f.contactAt.slice(0, 10) >= monthBounds.start && f.contactAt.slice(0, 10) <= monthBounds.end
+      (f) =>
+        f.contactAt.slice(0, 10) >= monthBounds.start &&
+        f.contactAt.slice(0, 10) <= monthBounds.end
     );
 
     const byCourseMap = new Map<
       string,
-      { courseName: string; promises: number; promisedPaise: number; recoveredPaise: number; missedPaise: number }
+      {
+        courseName: string;
+        promises: number;
+        promisedPaise: number;
+        recoveredPaise: number;
+        missedPaise: number;
+      }
     >();
     const byBatchMap = new Map<
       string,
-      { batchName: string; promises: number; promisedPaise: number; recoveredPaise: number; missedPaise: number }
+      {
+        batchName: string;
+        promises: number;
+        promisedPaise: number;
+        recoveredPaise: number;
+        missedPaise: number;
+      }
     >();
     const byStaffMap = new Map<
       string,
@@ -786,7 +823,7 @@ export async function getFeeFollowUpsOverview(
       const rLabel =
         f.delayReason === "other" && f.customDelayReason
           ? f.customDelayReason
-          : DELAY_REASON_LABELS[f.delayReason] ?? f.delayReason;
+          : (DELAY_REASON_LABELS[f.delayReason] ?? f.delayReason);
       byReasonMap.set(rLabel, (byReasonMap.get(rLabel) ?? 0) + 1);
     }
 
@@ -803,9 +840,7 @@ export async function getFeeFollowUpsOverview(
       byBatch: Array.from(byBatchMap.values()).sort(
         (a, b) => b.promisedPaise - a.promisedPaise
       ),
-      byStaff: Array.from(byStaffMap.values()).sort(
-        (a, b) => b.followUps - a.followUps
-      ),
+      byStaff: Array.from(byStaffMap.values()).sort((a, b) => b.followUps - a.followUps),
       byDelayReason: Array.from(byReasonMap.entries())
         .map(([reason, count]) => ({ reason, count }))
         .sort((a, b) => b.count - a.count),
@@ -846,30 +881,36 @@ export async function getStudentFollowUpDetail(actor: SessionUser, studentId: st
     throw new AuthError(404, "STUDENT_NOT_FOUND", "Student not found.");
   }
 
-  const [plansSnap, followUpsSnap, promisesSnap, activitiesSnap, remindersSnap, staffMap] =
-    await Promise.all([
-      feePlansCol()
-        .where("instituteId", "==", institute.id)
-        .where("studentId", "==", studentId)
-        .get(),
-      feeFollowUpsCollection()
-        .where("instituteId", "==", institute.id)
-        .where("studentId", "==", studentId)
-        .get(),
-      feePaymentPromisesCollection()
-        .where("instituteId", "==", institute.id)
-        .where("studentId", "==", studentId)
-        .get(),
-      feeFollowUpActivitiesCollection()
-        .where("instituteId", "==", institute.id)
-        .where("studentId", "==", studentId)
-        .get(),
-      feeFollowUpRemindersCollection()
-        .where("instituteId", "==", institute.id)
-        .where("studentId", "==", studentId)
-        .get(),
-      resolveStaffNameMap(institute.id),
-    ]);
+  const [
+    plansSnap,
+    followUpsSnap,
+    promisesSnap,
+    activitiesSnap,
+    remindersSnap,
+    staffMap,
+  ] = await Promise.all([
+    feePlansCol()
+      .where("instituteId", "==", institute.id)
+      .where("studentId", "==", studentId)
+      .get(),
+    feeFollowUpsCollection()
+      .where("instituteId", "==", institute.id)
+      .where("studentId", "==", studentId)
+      .get(),
+    feePaymentPromisesCollection()
+      .where("instituteId", "==", institute.id)
+      .where("studentId", "==", studentId)
+      .get(),
+    feeFollowUpActivitiesCollection()
+      .where("instituteId", "==", institute.id)
+      .where("studentId", "==", studentId)
+      .get(),
+    feeFollowUpRemindersCollection()
+      .where("instituteId", "==", institute.id)
+      .where("studentId", "==", studentId)
+      .get(),
+    resolveStaffNameMap(institute.id),
+  ]);
 
   const plan = plansSnap.docs[0]?.data() ?? null;
   const breakdown = plan ? computeMonthlyDueBreakdown(plan) : null;
@@ -1014,16 +1055,15 @@ export async function createFeeFollowUp(actor: SessionUser, input: CreateFollowU
           eff === "partially_fulfilled"
         );
       })
-      .reduce((sum, p) => sum + Math.max(0, p.promisedAmountPaise - p.fulfilledAmountPaise), 0);
+      .reduce(
+        (sum, p) => sum + Math.max(0, p.promisedAmountPaise - p.fulfilledAmountPaise),
+        0
+      );
 
     if (requestedLabels.size > 0) {
       const overlapping = existingPromises.find((p) => {
         const eff = computeEffectivePromiseStatus(p, todayIso);
-        if (
-          eff !== "active" &&
-          eff !== "due_today" &&
-          eff !== "partially_fulfilled"
-        ) {
+        if (eff !== "active" && eff !== "due_today" && eff !== "partially_fulfilled") {
           return false;
         }
         return p.installmentLabels.some((lbl) =>
@@ -1051,9 +1091,7 @@ export async function createFeeFollowUp(actor: SessionUser, input: CreateFollowU
 
   const followUpId = generateId("FFU");
   const promiseId = input.createPromise ? generateId("FPR") : null;
-  const contactAt = input.contactAt
-    ? new Date(input.contactAt).toISOString()
-    : nowIso;
+  const contactAt = input.contactAt ? new Date(input.contactAt).toISOString() : nowIso;
 
   const followUpRecord: FeeFollowUpRecord = {
     id: followUpId,
@@ -1370,7 +1408,11 @@ export async function updateFollowUpTask(
   }
 
   // Cancel pending reminders if completed or cancelled
-  if (input.action === "complete" || input.action === "resolve" || input.action === "cancel") {
+  if (
+    input.action === "complete" ||
+    input.action === "resolve" ||
+    input.action === "cancel"
+  ) {
     const remSnap = await feeFollowUpRemindersCollection()
       .where("instituteId", "==", institute.id)
       .where("followUpId", "==", followUpId)
@@ -1614,7 +1656,10 @@ export async function allocatePaymentToPromises(params: {
 
   for (const promise of eligiblePromises) {
     if (remaining <= 0) break;
-    const needed = Math.max(0, promise.promisedAmountPaise - promise.fulfilledAmountPaise);
+    const needed = Math.max(
+      0,
+      promise.promisedAmountPaise - promise.fulfilledAmountPaise
+    );
     const alloc = Math.min(needed, remaining);
     if (alloc <= 0) continue;
 

@@ -6,14 +6,8 @@ import { useRouter } from "next/navigation";
 import { IndianRupee, MessageCircle, PhoneCall, Search, User } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  AddFollowUpModal,
-  type AddFollowUpStudentPreset,
-} from "./add-follow-up-modal";
-import {
-  CALL_OUTCOME_LABELS,
-  PROMISE_STATUS_LABELS,
-} from "@/lib/finance/fee-followups";
+import { AddFollowUpModal, type AddFollowUpStudentPreset } from "./add-follow-up-modal";
+import { CALL_OUTCOME_LABELS, PROMISE_STATUS_LABELS } from "@/lib/finance/fee-followups";
 import type { StudentFeePlanRecord } from "@/types/academic";
 import type { FeeRefundRecord } from "@/types/finance";
 import type { FeeFollowUpStudentRow } from "@/types/fee-followups";
@@ -96,7 +90,8 @@ export function FeeDefaultersClient({
         if (statusFilter !== "all" && row.lifecycleStatus !== statusFilter) return false;
         if (courseFilter !== "all" && row.plan.courseName !== courseFilter) return false;
         const fu = followUpByStudent.get(row.plan.studentId);
-        if (quickFilter === "never_contacted" && fu && fu.totalFollowUps > 0) return false;
+        if (quickFilter === "never_contacted" && fu && fu.totalFollowUps > 0)
+          return false;
         if (quickFilter === "followup_due_today" && fu?.nextFollowUpDate !== todayIso)
           return false;
         if (quickFilter === "payment_promised" && !(fu && fu.activePromisedPaise > 0))

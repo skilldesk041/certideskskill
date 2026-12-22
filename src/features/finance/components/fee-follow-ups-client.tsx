@@ -134,7 +134,8 @@ function getInitials(name: string): string {
 function promiseBadgeVariant(status?: string | null) {
   if (status === "fulfilled") return "success" as const;
   if (status === "missed") return "danger" as const;
-  if (status === "due_today" || status === "partially_fulfilled") return "warning" as const;
+  if (status === "due_today" || status === "partially_fulfilled")
+    return "warning" as const;
   if (status === "cancelled" || status === "rescheduled") return "outline" as const;
   return "primary" as const;
 }
@@ -273,7 +274,10 @@ export function FeeFollowUpsClient({
   ]);
 
   React.useEffect(() => {
-    void loadOverview();
+    const t = setTimeout(() => {
+      void loadOverview();
+    }, 0);
+    return () => clearTimeout(t);
   }, [loadOverview]);
 
   const loadDetail = React.useCallback(async (studentId: string) => {
@@ -301,7 +305,10 @@ export function FeeFollowUpsClient({
 
   React.useEffect(() => {
     if (selectedStudentId && tab !== "calendar" && tab !== "reports") {
-      void loadDetail(selectedStudentId);
+      const t = setTimeout(() => {
+        void loadDetail(selectedStudentId);
+      }, 0);
+      return () => clearTimeout(t);
     }
   }, [selectedStudentId, tab, loadDetail]);
 
@@ -436,7 +443,8 @@ export function FeeFollowUpsClient({
     }
   ) => {
     const inst = overview?.instituteName || "Your Institute";
-    const isPromise = kind === "promise" && row.activePromisedPaise && row.nextPromiseDate;
+    const isPromise =
+      kind === "promise" && row.activePromisedPaise && row.nextPromiseDate;
     const msg = isPromise
       ? renderFollowUpTemplate(DEFAULT_PROMISE_REMINDER_TEMPLATE, {
           studentName: row.fullName,
@@ -523,7 +531,7 @@ export function FeeFollowUpsClient({
     return map;
   }, [overview?.calendarDays]);
   const selectedDayInfo = calendarSelectedDate
-    ? calendarDayMap.get(calendarSelectedDate) ?? null
+    ? (calendarDayMap.get(calendarSelectedDate) ?? null)
     : null;
 
   return (
@@ -535,8 +543,8 @@ export function FeeFollowUpsClient({
             Fee Follow-ups &amp; Payment Promises
           </h1>
           <p className="text-muted text-xs">
-            Manage pending fees, student/guardian communications, commitments, and recovery
-            history.
+            Manage pending fees, student/guardian communications, commitments, and
+            recovery history.
             {m && (
               <>
                 {" "}
@@ -885,7 +893,7 @@ export function FeeFollowUpsClient({
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
             <Card>
               <CardContent className="p-3">
-                <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-muted">
+                <div className="text-muted grid grid-cols-7 gap-1 text-center text-[11px] font-semibold">
                   {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
                     <div key={d} className="py-1.5">
                       {d}
@@ -915,11 +923,16 @@ export function FeeFollowUpsClient({
                         }`}
                       >
                         <div className="flex items-center justify-between">
-                          <span className={isToday ? "text-primary font-bold" : "font-medium"}>
+                          <span
+                            className={isToday ? "text-primary font-bold" : "font-medium"}
+                          >
                             {i + 1}
                           </span>
                           {info && info.missedCount > 0 && (
-                            <span className="h-2 w-2 rounded-full bg-rose-500" title="Missed" />
+                            <span
+                              className="h-2 w-2 rounded-full bg-rose-500"
+                              title="Missed"
+                            />
                           )}
                         </div>
                         {info && (
@@ -983,7 +996,9 @@ export function FeeFollowUpsClient({
                           {formatPaiseINR(it.amountPaise)}
                         </p>
                       )}
-                      {it.notes && <p className="text-muted mt-0.5 line-clamp-2">{it.notes}</p>}
+                      {it.notes && (
+                        <p className="text-muted mt-0.5 line-clamp-2">{it.notes}</p>
+                      )}
                     </button>
                   ))
                 )}
@@ -1176,10 +1191,7 @@ export function FeeFollowUpsClient({
               {loading && !overview ? (
                 <div className="space-y-2 p-4">
                   {[1, 2, 3, 4].map((i) => (
-                    <div
-                      key={i}
-                      className="bg-surface h-20 animate-pulse rounded-lg"
-                    />
+                    <div key={i} className="bg-surface h-20 animate-pulse rounded-lg" />
                   ))}
                 </div>
               ) : (overview?.rows ?? []).length === 0 ? (
@@ -1241,9 +1253,7 @@ export function FeeFollowUpsClient({
                                 )}
                               </div>
                               <div className="text-muted mt-1 flex flex-wrap justify-between gap-1 text-[10px]">
-                                <span>
-                                  {FOLLOWUP_STATUS_LABELS[row.followUpStatus]}
-                                </span>
+                                <span>{FOLLOWUP_STATUS_LABELS[row.followUpStatus]}</span>
                                 <span>
                                   {row.nextFollowUpDate
                                     ? `Next: ${row.nextFollowUpDate}`
@@ -1427,7 +1437,9 @@ export function FeeFollowUpsClient({
                                     size="sm"
                                     variant="outline"
                                     disabled={actionBusy}
-                                    onClick={() => void handleTaskAction(f.id, "complete")}
+                                    onClick={() =>
+                                      void handleTaskAction(f.id, "complete")
+                                    }
                                   >
                                     Complete
                                   </Button>
@@ -1698,8 +1710,8 @@ export function FeeFollowUpsClient({
             </h3>
             <p className="text-muted text-xs">
               Original commitment ({promiseAction.promise.promiseDate} ·{" "}
-              {formatPaiseINR(promiseAction.promise.promisedAmountPaise)}) will be preserved
-              in history.
+              {formatPaiseINR(promiseAction.promise.promisedAmountPaise)}) will be
+              preserved in history.
             </p>
             {promiseAction.mode === "reschedule" && (
               <>

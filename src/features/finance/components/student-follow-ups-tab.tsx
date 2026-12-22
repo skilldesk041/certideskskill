@@ -7,10 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AddFollowUpModal } from "./add-follow-up-modal";
-import {
-  formatPaiseINR,
-  PROMISE_STATUS_LABELS,
-} from "@/lib/finance/fee-followups";
+import { formatPaiseINR, PROMISE_STATUS_LABELS } from "@/lib/finance/fee-followups";
 import type {
   FeeFollowUpActivityRecord,
   FeeFollowUpRecord,
@@ -80,12 +77,15 @@ export function StudentFollowUpsTab({ studentId }: { studentId: string }) {
   }, [studentId]);
 
   React.useEffect(() => {
-    void load();
+    const t = setTimeout(() => {
+      void load();
+    }, 0);
+    return () => clearTimeout(t);
   }, [load]);
 
   if (loading) {
     return (
-      <div className="border-border bg-card rounded-2xl border p-6 text-xs text-muted">
+      <div className="border-border bg-card text-muted rounded-2xl border p-6 text-xs">
         Loading student follow-up history…
       </div>
     );
@@ -129,7 +129,7 @@ export function StudentFollowUpsTab({ studentId }: { studentId: string }) {
           <Link
             prefetch={false}
             href={`/institute/fees/collect?studentId=${encodeURIComponent(studentId)}`}
-            className="bg-emerald-600 inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white hover:bg-emerald-700"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700"
           >
             <IndianRupee className="h-3.5 w-3.5" />
             Collect Fee

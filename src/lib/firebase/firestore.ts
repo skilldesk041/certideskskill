@@ -240,9 +240,7 @@ export function feePaymentPromisesCollection() {
 }
 
 export function feePromiseAllocationsCollection() {
-  return typedCollection<FeePromiseAllocationRecord>(
-    COLLECTIONS.FEE_PROMISE_ALLOCATIONS
-  );
+  return typedCollection<FeePromiseAllocationRecord>(COLLECTIONS.FEE_PROMISE_ALLOCATIONS);
 }
 
 export function feeFollowUpRemindersCollection() {
