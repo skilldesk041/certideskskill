@@ -53,6 +53,7 @@ import type {
   FeePromiseAllocationRecord,
   NotificationDeliveryRecord,
 } from "@/types/fee-followups";
+import type { NielitApplicationRecord, NielitProfileRecord } from "@/types/nielit";
 
 export const COLLECTIONS = {
   INSTITUTES: "institutes",
@@ -93,6 +94,8 @@ export const COLLECTIONS = {
   FEE_FOLLOW_UP_REMINDERS: "feeFollowUpReminders",
   FEE_FOLLOW_UP_ACTIVITIES: "feeFollowUpActivities",
   FEE_FOLLOW_UP_NOTIFICATION_DELIVERIES: "feeFollowUpNotificationDeliveries",
+  NIELIT_PROFILES: "nielitProfiles",
+  NIELIT_APPLICATIONS: "nielitApplications",
 } as const;
 
 function typedCollection<T extends DocumentData>(name: string): CollectionReference<T> {
@@ -255,4 +258,12 @@ export function feeFollowUpNotificationDeliveriesCollection() {
   return typedCollection<NotificationDeliveryRecord>(
     COLLECTIONS.FEE_FOLLOW_UP_NOTIFICATION_DELIVERIES
   );
+}
+
+export function nielitProfilesCollection() {
+  return typedCollection<NielitProfileRecord>(COLLECTIONS.NIELIT_PROFILES);
+}
+
+export function nielitApplicationsCollection() {
+  return typedCollection<NielitApplicationRecord>(COLLECTIONS.NIELIT_APPLICATIONS);
 }
