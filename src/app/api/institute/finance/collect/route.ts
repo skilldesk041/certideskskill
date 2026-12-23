@@ -14,6 +14,10 @@ const collectSchema = z
     method: z.enum(["cash", "upi", "bank_transfer", "card", "razorpay", "other"]),
     // The combined label can include 120 course months plus admission and additional fees.
     feePeriod: z.string().trim().max(2048).optional(),
+    expectedFeeStartMonth: z
+      .string()
+      .regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/)
+      .optional(),
     paymentDate: z
       .string()
       .trim()

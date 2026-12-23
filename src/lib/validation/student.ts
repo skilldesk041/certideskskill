@@ -18,7 +18,10 @@ export const admitStudentSchema = z.object({
   feeStartMonth: z
     .string()
     .trim()
-    .regex(/^\d{4}-\d{2}$/, "Fee starting month must be YYYY-MM.")
+    .regex(
+      /^[1-9]\d{3}-(0[1-9]|1[0-2])$/,
+      "Enter a valid fee start month in YYYY-MM format."
+    )
     .optional(),
   qualification: z.string().trim().max(120).optional(),
   idProofType: z.string().trim().max(60).optional(),
@@ -46,7 +49,10 @@ export const updateStudentSchema = z.object({
   feeStartMonth: z
     .string()
     .trim()
-    .regex(/^\d{4}-\d{2}$/, "Fee starting month must be YYYY-MM.")
+    .regex(
+      /^[1-9]\d{3}-(0[1-9]|1[0-2])$/,
+      "Enter a valid fee start month in YYYY-MM format."
+    )
     .optional(),
   qualification: z.string().trim().max(120).optional(),
   idProofType: z.string().trim().max(60).optional(),
@@ -58,6 +64,7 @@ export const updateStudentSchema = z.object({
   courseName: z.string().trim().min(2).max(120),
   batchName: z.string().trim().min(1).max(80),
   confirmCharge: z.boolean().optional(),
+  confirmFeeStartMonthChange: z.boolean().optional(),
 });
 
 export const studentActionSchema = z.discriminatedUnion("action", [

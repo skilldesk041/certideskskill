@@ -1,5 +1,6 @@
 import "server-only";
 import { getAdminAuth, getAdminFirestore } from "@/lib/firebase/admin";
+import { resolveFeeStartMonth, rescheduleFeePlan } from "@/lib/finance/monthly-dues";
 import {
   admissionOperationsCollection,
   auditLogsCollection,
@@ -28,7 +29,7 @@ import {
 } from "@/lib/students/lifecycle";
 import type { AdmitStudentInput, UpdateStudentInput } from "@/lib/validation/student";
 import type { SessionUser } from "@/types/auth";
-import type { BatchRecord, CourseRecord } from "@/types/academic";
+import type { BatchRecord, CourseRecord, StudentFeePlanRecord } from "@/types/academic";
 import type { StudentRecord } from "@/types/domain";
 
 export async function listInstituteStudents(
@@ -164,6 +165,25 @@ export async function getInstituteStudentById(
     throw new AuthError(404, "STUDENT_NOT_FOUND", "Student not found.");
   }
   return student;
+}
+
+export async function getStudentFeeStartMonthForEdit(student: StudentRecord) {
+  if (student.feeStartMonth) return student.feeStartMonth;
+  const plans = await getAdminFirestore()
+    .collection("student_fee_plans")
+    .where("instituteId", "==", student.instituteId)
+    .where("studentId", "==", student.id)
+    .limit(1)
+    .get();
+  const plan = plans.docs[0]?.data();
+  return resolveFeeStartMonth(
+    plan?.feeStartMonth,
+    plan?.startDate,
+    plan?.createdAt,
+    student.sessionFromDate,
+    student.admissionDate,
+    student.createdAt
+  );
 }
 
 export const CHARGEABLE_PROFILE_FIELDS = [
@@ -369,6 +389,12 @@ export async function admitStudent(
     });
 
     const now = new Date().toISOString();
+    const feeStartMonth = resolveFeeStartMonth(
+      input.feeStartMonth,
+      input.sessionFromDate,
+      input.admissionDate,
+      now
+    );
     const studentRecord: StudentRecord = {
       id: studentId,
       studentCode,
@@ -383,6 +409,7 @@ export async function admitStudent(
       dob: input.dob ?? "",
       ...(input.gender ? { gender: input.gender } : {}),
       sessionFromDate: input.sessionFromDate ?? "",
+      feeStartMonth,
       sessionToDate: input.sessionToDate ?? "",
       qualification: input.qualification ?? "",
       idProofType: input.idProofType ?? "",
@@ -487,9 +514,6 @@ export async function admitStudent(
         existingPlanSnap &&
         !existingPlanSnap.exists
       ) {
-        const feeStartMonth =
-          input.feeStartMonth?.trim() ||
-          (input.sessionFromDate || input.admissionDate || now.slice(0, 10)).slice(0, 7);
         const startDate = `${feeStartMonth}-01`;
         const totalFeePaise = Math.max(0, admittedCourse.feePaise);
         tx.set(feePlanRef, {
@@ -677,10 +701,10 @@ export async function updateStudentProfile(
     .where("studentId", "==", studentId);
 
   const updated = await db.runTransaction(async (tx) => {
-    const [studentSnap, instSnap, feePlansSnap] = await Promise.all([
+    chargedPaise = 0;
+    const [studentSnap, instSnap] = await Promise.all([
       tx.get(studentRef),
       tx.get(instRef),
-      tx.get(feePlansQuery),
     ]);
     const existing = studentSnap.data();
     const latestInst = instSnap.data();
@@ -711,6 +735,48 @@ export async function updateStudentProfile(
         "Session To Date must be after Session From Date."
       );
     }
+
+    const requestedMonth = input.feeStartMonth;
+    const sessionDateChanged = nextSessionFromDate !== (existing.sessionFromDate ?? "");
+    const feePlansSnap =
+      requestedMonth || (sessionDateChanged && !existing.feeStartMonth)
+        ? await tx.get(feePlansQuery)
+        : null;
+    const scheduleChanges = [];
+    if (requestedMonth) {
+      for (const doc of feePlansSnap?.docs ?? []) {
+        const plan = doc.data() as StudentFeePlanRecord;
+        if (
+          requestedMonth ===
+          resolveFeeStartMonth(plan.feeStartMonth, plan.startDate, plan.createdAt)
+        )
+          continue;
+
+        const { conflicts, changes } = rescheduleFeePlan(plan, requestedMonth);
+        if (conflicts && input.confirmFeeStartMonthChange !== true) {
+          throw new AuthError(
+            409,
+            "FEE_START_MONTH_CONFIRMATION_REQUIRED",
+            "This change affects installments that already have payments or credits. Confirm to keep their original dates and reschedule the unpaid installments."
+          );
+        }
+        scheduleChanges.push({ ref: doc.ref, changes });
+      }
+    }
+    const legacyPlan = feePlansSnap?.docs[0]?.data();
+    const feeStartMonth =
+      requestedMonth ||
+      existing.feeStartMonth ||
+      (sessionDateChanged
+        ? resolveFeeStartMonth(
+            legacyPlan?.feeStartMonth,
+            legacyPlan?.startDate,
+            legacyPlan?.createdAt,
+            existing.sessionFromDate,
+            existing.admissionDate,
+            existing.createdAt
+          )
+        : "");
 
     chargeableChanges = detectChargeableProfileChanges(existing, input);
     const isEditChargeEnabled =
@@ -756,6 +822,7 @@ export async function updateStudentProfile(
           ? { gender: existing.gender }
           : {}),
       sessionFromDate: nextSessionFromDate,
+      ...(feeStartMonth ? { feeStartMonth } : {}),
       sessionToDate: nextSessionToDate,
       qualification: input.qualification ?? existing.qualification ?? "",
       idProofType: input.idProofType ?? existing.idProofType ?? "",
@@ -769,45 +836,8 @@ export async function updateStudentProfile(
     };
     tx.set(studentRef, nextRecord);
 
-    // Dynamically sync fee plan starting month whenever session start date / fee start month changes
-    const prevSessionMonth = (existing.sessionFromDate ?? "").slice(0, 7);
-    const nextSessionMonth = nextSessionFromDate.slice(0, 7);
-    const explicitFeeStartMonth = input.feeStartMonth?.trim() ?? "";
-    const resolvedFeeStartMonth =
-      explicitFeeStartMonth ||
-      (
-        nextSessionFromDate ||
-        existing.admissionDate ||
-        existing.createdAt.slice(0, 10)
-      ).slice(0, 7);
-    const sessionMonthChanged =
-      Boolean(explicitFeeStartMonth) ||
-      (Boolean(nextSessionMonth) && nextSessionMonth !== prevSessionMonth);
-
-    if (
-      sessionMonthChanged &&
-      /^\d{4}-\d{2}$/.test(resolvedFeeStartMonth) &&
-      !feePlansSnap.empty
-    ) {
-      const nextStartDate = `${resolvedFeeStartMonth}-01`;
-      for (const planDoc of feePlansSnap.docs) {
-        const planData = planDoc.data() as {
-          startDate?: string;
-          feeStartMonth?: string;
-        };
-        const currentPlanMonth = (
-          planData.feeStartMonth ||
-          planData.startDate ||
-          ""
-        ).slice(0, 7);
-        if (currentPlanMonth !== resolvedFeeStartMonth) {
-          tx.update(planDoc.ref, {
-            startDate: nextStartDate,
-            feeStartMonth: resolvedFeeStartMonth,
-            updatedAt: nowIso,
-          });
-        }
-      }
+    for (const { ref, changes } of scheduleChanges) {
+      tx.update(ref, { ...changes, updatedAt: nowIso });
     }
 
     return nextRecord;

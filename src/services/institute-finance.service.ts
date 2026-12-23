@@ -2,6 +2,10 @@ import "server-only";
 import type { CollectionReference } from "firebase-admin/firestore";
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import {
+  computeMonthlyDueBreakdown,
+  resolveFeeStartMonth,
+} from "@/lib/finance/monthly-dues";
+import {
   feeReceiptsCollection,
   feeRefundsCollection,
   feeStructuresCollection,
@@ -365,6 +369,7 @@ export async function collectInstituteFee(
     discountRupees?: number | undefined;
     method: FeePaymentMethod;
     feePeriod?: string | undefined;
+    expectedFeeStartMonth?: string | undefined;
     paymentDate?: string | undefined;
     reference?: string | undefined;
     accountId?: string | undefined;
@@ -386,6 +391,7 @@ export async function collectInstituteFee(
   }
 
   let resolvedPlanId = input.feePlanId?.trim() || "";
+  let newPlan: StudentFeePlanRecord | undefined;
   if (!resolvedPlanId && input.studentId) {
     const existingForStudent = await feePlansCol()
       .where("instituteId", "==", institute.id)
@@ -396,7 +402,6 @@ export async function collectInstituteFee(
     if (!existingForStudent.empty && existingForStudent.docs[0]) {
       resolvedPlanId = existingForStudent.docs[0].id;
     } else {
-      const { studentsCollection } = await import("@/lib/firebase/firestore");
       const stSnap = await studentsCollection().doc(input.studentId).get();
       const st = stSnap.data();
       if (!stSnap.exists || !st || st.instituteId !== institute.id) {
@@ -424,16 +429,9 @@ export async function collectInstituteFee(
             ? courseDefaultPaise
             : amountPaise
       );
-      const newPlanId = generateId("FPL");
+      const newPlanId = `FPL_${st.id}`;
       const nowIso = new Date().toISOString();
-      const resolvedStartMonth = (
-        st.sessionFromDate ||
-        st.admissionDate ||
-        st.createdAt ||
-        nowIso
-      ).slice(0, 7);
-      const hasValidMonth = /^\d{4}-\d{2}$/.test(resolvedStartMonth);
-      const newPlan: StudentFeePlanRecord = {
+      newPlan = {
         id: newPlanId,
         instituteId: institute.id,
         studentId: st.id,
@@ -450,17 +448,12 @@ export async function collectInstituteFee(
         ...(matchedCourse?.admissionFeePaise
           ? { admissionFeePaise: matchedCourse.admissionFeePaise }
           : {}),
-        startDate: hasValidMonth
-          ? `${resolvedStartMonth}-01`
-          : st.admissionDate || st.createdAt || nowIso,
-        ...(hasValidMonth ? { feeStartMonth: resolvedStartMonth } : {}),
         discountPaise: 0,
         paidPaise: 0,
         pendingPaise: totalPaise,
         createdAt: nowIso,
         updatedAt: nowIso,
       };
-      await feePlansCol().doc(newPlanId).set(newPlan);
       resolvedPlanId = newPlanId;
     }
   }
@@ -478,9 +471,34 @@ export async function collectInstituteFee(
 
   const result = await db.runTransaction(async (tx) => {
     const planSnap = await tx.get(planRef);
-    const plan = planSnap.data();
-    if (!planSnap.exists || !plan || plan.instituteId !== institute.id) {
+    let plan = planSnap.data();
+    if (!planSnap.exists && newPlan) {
+      const student = (await tx.get(studentsCollection().doc(newPlan.studentId))).data();
+      if (!student || student.instituteId !== institute.id) {
+        throw new AuthError(404, "STUDENT_NOT_FOUND", "Selected student not found.");
+      }
+      const feeStartMonth = resolveFeeStartMonth(
+        student.feeStartMonth,
+        student.sessionFromDate,
+        student.admissionDate,
+        student.createdAt,
+        newPlan.createdAt
+      );
+      plan = { ...newPlan, feeStartMonth, startDate: `${feeStartMonth}-01` };
+    }
+    if (!plan || plan.instituteId !== institute.id) {
       throw new AuthError(404, "FEE_PLAN_NOT_FOUND", "Student fee plan not found.");
+    }
+    if (
+      input.expectedFeeStartMonth &&
+      input.expectedFeeStartMonth !==
+        resolveFeeStartMonth(plan.feeStartMonth, plan.startDate, plan.createdAt)
+    ) {
+      throw new AuthError(
+        409,
+        "FEE_SCHEDULE_CHANGED",
+        "The fee start month changed. Review the updated installments before collecting payment."
+      );
     }
 
     const totalSettlement = amountPaise + extraDiscountPaise;
@@ -582,15 +600,12 @@ export async function collectInstituteFee(
       }
     }
 
-    const existingPaidByLabel = {
-      ...((plan as { paidByLabel?: Record<string, number> }).paidByLabel ?? {}),
-    };
+    const existingPaidByLabel = { ...plan.paidByLabel };
     const selectedLabels = (input.feePeriod ?? "")
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
     if (selectedLabels.length > 0) {
-      const { computeMonthlyDueBreakdown } = await import("@/lib/finance/monthly-dues");
       const currentSchedule = computeMonthlyDueBreakdown(plan);
       let rem = totalSettlement;
       for (const inst of currentSchedule.installments) {
@@ -604,13 +619,8 @@ export async function collectInstituteFee(
       }
     }
 
-    tx.update(planRef, {
-      paidPaise: nextPaid,
-      discountPaise: nextDiscount,
-      pendingPaise: nextPending,
-      paidByLabel: existingPaidByLabel,
-      updatedAt: now,
-    });
+    updatedPlan.paidByLabel = existingPaidByLabel;
+    tx.set(planRef, updatedPlan, { merge: true });
     tx.set(feePaymentsCol().doc(paymentId), payment);
     tx.set(feeReceiptsCollection().doc(receiptId), receipt);
 

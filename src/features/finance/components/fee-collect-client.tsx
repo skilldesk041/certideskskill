@@ -8,7 +8,10 @@ import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { computeMonthlyDueBreakdown } from "@/lib/finance/monthly-dues";
+import {
+  computeMonthlyDueBreakdown,
+  resolveFeeStartMonth,
+} from "@/lib/finance/monthly-dues";
 import type { StudentFeePlanRecord } from "@/types/academic";
 import type {
   FeePaymentMethod,
@@ -23,6 +26,7 @@ export interface FeeCollectStudentOption {
   courseName: string;
   phone?: string | undefined;
   sessionFromDate?: string | undefined;
+  feeStartMonth?: string | undefined;
   admissionDate?: string | undefined;
   courseFeePaise?: number | undefined;
   monthlyFeePaise?: number | undefined;
@@ -115,24 +119,14 @@ export function FeeCollectClient({
   const effectivePlan = React.useMemo<StudentFeePlanRecord | null>(() => {
     if (!selectedEntry) return null;
     const meta = selectedEntry.studentMeta;
-    const sessionStartRaw = meta?.sessionFromDate || meta?.admissionDate || "";
-    const sessionStartMonth = /^\d{4}-\d{2}/.test(sessionStartRaw)
-      ? sessionStartRaw.slice(0, 7)
-      : "";
     if (selectedEntry.plan) {
-      if (
-        !selectedEntry.plan.feeStartMonth &&
-        !selectedEntry.plan.startDate &&
-        sessionStartMonth
-      ) {
-        return {
-          ...selectedEntry.plan,
-          feeStartMonth: sessionStartMonth,
-          startDate: `${sessionStartMonth}-01`,
-        };
-      }
       return selectedEntry.plan;
     }
+    const feeStartMonth = resolveFeeStartMonth(
+      meta?.feeStartMonth,
+      meta?.sessionFromDate,
+      meta?.admissionDate
+    );
     const total = meta?.courseFeePaise ?? 0;
     if (total <= 0) return null;
     return {
@@ -152,10 +146,10 @@ export function FeeCollectClient({
       ...(meta?.admissionFeePaise !== undefined
         ? { admissionFeePaise: meta.admissionFeePaise }
         : {}),
-      startDate: sessionStartMonth
-        ? `${sessionStartMonth}-01`
+      startDate: feeStartMonth
+        ? `${feeStartMonth}-01`
         : meta?.admissionDate || new Date().toISOString(),
-      ...(sessionStartMonth ? { feeStartMonth: sessionStartMonth } : {}),
+      ...(feeStartMonth ? { feeStartMonth } : {}),
       discountPaise: 0,
       paidPaise: 0,
       pendingPaise: total,
@@ -274,6 +268,13 @@ export function FeeCollectClient({
           discountRupees: 0,
           method,
           feePeriod: effectiveFeePeriod || "Installment",
+          expectedFeeStartMonth: effectivePlan
+            ? resolveFeeStartMonth(
+                effectivePlan.feeStartMonth,
+                effectivePlan.startDate,
+                effectivePlan.createdAt
+              ) || undefined
+            : undefined,
           paymentDate,
           accountId: accountId || undefined,
         }),
@@ -281,9 +282,14 @@ export function FeeCollectClient({
       const json = (await res.json()) as {
         ok: boolean;
         data?: { receipt: FeeReceiptRecord };
-        error?: { message?: string };
+        error?: { code?: string; message?: string };
       };
       if (!res.ok || !json.ok || !json.data) {
+        if (json.error?.code === "FEE_SCHEDULE_CHANGED") {
+          setShowConfirmModal(false);
+          setSelectedInstallmentIndices([]);
+          router.refresh();
+        }
         setError(json.error?.message ?? "Failed to record fee collection.");
         return;
       }

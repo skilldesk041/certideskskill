@@ -96,6 +96,7 @@ export interface StudentRecord {
   dob?: string;
   gender?: "male" | "female" | "other";
   sessionFromDate?: string;
+  feeStartMonth?: string;
   sessionToDate?: string;
   qualification?: string;
   idProofType?: string;
