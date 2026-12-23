@@ -56,6 +56,12 @@ export const instituteNavGroups: InstituteNavGroup[] = [
         requiredPermission: "students:read",
       },
       {
+        label: "NIELIT Students",
+        href: "/institute/nielit-students",
+        icon: "clipboardCheck",
+        requiredPermission: "students:read",
+      },
+      {
         label: "Courses",
         href: "/institute/courses",
         icon: "bookOpen",
@@ -263,6 +269,7 @@ export const instituteNavGroups: InstituteNavGroup[] = [
 export const instituteRouteTitles: Record<string, string> = {
   "/institute/dashboard": "Dashboard",
   "/institute/students": "Students",
+  "/institute/nielit-students": "NIELIT Students",
   "/institute/students/new": "Admit Student",
   "/institute/courses": "Courses & Subjects",
   "/institute/batches": "Batches",

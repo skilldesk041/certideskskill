@@ -489,6 +489,25 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // NIELIT Profiles & Applications:
+    // - Read-only for Super Admin and authorized Institute Admin / Staff ('students:read') within own active institute.
+    // - All writes go through server-side Admin SDK for validation and audit logging.
+    match /nielitProfiles/{profileId} {
+      allow read: if isSuperAdmin()
+        || ((isInstituteAdmin() || hasStaffPermission('students:read'))
+            && belongsToInstitute(resource.data.instituteId)
+            && isActiveInstitute(resource.data.instituteId));
+      allow write: if false;
+    }
+
+    match /nielitApplications/{applicationId} {
+      allow read: if isSuperAdmin()
+        || ((isInstituteAdmin() || hasStaffPermission('students:read'))
+            && belongsToInstitute(resource.data.instituteId)
+            && isActiveInstitute(resource.data.instituteId));
+      allow write: if false;
+    }
+
     // Default deny everything else
     match /{document=**} {
       allow read, write: if false;
