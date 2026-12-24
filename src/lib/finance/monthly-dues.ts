@@ -83,7 +83,16 @@ export function computeMonthlyDueBreakdown(
 
   const rawItems: Array<{ label: string; monthKey: string; amountPaise: number }> = [];
 
-  if (months > 0 && monthly > 0) {
+  if (plan.certificateFeePaise !== undefined) {
+    rawItems.push(...(plan.retainedInstallments ?? []).map((item) => ({ ...item })));
+    if (plan.certificateFeePaise > 0) {
+      rawItems.push({
+        label: "Certificate Fee",
+        monthKey: toMonthKey(validStart),
+        amountPaise: plan.certificateFeePaise,
+      });
+    }
+  } else if (months > 0 && monthly > 0) {
     if (admission > 0) {
       rawItems.push({
         label: "Admission Fee",

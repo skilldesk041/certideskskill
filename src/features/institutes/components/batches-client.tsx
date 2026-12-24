@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Archive, CheckCircle2, Pencil, Plus, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -16,6 +17,142 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import type { BatchRecord, CourseRecord } from "@/types/academic";
 import type { UserProfileRecord } from "@/types/domain";
+import type { getBatchRoster } from "@/services/academic.service";
+import { STUDENT_STATUS_META } from "@/lib/students/lifecycle";
+
+function BatchRoster({ batch, onClose }: { batch: BatchRecord; onClose: () => void }) {
+  const [roster, setRoster] =
+    React.useState<Awaited<ReturnType<typeof getBatchRoster>>>();
+  const [error, setError] = React.useState("");
+  const [search, setSearch] = React.useState("");
+
+  React.useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const response = await fetch(
+          `/api/institute/batches/${encodeURIComponent(batch.id)}?roster=1`,
+          {
+            signal: controller.signal,
+          }
+        );
+        const result = await response.json();
+        if (!response.ok || !result.ok)
+          throw new Error(result.error?.message || "Unable to load students.");
+        setRoster(result.data);
+      } catch (cause) {
+        if (!controller.signal.aborted) {
+          setError(cause instanceof Error ? cause.message : "Unable to load students.");
+        }
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [batch.id]);
+
+  const details = roster?.batch ?? batch;
+  const query = search.trim().toLowerCase();
+  const students = roster?.students.filter((student) =>
+    [student.fullName, student.studentCode].some((value) =>
+      value.toLowerCase().includes(query)
+    )
+  );
+  return (
+    <ResponsiveFormModal
+      open
+      onClose={onClose}
+      title={details.name}
+      maxWidthClass="sm:max-w-4xl"
+    >
+      <dl className="mb-5 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+        {[
+          ["Course", details.courseName],
+          ["Teacher", details.teacherName || "Unassigned"],
+          ["Timing", details.timing],
+          ["Capacity", details.capacity],
+          ["Occupied", details.enrolledCount],
+          ["Available", Math.max(0, details.capacity - details.enrolledCount)],
+        ].map(([label, value]) => (
+          <div key={label} className="border-border rounded-lg border p-3">
+            <dt className="text-muted text-xs">{label}</dt>
+            <dd className="font-medium">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {error ? (
+        <p role="alert" className="text-danger text-sm">
+          {error}
+        </p>
+      ) : !students ? (
+        <p role="status" className="text-muted text-sm">
+          Loading students…
+        </p>
+      ) : (
+        <>
+          <Input
+            label="Search students"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+          {students.length === 0 ? (
+            <p className="text-muted mt-4 text-sm">
+              {query
+                ? "No matching students."
+                : "No students are assigned to this batch."}
+            </p>
+          ) : (
+            <ul className="divide-border mt-3 divide-y">
+              {students.map((student) => (
+                <li
+                  key={student.id}
+                  className="grid grid-cols-2 items-center gap-3 py-3 text-xs sm:grid-cols-5"
+                >
+                  <div className="col-span-2 flex items-center gap-2">
+                    {student.photoDataUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={student.photoDataUrl}
+                        alt=""
+                        className="h-9 w-9 rounded-full object-cover"
+                      />
+                    ) : (
+                      <span
+                        aria-hidden="true"
+                        className="bg-surface grid h-9 w-9 place-items-center rounded-full"
+                      >
+                        {student.fullName.slice(0, 1)}
+                      </span>
+                    )}
+                    <div>
+                      <p className="font-semibold">{student.fullName}</p>
+                      <p className="text-muted">{student.studentCode}</p>
+                    </div>
+                  </div>
+                  <div className="text-muted">
+                    <p>Admitted {student.admissionDate || "—"}</p>
+                    <p>Session ends {student.sessionToDate || "—"}</p>
+                  </div>
+                  <span>
+                    <Badge variant="outline">
+                      {STUDENT_STATUS_META[student.status]?.label ?? student.status}
+                    </Badge>
+                  </span>
+                  <Link
+                    className="text-primary font-medium hover:underline"
+                    href={`/institute/students/${student.id}`}
+                    prefetch={false}
+                  >
+                    View Profile
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </ResponsiveFormModal>
+  );
+}
 
 export function BatchesClient({
   initialBatches,
@@ -30,6 +167,7 @@ export function BatchesClient({
 }) {
   const router = useRouter();
   const [batches, setBatches] = React.useState(initialBatches);
+  const [viewingBatch, setViewingBatch] = React.useState<BatchRecord | null>(null);
   const [modalOpen, setModalOpen] = React.useState(false);
   const [name, setName] = React.useState("");
   const [courseId, setCourseId] = React.useState(courses[0]?.id ?? "");
@@ -328,8 +466,23 @@ export function BatchesClient({
               {batches.map((b) => {
                 const availableSeats = Math.max(0, b.capacity - b.enrolledCount);
                 return (
-                  <tr key={b.id}>
-                    <td className="px-4 py-3 font-medium">{b.name}</td>
+                  <tr
+                    key={b.id}
+                    className="hover:bg-surface cursor-pointer"
+                    onClick={() => setViewingBatch(b)}
+                  >
+                    <td className="px-4 py-3 font-medium">
+                      <button
+                        type="button"
+                        className="cursor-pointer text-left hover:underline"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setViewingBatch(b);
+                        }}
+                      >
+                        {b.name}
+                      </button>
+                    </td>
                     <td className="text-muted px-4 py-3">{b.courseName}</td>
                     <td className="px-4 py-3 text-xs">{b.timing}</td>
                     <td className="text-muted px-4 py-3 text-xs">
@@ -355,7 +508,10 @@ export function BatchesClient({
                             type="button"
                             size="sm"
                             variant="outline"
-                            onClick={() => openEditModal(b)}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              openEditModal(b);
+                            }}
                             aria-label={`Edit ${b.name}`}
                           >
                             <Pencil className="h-3.5 w-3.5" />
@@ -364,7 +520,8 @@ export function BatchesClient({
                             type="button"
                             size="sm"
                             variant="outline"
-                            onClick={() => {
+                            onClick={(event) => {
+                              event.stopPropagation();
                               setError(null);
                               setDeletingBatch(b);
                               setDeleteReason("");
@@ -387,6 +544,14 @@ export function BatchesClient({
             </tbody>
           </table>
         </div>
+      )}
+
+      {viewingBatch && (
+        <BatchRoster
+          key={viewingBatch.id}
+          batch={viewingBatch}
+          onClose={() => setViewingBatch(null)}
+        />
       )}
 
       {canWrite && (

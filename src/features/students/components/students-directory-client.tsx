@@ -144,6 +144,7 @@ export function StudentsDirectoryClient({
         const params = new URLSearchParams({
           page: String(nextPage),
           status: nextStatus,
+          directory: "academic",
         });
         if (nextSearch.trim()) params.set("search", nextSearch.trim());
         const res = await fetch(`/api/institute/students?${params.toString()}`);

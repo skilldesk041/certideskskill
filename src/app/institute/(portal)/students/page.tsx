@@ -38,6 +38,7 @@ export default async function InstituteStudentsPage({
         search,
         page: 1,
         pageSize: 15,
+        excludeCompleted: true,
       }),
       studentsCollection().where("instituteId", "==", institute.id).get(),
       db.collection("student_fee_plans").where("instituteId", "==", institute.id).get(),
@@ -51,7 +52,7 @@ export default async function InstituteStudentsPage({
 
   for (const doc of allStudentsSnap.docs) {
     const s = doc.data();
-    if (s.deletedAt) continue;
+    if (s.deletedAt || s.status === "completed") continue;
     totalStudentsCount += 1;
     if (s.status === "active") activeStudentsCount += 1;
     else inactiveStudentsCount += 1;

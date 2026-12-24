@@ -721,7 +721,7 @@ export function StudentDetailClient({
                           (b) => b.courseId === nextId
                         );
                         const firstBatch = nextBatches[0] ?? activeBatches[0];
-                        if (firstBatch) {
+                        if (firstBatch && student.studentType !== "certificate_only") {
                           setBatchId(firstBatch.id);
                           setBatchName(firstBatch.name);
                         }
@@ -734,23 +734,25 @@ export function StudentDetailClient({
                         })),
                       ]}
                     />
-                    <Select
-                      label="Batch & Timing"
-                      value={batchId}
-                      onChange={(e) => {
-                        const nextBatchId = e.target.value;
-                        setBatchId(nextBatchId);
-                        const b = activeBatches.find((item) => item.id === nextBatchId);
-                        if (b) setBatchName(b.name);
-                      }}
-                      options={[
-                        ...(batchId ? [] : [{ label: batchName, value: "" }]),
-                        ...filteredBatches.map((b) => ({
-                          label: `${b.name} (${b.timing})`,
-                          value: b.id,
-                        })),
-                      ]}
-                    />
+                    {student.studentType !== "certificate_only" && (
+                      <Select
+                        label="Batch & Timing"
+                        value={batchId}
+                        onChange={(e) => {
+                          const nextBatchId = e.target.value;
+                          setBatchId(nextBatchId);
+                          const b = activeBatches.find((item) => item.id === nextBatchId);
+                          if (b) setBatchName(b.name);
+                        }}
+                        options={[
+                          ...(batchId ? [] : [{ label: batchName, value: "" }]),
+                          ...filteredBatches.map((b) => ({
+                            label: `${b.name} (${b.timing})`,
+                            value: b.id,
+                          })),
+                        ]}
+                      />
+                    )}
                   </>
                 ) : (
                   <>
@@ -760,12 +762,14 @@ export function StudentDetailClient({
                       onChange={(e) => setCourseName(e.target.value)}
                       required
                     />
-                    <Input
-                      label="Batch Name"
-                      value={batchName}
-                      onChange={(e) => setBatchName(e.target.value)}
-                      required
-                    />
+                    {student.studentType !== "certificate_only" && (
+                      <Input
+                        label="Batch Name"
+                        value={batchName}
+                        onChange={(e) => setBatchName(e.target.value)}
+                        required
+                      />
+                    )}
                   </>
                 )}
               </div>

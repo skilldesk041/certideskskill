@@ -34,7 +34,8 @@ import type { StudentRecord } from "@/types/domain";
 
 export async function listInstituteStudents(
   actor: SessionUser,
-  includeDeleted = false
+  includeDeleted = false,
+  excludeCompleted = false
 ): Promise<StudentRecord[]> {
   if (!hasStaffPermission(actor, "students:read")) {
     throw new AuthError(403, "FORBIDDEN", "Missing students:read permission.");
@@ -44,6 +45,7 @@ export async function listInstituteStudents(
   return snap.docs
     .map((d) => d.data())
     .filter((s) => includeDeleted || s.status !== "deleted")
+    .filter((s) => !excludeCompleted || s.status !== "completed")
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, 200);
 }
@@ -55,9 +57,14 @@ export async function listInstituteStudentsPaginated(
     status?: "all" | "active" | "disabled" | "deleted" | undefined;
     page?: number | undefined;
     pageSize?: number | undefined;
+    excludeCompleted?: boolean | undefined;
   } = {}
 ) {
-  let items = await listInstituteStudents(actor, filter.status === "deleted");
+  let items = await listInstituteStudents(
+    actor,
+    filter.status === "deleted",
+    filter.excludeCompleted
+  );
 
   if (filter.status && filter.status !== "all") {
     items = items.filter((s) => s.status === filter.status);
@@ -268,6 +275,10 @@ export async function admitStudent(
   }
 
   const institute = await resolveAuthorizedInstitute(actor);
+  const certificateOnly = input.studentType === "certificate_only";
+  if (certificateOnly && !hasStaffPermission(actor, "fees:write")) {
+    throw new AuthError(403, "FORBIDDEN", "Missing fees:write permission.");
+  }
   let courseData: { defaultCourseKey?: string; admissionFeePaise?: number } | undefined;
   if (input.courseId) {
     const courseSnap = await getAdminFirestore()
@@ -279,7 +290,7 @@ export async function admitStudent(
   }
   const admissionFeePaise = resolveAuthoritativeAdmissionChargePaise(
     institute.pricing.admissionFeePaise,
-    courseData
+    certificateOnly ? undefined : courseData
   );
   const wallet = resolveWalletBuckets(institute);
 
@@ -418,9 +429,10 @@ export async function admitStudent(
       address: input.address ?? "",
       admissionDate: input.admissionDate || now.slice(0, 10),
       courseId: input.courseId ?? null,
-      batchId: input.batchId ?? null,
+      batchId: certificateOnly ? null : (input.batchId ?? null),
       courseName: input.courseName,
-      batchName: input.batchName,
+      batchName: certificateOnly ? "" : input.batchName,
+      studentType: input.studentType ?? "regular",
       status: "active",
       mustChangePassword: true,
       createdAt: now,
@@ -439,7 +451,18 @@ export async function admitStudent(
         throw new AuthError(423, "INSTITUTE_SUSPENDED", "Institute is not active.");
       }
 
-      if (input.courseId && input.batchId) {
+      if (certificateOnly && input.courseId) {
+        const course = (
+          await tx.get(db.collection("courses").doc(input.courseId))
+        ).data() as CourseRecord | undefined;
+        if (
+          !course ||
+          course.instituteId !== institute.id ||
+          course.status !== "active"
+        ) {
+          throw new AuthError(404, "COURSE_NOT_FOUND", "Selected course not found.");
+        }
+      } else if (input.courseId && input.batchId) {
         const courseRef = db.collection("courses").doc(input.courseId);
         const batchRef = db.collection("batches").doc(input.batchId);
         const [courseSnap, batchSnap] = await Promise.all([
@@ -461,11 +484,7 @@ export async function admitStudent(
         );
         const occupiedSeats = batchStudentsSnap.docs.filter((d) => {
           const s = d.data();
-          const st = (s.status ?? "active").toLowerCase();
-          if (st === "active") return true;
-          if (st === "suspended")
-            return (s as { seatRetained?: boolean }).seatRetained !== false;
-          return false;
+          return isStudentOccupyingSeat(s.status, s.seatRetained);
         }).length;
 
         if (occupiedSeats >= validated.batch.capacity) {
@@ -482,9 +501,10 @@ export async function admitStudent(
       const feePlanId = `FPL_${studentId}`;
       const feePlanRef = db.collection("student_fee_plans").doc(feePlanId);
       const shouldCreateFeePlan =
-        Boolean(admittedCourse) &&
-        ((admittedCourse?.feePaise ?? 0) > 0 ||
-          (admittedCourse?.monthlyFeePaise ?? 0) > 0);
+        certificateOnly ||
+        (Boolean(admittedCourse) &&
+          ((admittedCourse?.feePaise ?? 0) > 0 ||
+            (admittedCourse?.monthlyFeePaise ?? 0) > 0));
       const existingPlanSnap = shouldCreateFeePlan ? await tx.get(feePlanRef) : null;
 
       if (input.batchId && admittedBatch) {
@@ -508,28 +528,29 @@ export async function admitStudent(
 
       tx.set(studentsCollection().doc(studentId), studentRecord);
 
-      if (
-        shouldCreateFeePlan &&
-        admittedCourse &&
-        existingPlanSnap &&
-        !existingPlanSnap.exists
-      ) {
+      if (shouldCreateFeePlan && existingPlanSnap && !existingPlanSnap.exists) {
         const startDate = `${feeStartMonth}-01`;
-        const totalFeePaise = Math.max(0, admittedCourse.feePaise);
+        const totalFeePaise = certificateOnly
+          ? (input.certificateFeePaise ?? 0)
+          : Math.max(0, admittedCourse?.feePaise ?? 0);
         tx.set(feePlanRef, {
           id: feePlanId,
           instituteId: institute.id,
           studentId,
           studentCode,
           studentName: input.fullName,
-          courseName: admittedCourse.name,
+          courseName: admittedCourse?.name ?? input.courseName,
           totalFeePaise,
           discountPaise: 0,
           paidPaise: 0,
           pendingPaise: totalFeePaise,
-          monthlyFeePaise: admittedCourse.monthlyFeePaise ?? 0,
-          durationMonths: admittedCourse.durationMonths ?? 0,
-          admissionFeePaise: admittedCourse.admissionFeePaise ?? 0,
+          ...(certificateOnly
+            ? { certificateFeePaise: totalFeePaise }
+            : {
+                monthlyFeePaise: admittedCourse?.monthlyFeePaise ?? 0,
+                durationMonths: admittedCourse?.durationMonths ?? 0,
+                admissionFeePaise: admittedCourse?.admissionFeePaise ?? 0,
+              }),
           startDate,
           feeStartMonth,
           createdAt: now,
@@ -586,7 +607,9 @@ export async function admitStudent(
     // Send automatic Welcome Popup Notification with course, fee & due-date details
     const { sendInstitutePopupMessage } = await import("./popup-messages.service");
     const courseLabel = admittedCourse?.name ?? input.courseName;
-    const batchLabel = admittedBatch?.name ?? input.batchName;
+    const batchLabel = certificateOnly
+      ? ""
+      : ` (${admittedBatch?.name ?? input.batchName})`;
     const durationLabel = admittedCourse?.duration ? `, ${admittedCourse.duration}` : "";
     const feeSummary = admittedCourse
       ? ` Total Course Fee: ₹${(admittedCourse.feePaise / 100).toFixed(0)}${
@@ -602,7 +625,9 @@ export async function admitStudent(
       studentId,
       category: "announcement",
       title: `Welcome to ${institute.name}, ${input.fullName.trim()}!`,
-      message: `Your admission is confirmed for ${courseLabel} (${batchLabel}${durationLabel}).${feeSummary} Fee Rule: Monthly installments are due by the 10th of each month; past unpaid months show as Overdue, current month as Due, and future months as Upcoming.`,
+      message: certificateOnly
+        ? `Your certificate-only admission for ${courseLabel} is confirmed. Certificate fee: ₹${((input.certificateFeePaise ?? 0) / 100).toFixed(2)}.`
+        : `Your admission is confirmed for ${courseLabel}${batchLabel}${durationLabel}.${feeSummary} Monthly installments are due by the 10th of each month.`,
       ctaLabel: "View Your Details",
       ctaHref: "/student/fees",
     }).catch(() => undefined);
@@ -714,6 +739,19 @@ export async function updateStudentProfile(
     }
     if (!instSnap.exists || !latestInst || latestInst.status !== "active") {
       throw new AuthError(423, "INSTITUTE_SUSPENDED", "Institute is not active.");
+    }
+    if (existing.studentType !== "certificate_only" && !input.batchName) {
+      throw new AuthError(400, "BATCH_REQUIRED", "Batch name is required.");
+    }
+    if (
+      existing.studentType === "certificate_only" &&
+      (input.batchId || input.batchName)
+    ) {
+      throw new AuthError(
+        400,
+        "CERTIFICATE_ONLY_BATCH",
+        "Change the student type before assigning a batch."
+      );
     }
 
     const nextSessionFromDate =
@@ -969,11 +1007,6 @@ export async function setStudentStatus(
       ? normalized.completionDate || effectiveDate
       : (student.completionDate ?? null);
 
-  await auth.updateUser(student.uid, { disabled: portalDisabled });
-  if (portalDisabled) {
-    await auth.revokeRefreshTokens(student.uid);
-  }
-
   const historyId = generateId("SSH");
   const historyRecord = {
     id: historyId,
@@ -1015,46 +1048,75 @@ export async function setStudentStatus(
     updatedAt: now,
   };
 
-  const batch = db.batch();
-  batch.update(studentsCollection().doc(studentId), studentPatch);
-  batch.update(usersCollection().doc(student.uid), {
-    disabled: portalDisabled,
-    updatedAt: now,
-  });
-  batch.update(loginMappingsCollection().doc(`student_${student.studentCode}`), {
-    active: !portalDisabled,
-    updatedAt: now,
-  });
-  batch.set(db.collection("studentStatusHistory").doc(historyId), historyRecord);
-
-  // Recalculate batch enrolledCount if student has a batchId
-  if (student.batchId) {
-    const batchStudentsSnap = await studentsCollection()
-      .where("instituteId", "==", student.instituteId)
-      .where("batchId", "==", student.batchId)
-      .get();
-    let occupied = 0;
-    for (const doc of batchStudentsSnap.docs) {
-      if (doc.id === studentId) {
-        if (isStudentOccupyingSeat(nextStatus, seatRetained)) {
-          occupied += 1;
+  await db.runTransaction(async (tx) => {
+    const studentRef = studentsCollection().doc(studentId);
+    const current = (await tx.get(studentRef)).data();
+    if (
+      !current ||
+      current.instituteId !== student.instituteId ||
+      current.updatedAt !== student.updatedAt ||
+      current.status !== student.status ||
+      current.batchId !== student.batchId
+    ) {
+      throw new AuthError(
+        409,
+        "STUDENT_CHANGED",
+        "Student record changed. Refresh and try again."
+      );
+    }
+    if (student.batchId) {
+      const batchRef = db.collection("batches").doc(student.batchId);
+      const currentBatch = (await tx.get(batchRef)).data() as BatchRecord | undefined;
+      const willOccupy = isStudentOccupyingSeat(nextStatus, seatRetained);
+      const takesSeat =
+        willOccupy && !isStudentOccupyingSeat(student.status, student.seatRetained);
+      if (
+        takesSeat &&
+        (!currentBatch ||
+          currentBatch.instituteId !== student.instituteId ||
+          currentBatch.status !== "active")
+      ) {
+        throw new AuthError(
+          409,
+          "BATCH_UNAVAILABLE",
+          "The assigned batch is unavailable."
+        );
+      }
+      if (currentBatch?.instituteId === student.instituteId) {
+        const assigned = await tx.get(
+          studentsCollection()
+            .where("instituteId", "==", student.instituteId)
+            .where("batchId", "==", student.batchId)
+            .select("status", "seatRetained")
+        );
+        const occupied =
+          assigned.docs.filter((doc) => {
+            const member = doc.data();
+            return (
+              doc.id !== studentId &&
+              isStudentOccupyingSeat(member.status, member.seatRetained)
+            );
+          }).length + Number(willOccupy);
+        if (takesSeat && occupied > currentBatch.capacity) {
+          throw new AuthError(409, "BATCH_FULL", "The assigned batch is full.");
         }
-      } else {
-        const s = doc.data();
-        if (
-          isStudentOccupyingSeat(s.status, (s as { seatRetained?: boolean }).seatRetained)
-        ) {
-          occupied += 1;
-        }
+        tx.update(batchRef, { enrolledCount: occupied, updatedAt: now });
       }
     }
-    batch.update(db.collection("batches").doc(student.batchId), {
-      enrolledCount: occupied,
+    tx.update(studentRef, studentPatch);
+    tx.update(usersCollection().doc(student.uid), {
+      disabled: portalDisabled,
       updatedAt: now,
     });
-  }
+    tx.update(loginMappingsCollection().doc(`student_${student.studentCode}`), {
+      active: !portalDisabled,
+      updatedAt: now,
+    });
+    tx.set(db.collection("studentStatusHistory").doc(historyId), historyRecord);
+  });
 
-  await batch.commit();
+  await auth.updateUser(student.uid, { disabled: portalDisabled });
+  if (portalDisabled) await auth.revokeRefreshTokens(student.uid);
 
   await recordAuditLog({
     action: "STUDENT_STATUS_CHANGED",

@@ -3,8 +3,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { AuthError, getInstitutePortalSessionUser } from "@/lib/security/session";
-import { getBatchById } from "@/services/academic.service";
-import { listInstituteStudents } from "@/services/student.service";
+import { hasStaffPermission } from "@/lib/security/permissions";
+import { getBatchById, getBatchRoster } from "@/services/academic.service";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -25,17 +25,18 @@ export default async function BatchDetailPage({
   const { batchId } = await params;
 
   let batch;
+  let enrolled: Awaited<ReturnType<typeof getBatchRoster>>["students"] = [];
+  const canReadStudents = hasStaffPermission(user, "students:read");
   try {
-    batch = await getBatchById(user, batchId);
+    if (canReadStudents) {
+      ({ batch, students: enrolled } = await getBatchRoster(user, batchId));
+    } else {
+      batch = await getBatchById(user, batchId);
+    }
   } catch (error) {
     if (error instanceof AuthError && error.status === 404) notFound();
     throw error;
   }
-
-  const allStudents = await listInstituteStudents(user).catch(() => []);
-  const enrolled = allStudents.filter(
-    (s) => s.batchId === batch.id || s.batchName === batch.name
-  );
 
   return (
     <div className="space-y-6">
@@ -63,30 +64,32 @@ export default async function BatchDetailPage({
         </p>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Enrolled Students ({enrolled.length})</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="divide-border divide-y text-xs">
-            {enrolled.length === 0 ? (
-              <p className="text-muted py-4">No students enrolled in this batch yet.</p>
-            ) : (
-              enrolled.map((s) => (
-                <div key={s.id} className="flex items-center justify-between py-2.5">
-                  <div>
-                    <p className="text-foreground font-semibold">{s.fullName}</p>
-                    <p className="text-muted font-mono">{s.studentCode}</p>
+      {canReadStudents && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Enrolled Students ({enrolled.length})</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="divide-border divide-y text-xs">
+              {enrolled.length === 0 ? (
+                <p className="text-muted py-4">No students enrolled in this batch yet.</p>
+              ) : (
+                enrolled.map((s) => (
+                  <div key={s.id} className="flex items-center justify-between py-2.5">
+                    <div>
+                      <p className="text-foreground font-semibold">{s.fullName}</p>
+                      <p className="text-muted font-mono">{s.studentCode}</p>
+                    </div>
+                    <Badge variant={s.status === "active" ? "success" : "outline"}>
+                      {s.status}
+                    </Badge>
                   </div>
-                  <Badge variant={s.status === "active" ? "success" : "outline"}>
-                    {s.status}
-                  </Badge>
-                </div>
-              ))
-            )}
-          </div>
-        </CardContent>
-      </Card>
+                ))
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

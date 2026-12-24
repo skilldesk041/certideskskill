@@ -60,6 +60,11 @@ export function AdmitStudentForm({
     : (eligibleBatches[0]?.id ?? "");
 
   const [fullName, setFullName] = React.useState("");
+  const [studentType, setStudentType] = React.useState<"regular" | "certificate_only">(
+    "regular"
+  );
+  const [certificateFee, setCertificateFee] = React.useState("");
+  const certificateOnly = studentType === "certificate_only";
   const [email, setEmail] = React.useState("");
   const [phone, setPhone] = React.useState("");
   const [guardianName, setGuardianName] = React.useState("");
@@ -165,7 +170,7 @@ export function AdmitStudentForm({
   };
   const effectiveAdmissionFeePaise = resolveAuthoritativeAdmissionChargePaise(
     admissionFeePaise,
-    activeCourseObj as
+    (certificateOnly ? undefined : activeCourseObj) as
       | (CourseRecord & { defaultCourseKey?: string; admissionFeePaise?: number })
       | undefined
   );
@@ -199,6 +204,16 @@ export function AdmitStudentForm({
 
     if (fullName.trim().length < 2) {
       setError("Full Name must be at least 2 characters.");
+      return;
+    }
+    if (
+      certificateOnly &&
+      (!certificateFee.trim() ||
+        !Number.isFinite(Number(certificateFee)) ||
+        Number(certificateFee) < 0 ||
+        Number(certificateFee) > 1_000_000)
+    ) {
+      setError("Enter a valid one-time certificate fee.");
       return;
     }
     const phoneDigits = phone.replace(/\D/g, "");
@@ -243,12 +258,18 @@ export function AdmitStudentForm({
     setLoading(true);
     try {
       const extraFields = {
+        studentType,
+        ...(certificateOnly
+          ? { certificateFeePaise: Math.round(Number(certificateFee) * 100) }
+          : {}),
         motherName: motherName || undefined,
         dob: dob || undefined,
         gender: gender || undefined,
         sessionFromDate: sessionFromDate || undefined,
         sessionToDate: sessionToDate || undefined,
-        feeStartMonth: feeStartMonth || undefined,
+        feeStartMonth: certificateOnly
+          ? admissionDate.slice(0, 7)
+          : feeStartMonth || undefined,
         qualification: qualification || undefined,
         idProofType: idProofType || undefined,
         idProofNumber: idProofNumber || undefined,
@@ -268,8 +289,8 @@ export function AdmitStudentForm({
               ...extraFields,
               courseId: activeCourseObj?.id,
               courseName: activeCourseObj?.name ?? courseName,
-              batchId: activeBatchObj?.id,
-              batchName: activeBatchObj?.name ?? batchName,
+              batchId: certificateOnly ? undefined : activeBatchObj?.id,
+              batchName: certificateOnly ? "" : (activeBatchObj?.name ?? batchName),
             }
           : {
               fullName,
@@ -491,6 +512,31 @@ export function AdmitStudentForm({
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Select
+              label="Student Type"
+              value={studentType}
+              onChange={(event) =>
+                setStudentType(event.target.value as typeof studentType)
+              }
+              options={[
+                { label: "Regular Student", value: "regular" },
+                { label: "Certificate Only", value: "certificate_only" },
+              ]}
+            />
+            {certificateOnly && (
+              <Input
+                label="One-time certificate fee (₹)"
+                type="number"
+                min="0"
+                max="1000000"
+                step="0.01"
+                required
+                value={certificateFee}
+                onChange={(event) => setCertificateFee(event.target.value)}
+              />
+            )}
+          </div>
           <Input
             label="Full Name"
             placeholder="e.g. Ananya Iyer"
@@ -556,12 +602,14 @@ export function AdmitStudentForm({
               value={sessionToDate}
               onChange={(e) => setSessionToDate(e.target.value)}
             />
-            <Select
-              label="Fee Collection Starting Month"
-              value={feeStartMonth}
-              onChange={(e) => setFeeStartMonth(e.target.value)}
-              options={feeStartMonthOptions}
-            />
+            {!certificateOnly && (
+              <Select
+                label="Fee Collection Starting Month"
+                value={feeStartMonth}
+                onChange={(e) => setFeeStartMonth(e.target.value)}
+                options={feeStartMonthOptions}
+              />
+            )}
             <Select
               label="Gender"
               value={gender}
@@ -648,19 +696,21 @@ export function AdmitStudentForm({
                   value: c.id,
                 }))}
               />
-              <Select
-                label="Eligible Batch *"
-                value={effectiveBatchId}
-                onChange={(e) => setSelectedBatchId(e.target.value)}
-                options={
-                  eligibleBatches.length === 0
-                    ? [{ label: "No active batch with open seats", value: "" }]
-                    : eligibleBatches.map((b) => ({
-                        label: `${b.name} (${b.capacity - b.enrolledCount} seats left)`,
-                        value: b.id,
-                      }))
-                }
-              />
+              {!certificateOnly && (
+                <Select
+                  label="Eligible Batch *"
+                  value={effectiveBatchId}
+                  onChange={(e) => setSelectedBatchId(e.target.value)}
+                  options={
+                    eligibleBatches.length === 0
+                      ? [{ label: "No active batch with open seats", value: "" }]
+                      : eligibleBatches.map((b) => ({
+                          label: `${b.name} (${b.capacity - b.enrolledCount} seats left)`,
+                          value: b.id,
+                        }))
+                  }
+                />
+              )}
             </div>
           ) : (
             <div className="space-y-3">
@@ -694,13 +744,15 @@ export function AdmitStudentForm({
                   onChange={(e) => setCourseName(e.target.value)}
                   required
                 />
-                <Input
-                  label="Batch Name"
-                  placeholder="e.g. Morning Batch A"
-                  value={batchName}
-                  onChange={(e) => setBatchName(e.target.value)}
-                  required
-                />
+                {!certificateOnly && (
+                  <Input
+                    label="Batch Name"
+                    placeholder="e.g. Morning Batch A"
+                    value={batchName}
+                    onChange={(e) => setBatchName(e.target.value)}
+                    required
+                  />
+                )}
               </div>
             </div>
           )}
@@ -711,7 +763,8 @@ export function AdmitStudentForm({
             fullWidth
             loading={loading}
             disabled={
-              insufficientBalance || (activeCourses.length > 0 && !effectiveBatchId)
+              insufficientBalance ||
+              (!certificateOnly && activeCourses.length > 0 && !effectiveBatchId)
             }
           >
             Admit Student &amp; Deduct ₹{(effectiveAdmissionFeePaise / 100).toFixed(2)}
@@ -772,9 +825,11 @@ export function AdmitStudentForm({
               <div>
                 <span className="text-muted">Batch &amp; Timing:</span>{" "}
                 <strong className="text-foreground">
-                  {activeBatchObj
-                    ? `${activeBatchObj.name} (${activeBatchObj.timing})`
-                    : batchName}
+                  {certificateOnly
+                    ? "—"
+                    : activeBatchObj
+                      ? `${activeBatchObj.name} (${activeBatchObj.timing})`
+                      : batchName}
                 </strong>
               </div>
               <div>
@@ -791,9 +846,15 @@ export function AdmitStudentForm({
 
             <div className="bg-surface border-border space-y-1.5 rounded-lg border p-3 text-xs">
               <div className="flex justify-between">
-                <span className="text-muted">Total Course Fee</span>
+                <span className="text-muted">
+                  {certificateOnly ? "Certificate Fee" : "Total Course Fee"}
+                </span>
                 <span className="font-semibold tabular-nums">
-                  ₹{((activeCourseObj?.feePaise ?? 0) / 100).toFixed(2)}
+                  ₹
+                  {(certificateOnly
+                    ? Number(certificateFee)
+                    : (activeCourseObj?.feePaise ?? 0) / 100
+                  ).toFixed(2)}
                 </span>
               </div>
               <div className="flex justify-between">

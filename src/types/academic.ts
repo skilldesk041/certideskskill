@@ -109,6 +109,8 @@ export interface StudentFeePlanRecord {
   startDate?: string;
   feeStartMonth?: string;
   paidByLabel?: Record<string, number>;
+  certificateFeePaise?: number;
+  retainedInstallments?: Array<{ label: string; monthKey: string; amountPaise: number }>;
   protectedInstallments?: Array<{ label: string; monthKey: string }>;
   discountPaise: number;
   paidPaise: number;

@@ -28,7 +28,7 @@ describe("Student Lifecycle Management helpers", () => {
     }
 
     const types = STUDENT_TYPE_OPTIONS.map((t) => t.value);
-    expect(types).toEqual(["regular", "private", "online", "hybrid"]);
+    expect(types).toEqual(["regular", "certificate_only", "private", "online", "hybrid"]);
   });
 
   it("validates status transitions cleanly", () => {

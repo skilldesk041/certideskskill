@@ -11,7 +11,8 @@ export type StudentStatus =
   | "cancelled"
   | "disabled"
   | "deleted";
-export type StudentType = "regular" | "private" | "online" | "hybrid";
+export type StudentType =
+  "regular" | "certificate_only" | "private" | "online" | "hybrid";
 export type OnboardingStatus = "registered" | "verified" | "wallet_skipped" | "completed";
 export type SpendOrderPolicy = "bonus_first" | "paid_first";
 
