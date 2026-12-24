@@ -38,6 +38,7 @@ import {
   STUDENT_TYPE_OPTIONS,
 } from "@/lib/students/lifecycle";
 import type { StudentRecord, StudentType } from "@/types/domain";
+import type { StudentTypeChangePreview } from "@/services/student-lifecycle.service";
 
 type ModalKey =
   | null
@@ -188,6 +189,12 @@ export function StudentLifecycleActions({
   const [studentType, setStudentType] = React.useState<StudentType>(
     student.studentType ?? "regular"
   );
+  const [certificateFee, setCertificateFee] = React.useState("");
+  const [typePreview, setTypePreview] = React.useState<StudentTypeChangePreview | null>(
+    null
+  );
+  const convertingToCertificate =
+    studentType === "certificate_only" && student.studentType !== "certificate_only";
   const [tagsText, setTagsText] = React.useState((student.tags ?? []).join(", "));
 
   const [selectedBatchId, setSelectedBatchId] = React.useState(student.batchId ?? "");
@@ -250,6 +257,11 @@ export function StudentLifecycleActions({
     setReason("");
     setRemarks("");
     setModal(key);
+    if (key === "type") {
+      setStudentType(student.studentType ?? "regular");
+      setCertificateFee("");
+      setTypePreview(null);
+    }
     if (key === "waiver") {
       setWaiverIdempotencyKey(
         `${student.id}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
@@ -380,7 +392,7 @@ export function StudentLifecycleActions({
     ...(canEdit
       ? [
           {
-            label: "Manage Status",
+            label: "Change Status",
             icon: Activity,
             onClick: () => openModal("status"),
           },
@@ -601,10 +613,54 @@ export function StudentLifecycleActions({
           <form
             onSubmit={async (e) => {
               e.preventDefault();
-              await callLifecycle(
-                { action: "change_type", studentType, reason },
-                "Student type updated."
-              );
+              const payload = { action: "change_type", studentType, reason };
+              if (!convertingToCertificate) {
+                await callLifecycle(payload, "Student type updated.");
+                return;
+              }
+              const certificateFeePaise = Math.round(Number(certificateFee) * 100);
+              if (typePreview) {
+                setTypePreview(null);
+                await callLifecycle(
+                  {
+                    ...payload,
+                    certificateFeePaise,
+                    confirmationVersion: typePreview.version,
+                  },
+                  "Student type updated."
+                );
+                return;
+              }
+              setBusy(true);
+              setError(null);
+              try {
+                const response = await fetch(
+                  `/api/institute/students/${encodeURIComponent(student.id)}/lifecycle`,
+                  {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      ...payload,
+                      certificateFeePaise,
+                      preview: true,
+                    }),
+                  }
+                );
+                const json = await response.json();
+                if (!response.ok || !json.data?.preview)
+                  throw new Error(
+                    json.error?.message || "Unable to preview financial changes."
+                  );
+                setTypePreview(json.data.preview);
+              } catch (cause) {
+                setError(
+                  cause instanceof Error
+                    ? cause.message
+                    : "Unable to preview financial changes."
+                );
+              } finally {
+                setBusy(false);
+              }
             }}
             className="space-y-3 text-sm"
           >
@@ -619,7 +675,10 @@ export function StudentLifecycleActions({
                     name="studentType"
                     value={opt.value}
                     checked={studentType === opt.value}
-                    onChange={() => setStudentType(opt.value)}
+                    onChange={() => {
+                      setStudentType(opt.value);
+                      setTypePreview(null);
+                    }}
                     className="mt-1"
                   />
                   <span>
@@ -629,6 +688,44 @@ export function StudentLifecycleActions({
                 </label>
               ))}
             </div>
+            {convertingToCertificate && (
+              <Input
+                label="One-time certificate fee (₹)"
+                type="number"
+                min="0"
+                max="1000000"
+                step="0.01"
+                required
+                value={certificateFee}
+                onChange={(event) => {
+                  setCertificateFee(event.target.value);
+                  setTypePreview(null);
+                }}
+              />
+            )}
+            {typePreview && (
+              <div
+                className="border-border bg-surface space-y-1 rounded-lg border p-3"
+                role="status"
+              >
+                <p>
+                  Current course balance ₹
+                  {(typePreview.currentPendingPaise / 100).toFixed(2)}
+                </p>
+                <p>
+                  One-time certificate balance after conversion ₹
+                  {(typePreview.newPendingPaise / 100).toFixed(2)}
+                </p>
+                <p>
+                  Previous payments kept ₹
+                  {(typePreview.preservedPaidPaise / 100).toFixed(2)}
+                </p>
+                <p>
+                  The student will leave their assigned batch. Unpaid course installments
+                  will be removed, and payment and receipt history will be preserved.
+                </p>
+              </div>
+            )}
             <Input
               label="Reason (optional)"
               value={reason}
@@ -641,7 +738,11 @@ export function StudentLifecycleActions({
                 Close
               </Button>
               <Button type="submit" size="sm" loading={busy}>
-                Save type
+                {typePreview
+                  ? "Confirm conversion"
+                  : convertingToCertificate
+                    ? "Preview financial changes"
+                    : "Save type"}
               </Button>
             </div>
           </form>

@@ -20,6 +20,7 @@ export async function GET(request: NextRequest) {
       status,
       page,
       pageSize: 15,
+      excludeCompleted: searchParams.get("directory") === "academic",
     });
     return jsonOk({ ...result, students: result.items });
   } catch (error) {

@@ -114,8 +114,14 @@ export const STUDENT_TYPE_OPTIONS: Array<{
 }> = [
   {
     value: "regular",
-    label: "Regular",
+    label: "Regular Student",
     description: "Standard in-person enrolled student attending scheduled batches.",
+  },
+  {
+    value: "certificate_only",
+    label: "Certificate Only",
+    description:
+      "One-time certificate fee with no batch or regular attendance requirement.",
   },
   {
     value: "private",

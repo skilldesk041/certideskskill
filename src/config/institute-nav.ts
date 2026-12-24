@@ -44,6 +44,12 @@ export const instituteNavGroups: InstituteNavGroup[] = [
         icon: "messageSquare",
         requiredPermission: "students:read",
       },
+      {
+        label: "Completed Students",
+        href: "/institute/completed-students",
+        icon: "award",
+        requiredPermission: "students:read",
+      },
     ],
   },
   {
@@ -269,6 +275,7 @@ export const instituteNavGroups: InstituteNavGroup[] = [
 export const instituteRouteTitles: Record<string, string> = {
   "/institute/dashboard": "Dashboard",
   "/institute/students": "Students",
+  "/institute/completed-students": "Completed Students",
   "/institute/nielit-students": "NIELIT Students",
   "/institute/students/new": "Admit Student",
   "/institute/courses": "Courses & Subjects",

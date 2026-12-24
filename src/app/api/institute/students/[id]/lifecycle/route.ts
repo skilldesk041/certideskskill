@@ -24,7 +24,10 @@ import {
 const lifecycleActionSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("change_type"),
-    studentType: z.enum(["regular", "private", "online", "hybrid"]),
+    studentType: z.enum(["regular", "certificate_only", "private", "online", "hybrid"]),
+    certificateFeePaise: z.number().int().min(0).max(100_000_000).optional(),
+    preview: z.boolean().optional(),
+    confirmationVersion: z.string().max(65536).optional(),
     reason: z.string().trim().max(300).optional(),
   }),
   z.object({
@@ -172,11 +175,18 @@ export async function POST(
     const data = parsed.data;
     switch (data.action) {
       case "change_type": {
-        const student = await changeStudentType(actor, id, {
+        const result = await changeStudentType(actor, id, {
           studentType: data.studentType,
           ...(data.reason !== undefined ? { reason: data.reason } : {}),
+          ...(data.certificateFeePaise !== undefined
+            ? { certificateFeePaise: data.certificateFeePaise }
+            : {}),
+          ...(data.preview !== undefined ? { preview: data.preview } : {}),
+          ...(data.confirmationVersion !== undefined
+            ? { confirmationVersion: data.confirmationVersion }
+            : {}),
         });
-        return jsonOk({ student });
+        return jsonOk(result);
       }
       case "update_tags": {
         const student = await updateStudentTags(actor, id, data.tags);

@@ -1,40 +1,62 @@
 import { z } from "zod";
 
-export const admitStudentSchema = z.object({
-  fullName: z
-    .string()
-    .trim()
-    .min(2, "Student name must be at least 2 characters.")
-    .max(100),
-  email: z.string().trim().email("Enter a valid student email."),
-  phone: z.string().trim().min(8, "Enter a valid phone number.").max(20),
-  guardianName: z.string().trim().max(100).optional(),
-  motherName: z.string().trim().max(100).optional(),
-  guardianPhone: z.string().trim().max(20).optional(),
-  dob: z.string().trim().max(20).optional(),
-  gender: z.enum(["male", "female", "other"]).optional(),
-  sessionFromDate: z.string().trim().max(20).optional(),
-  sessionToDate: z.string().trim().max(20).optional(),
-  feeStartMonth: z
-    .string()
-    .trim()
-    .regex(
-      /^[1-9]\d{3}-(0[1-9]|1[0-2])$/,
-      "Enter a valid fee start month in YYYY-MM format."
-    )
-    .optional(),
-  qualification: z.string().trim().max(120).optional(),
-  idProofType: z.string().trim().max(60).optional(),
-  idProofNumber: z.string().trim().max(60).optional(),
-  photoDataUrl: z.string().max(150000).optional(),
-  address: z.string().trim().max(300).optional(),
-  admissionDate: z.string().trim().optional(),
-  courseId: z.string().trim().optional(),
-  batchId: z.string().trim().optional(),
-  courseName: z.string().trim().min(2, "Course name is required.").max(120),
-  batchName: z.string().trim().min(1, "Batch name is required.").max(80),
-  idempotencyKey: z.string().trim().min(4).max(120).optional(),
-});
+export const admitStudentSchema = z
+  .object({
+    fullName: z
+      .string()
+      .trim()
+      .min(2, "Student name must be at least 2 characters.")
+      .max(100),
+    email: z.string().trim().email("Enter a valid student email."),
+    studentType: z.enum(["regular", "certificate_only"]).optional(),
+    certificateFeePaise: z.number().int().min(0).max(100_000_000).optional(),
+    phone: z.string().trim().min(8, "Enter a valid phone number.").max(20),
+    guardianName: z.string().trim().max(100).optional(),
+    motherName: z.string().trim().max(100).optional(),
+    guardianPhone: z.string().trim().max(20).optional(),
+    dob: z.string().trim().max(20).optional(),
+    gender: z.enum(["male", "female", "other"]).optional(),
+    sessionFromDate: z.string().trim().max(20).optional(),
+    sessionToDate: z.string().trim().max(20).optional(),
+    feeStartMonth: z
+      .string()
+      .trim()
+      .regex(
+        /^[1-9]\d{3}-(0[1-9]|1[0-2])$/,
+        "Enter a valid fee start month in YYYY-MM format."
+      )
+      .optional(),
+    qualification: z.string().trim().max(120).optional(),
+    idProofType: z.string().trim().max(60).optional(),
+    idProofNumber: z.string().trim().max(60).optional(),
+    photoDataUrl: z.string().max(150000).optional(),
+    address: z.string().trim().max(300).optional(),
+    admissionDate: z.string().trim().optional(),
+    courseId: z.string().trim().optional(),
+    batchId: z.string().trim().optional(),
+    courseName: z.string().trim().min(2, "Course name is required.").max(120),
+    batchName: z.string().trim().max(80).default(""),
+    idempotencyKey: z.string().trim().min(4).max(120).optional(),
+  })
+  .superRefine((input, context) => {
+    if (input.studentType !== "certificate_only" && !input.batchName) {
+      context.addIssue({
+        code: "custom",
+        path: ["batchName"],
+        message: "Batch name is required.",
+      });
+    }
+    if (
+      input.studentType === "certificate_only" &&
+      input.certificateFeePaise === undefined
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["certificateFeePaise"],
+        message: "Enter the one-time certificate fee.",
+      });
+    }
+  });
 
 export const updateStudentSchema = z.object({
   fullName: z.string().trim().min(2).max(100),
@@ -62,7 +84,7 @@ export const updateStudentSchema = z.object({
   courseId: z.string().trim().optional(),
   batchId: z.string().trim().optional(),
   courseName: z.string().trim().min(2).max(120),
-  batchName: z.string().trim().min(1).max(80),
+  batchName: z.string().trim().max(80),
   confirmCharge: z.boolean().optional(),
   confirmFeeStartMonthChange: z.boolean().optional(),
 });

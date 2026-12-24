@@ -1,6 +1,10 @@
 import "server-only";
 import { getAdminAuth, getAdminFirestore } from "@/lib/firebase/admin";
 import {
+  computeMonthlyDueBreakdown,
+  resolveFeeStartMonth,
+} from "@/lib/finance/monthly-dues";
+import {
   loginMappingsCollection,
   studentsCollection,
   usersCollection,
@@ -20,6 +24,7 @@ import { getInstituteStudentById } from "./student.service";
 import type { SessionUser } from "@/types/auth";
 import type { StudentRecord, StudentType } from "@/types/domain";
 import type { StudentFeePlanRecord } from "@/types/academic";
+import type { BatchRecord } from "@/types/academic";
 
 export interface StudentEnrollmentHistoryRecord {
   id: string;
@@ -30,6 +35,7 @@ export interface StudentEnrollmentHistoryRecord {
     | "batch_transfer"
     | "course_transfer"
     | "duration_extension"
+    | "student_type_change"
     | "reenrollment";
   previousCourseId?: string | null;
   previousCourseName?: string | null;
@@ -80,38 +86,231 @@ async function recalculateBatchCount(instituteId: string, batchId: string, now: 
   });
 }
 
+export interface StudentTypeChangePreview {
+  currentPendingPaise: number;
+  newPendingPaise: number;
+  preservedPaidPaise: number;
+  version: string;
+}
+
 export async function changeStudentType(
   actor: SessionUser,
   studentId: string,
-  input: { studentType: StudentType; reason?: string }
-): Promise<StudentRecord> {
+  input: {
+    studentType: StudentType;
+    reason?: string;
+    certificateFeePaise?: number;
+    preview?: boolean;
+    confirmationVersion?: string;
+  }
+): Promise<{ student?: StudentRecord; preview?: StudentTypeChangePreview }> {
   if (!hasStaffPermission(actor, "students:write")) {
     throw new AuthError(403, "FORBIDDEN", "Missing students:write permission.");
   }
-  const student = await getInstituteStudentById(actor, studentId);
-  const previousType = student.studentType ?? "regular";
+  const authorized = await getInstituteStudentById(actor, studentId);
+  const db = getAdminFirestore();
   const now = new Date().toISOString();
+  const historyId = generateId("SEH");
 
-  await studentsCollection().doc(studentId).update({
-    studentType: input.studentType,
-    updatedAt: now,
+  const result = await db.runTransaction(async (tx) => {
+    const ref = studentsCollection().doc(studentId);
+    const student = (await tx.get(ref)).data();
+    if (
+      !student ||
+      student.instituteId !== authorized.instituteId ||
+      student.status === "deleted"
+    ) {
+      throw new AuthError(404, "STUDENT_NOT_FOUND", "Student not found.");
+    }
+    const previousType = student.studentType ?? "regular";
+    if (previousType === input.studentType)
+      return { student, previousType, changed: false };
+    if (input.studentType !== "certificate_only") {
+      tx.update(ref, { studentType: input.studentType, updatedAt: now });
+      return {
+        student: { ...student, studentType: input.studentType, updatedAt: now },
+        previousType,
+        changed: true,
+      };
+    }
+
+    if (!hasStaffPermission(actor, "fees:write")) {
+      throw new AuthError(403, "FORBIDDEN", "Missing fees:write permission.");
+    }
+    const certificateFeePaise = input.certificateFeePaise;
+    if (
+      certificateFeePaise === undefined ||
+      !Number.isSafeInteger(certificateFeePaise) ||
+      certificateFeePaise < 0 ||
+      certificateFeePaise > 100_000_000
+    ) {
+      throw new AuthError(
+        400,
+        "INVALID_CERTIFICATE_FEE",
+        "Enter a valid one-time certificate fee."
+      );
+    }
+    const plans = db.collection("student_fee_plans");
+    const snapshot = await tx.get(
+      plans
+        .where("instituteId", "==", student.instituteId)
+        .where("studentId", "==", studentId)
+    );
+    const records = snapshot.docs.map((doc) => ({
+      ref: doc.ref,
+      plan: doc.data() as StudentFeePlanRecord,
+    }));
+    const preview: StudentTypeChangePreview = {
+      currentPendingPaise: records.reduce((sum, { plan }) => sum + plan.pendingPaise, 0),
+      newPendingPaise: certificateFeePaise,
+      preservedPaidPaise: records.reduce((sum, { plan }) => sum + plan.paidPaise, 0),
+      version: JSON.stringify([
+        student.updatedAt,
+        certificateFeePaise,
+        ...records.map(({ ref, plan }) => [
+          ref.id,
+          plan.updatedAt,
+          plan.totalFeePaise,
+          plan.paidPaise,
+          plan.discountPaise,
+          plan.pendingPaise,
+        ]),
+      ]),
+    };
+    if (input.preview) return { preview, previousType, changed: false };
+    if (input.confirmationVersion !== preview.version) {
+      throw new AuthError(
+        409,
+        "FEE_PREVIEW_REQUIRED",
+        "Review the current financial changes and confirm before saving."
+      );
+    }
+
+    const batchRef = student.batchId
+      ? db.collection("batches").doc(student.batchId)
+      : null;
+    const batch = batchRef
+      ? ((await tx.get(batchRef)).data() as BatchRecord | undefined)
+      : undefined;
+    if (batchRef && batch?.instituteId === student.instituteId) {
+      const assigned = await tx.get(
+        studentsCollection()
+          .where("instituteId", "==", student.instituteId)
+          .where("batchId", "==", batchRef.id)
+          .select("status", "seatRetained")
+      );
+      const occupied = assigned.docs.filter((doc) => {
+        const other = doc.data();
+        return (
+          doc.id !== studentId && isStudentOccupyingSeat(other.status, other.seatRetained)
+        );
+      }).length;
+      tx.update(batchRef, { enrolledCount: occupied, updatedAt: now });
+    }
+
+    const month = resolveFeeStartMonth(now);
+    if (records.length === 0) {
+      const id = `FPL_${studentId}`;
+      tx.create(plans.doc(id), {
+        id,
+        instituteId: student.instituteId,
+        studentId,
+        studentName: student.fullName,
+        studentCode: student.studentCode,
+        courseName: student.courseName,
+        createdAt: now,
+        updatedAt: now,
+        feeStartMonth: month,
+        startDate: `${month}-01`,
+        certificateFeePaise,
+        totalFeePaise: certificateFeePaise,
+        pendingPaise: certificateFeePaise,
+        paidPaise: 0,
+        discountPaise: 0,
+      } satisfies StudentFeePlanRecord);
+    }
+    for (const [index, { ref: planRef, plan }] of records.entries()) {
+      const nextFee = index === 0 ? certificateFeePaise : 0;
+      const settled = Math.max(0, plan.paidPaise + plan.discountPaise);
+      let remaining = settled;
+      const retainedInstallments = computeMonthlyDueBreakdown(plan).installments.flatMap(
+        (item) => {
+          const amountPaise = Math.min(item.paidPaise, remaining);
+          remaining -= amountPaise;
+          if (!amountPaise) return [];
+          const label =
+            item.label === "Certificate Fee" ? "Previous Certificate Fee" : item.label;
+          return [{ label, monthKey: item.monthKey, amountPaise }];
+        }
+      );
+      if (remaining > 0) {
+        retainedInstallments.push({
+          label: "Prior Fee Credit",
+          monthKey: resolveFeeStartMonth(plan.feeStartMonth, plan.createdAt, now),
+          amountPaise: remaining,
+        });
+      }
+      tx.update(planRef, {
+        certificateFeePaise: nextFee,
+        retainedInstallments,
+        protectedInstallments: [],
+        paidByLabel: {},
+        monthlyFeePaise: 0,
+        durationMonths: 0,
+        admissionFeePaise: 0,
+        feeStartMonth: month,
+        startDate: `${month}-01`,
+        totalFeePaise: settled + nextFee,
+        pendingPaise: nextFee,
+        updatedAt: now,
+      });
+    }
+    const patch = {
+      studentType: input.studentType,
+      batchId: null,
+      batchName: "",
+      seatRetained: false,
+      feeStartMonth: month,
+      updatedAt: now,
+    };
+    tx.update(ref, patch);
+    tx.set(db.collection("studentEnrollmentHistory").doc(historyId), {
+      id: historyId,
+      instituteId: student.instituteId,
+      studentId,
+      type: "student_type_change",
+      previousBatchId: student.batchId ?? null,
+      previousBatchName: student.batchName,
+      newBatchId: null,
+      newBatchName: "",
+      financialImpactPaise: certificateFeePaise - preview.currentPendingPaise,
+      effectiveDate: now.slice(0, 10),
+      reason: input.reason?.trim() || "Converted to Certificate Only",
+      actorUid: actor.uid,
+      actorName: actor.email || actor.uid,
+      createdAt: now,
+    } satisfies StudentEnrollmentHistoryRecord);
+    return { student: { ...student, ...patch }, previousType, changed: true };
   });
 
+  if (result.preview) return { preview: result.preview };
+  if (!result.student) return {};
+  if (!result.changed) return { student: result.student };
   await recordAuditLog({
     action: "STUDENT_UPDATED",
     actorUid: actor.uid,
     actorRole: actor.role,
-    instituteId: student.instituteId,
+    instituteId: authorized.instituteId,
     targetId: studentId,
     metadata: {
       change: "student_type",
-      previousType,
+      previousType: result.previousType,
       newType: input.studentType,
       reason: input.reason?.trim() || "Student type updated",
     },
   });
 
-  return { ...student, studentType: input.studentType, updatedAt: now };
+  return { student: result.student };
 }
 
 export async function updateStudentTags(
@@ -161,6 +360,13 @@ export async function transferStudentBatch(
     throw new AuthError(403, "FORBIDDEN", "Missing students:write permission.");
   }
   const student = await getInstituteStudentById(actor, studentId);
+  if (student.studentType === "certificate_only" && (input.batchId || input.batchName)) {
+    throw new AuthError(
+      400,
+      "CERTIFICATE_ONLY_BATCH",
+      "Change the student type before assigning a batch."
+    );
+  }
   const db = getAdminFirestore();
   const now = new Date().toISOString();
   const effectiveDate = input.effectiveDate || now.slice(0, 10);
@@ -251,6 +457,16 @@ export async function transferStudentCourse(
     throw new AuthError(403, "FORBIDDEN", "Missing students:write permission.");
   }
   const student = await getInstituteStudentById(actor, studentId);
+  if (
+    student.studentType === "certificate_only" &&
+    (input.batchId || input.batchName || input.adjustFeePaise)
+  ) {
+    throw new AuthError(
+      400,
+      "CERTIFICATE_ONLY_COURSE_TRANSFER",
+      "Certificate Only students can change courses without a batch or course fee adjustment."
+    );
+  }
   const db = getAdminFirestore();
   const now = new Date().toISOString();
   const effectiveDate = input.effectiveDate || now.slice(0, 10);
@@ -638,6 +854,13 @@ export async function reactivateStudent(
   const prevBatchId = student.batchId ?? null;
   const nextBatchId = input.batchId !== undefined ? input.batchId : prevBatchId;
   const nextBatchName = input.batchName?.trim() || student.batchName;
+  if (student.studentType === "certificate_only" && (nextBatchId || nextBatchName)) {
+    throw new AuthError(
+      400,
+      "CERTIFICATE_ONLY_BATCH",
+      "Change the student type before assigning a batch."
+    );
+  }
 
   if (restorePortal) {
     await auth.updateUser(student.uid, { disabled: false });
@@ -951,12 +1174,45 @@ export async function checkStudentCertificateEligibilitySummary(
     throw new AuthError(403, "FORBIDDEN", "Missing permission.");
   }
   const student = await getInstituteStudentById(actor, studentId);
-  const settings = await getCertificateEligibilitySettings();
   const db = getAdminFirestore();
 
   const checks: Array<{ key: string; label: string; passed: boolean; detail: string }> =
     [];
 
+  if (student.studentType === "certificate_only") {
+    const plans = await db
+      .collection("student_fee_plans")
+      .where("instituteId", "==", student.instituteId)
+      .where("studentId", "==", student.id)
+      .select("pendingPaise")
+      .get();
+    const completed = student.status === "completed";
+    const settled =
+      !plans.empty && plans.docs.every((doc) => (doc.data().pendingPaise ?? 0) <= 0);
+    return {
+      eligible: completed && settled,
+      requiresAuthorization: true,
+      allowManualOverride: false,
+      checks: [
+        {
+          key: "course_completion",
+          label: "Completion status",
+          passed: completed,
+          detail: completed
+            ? "Student marked as Completed."
+            : "Mark the student Completed.",
+        },
+        {
+          key: "certificate_fee",
+          label: "Certificate fee",
+          passed: settled,
+          detail: settled ? "Fee settled." : "Settle the certificate fee.",
+        },
+      ],
+    };
+  }
+
+  const settings = await getCertificateEligibilitySettings();
   if (settings.requireCourseCompletion) {
     const passed = student.status === "completed";
     checks.push({

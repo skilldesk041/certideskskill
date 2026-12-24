@@ -89,10 +89,19 @@ export async function issueCertificate(
     );
   }
 
-  const feePlansSnap = await db
+  if (student.studentType === "certificate_only" && student.status !== "completed") {
+    throw new AuthError(
+      409,
+      "CERTIFICATE_COMPLETION_REQUIRED",
+      "Mark the Certificate Only student Completed before issuing a certificate."
+    );
+  }
+
+  const feePlansQuery = db
     .collection("student_fee_plans")
-    .where("studentId", "==", student.id)
-    .get();
+    .where("instituteId", "==", institute.id)
+    .where("studentId", "==", student.id);
+  const feePlansSnap = await feePlansQuery.get();
   const pendingFeePaise = feePlansSnap.docs
     .map((d) => d.data() as { instituteId?: string; pendingPaise?: number })
     .filter((p) => p.instituteId === institute.id)
@@ -107,7 +116,10 @@ export async function issueCertificate(
   }
 
   const countdown = computeCourseCountdown(student);
-  const isEarlyIssuance = countdown.hasValidEndDate && !countdown.isCompleted;
+  const isEarlyIssuance =
+    student.studentType !== "certificate_only" &&
+    countdown.hasValidEndDate &&
+    !countdown.isCompleted;
 
   const earlyEnabled =
     platformPricing?.earlyCertificateChargeEnabled ??
@@ -174,6 +186,38 @@ export async function issueCertificate(
     const latestInst = instSnap.data();
     if (!instSnap.exists || !latestInst || latestInst.status !== "active") {
       throw new AuthError(423, "INSTITUTE_SUSPENDED", "Institute is not active.");
+    }
+    const latestStudent = (await tx.get(studentsCollection().doc(student.id))).data();
+    if (
+      !latestStudent ||
+      latestStudent.instituteId !== institute.id ||
+      latestStudent.studentType !== student.studentType
+    ) {
+      throw new AuthError(
+        409,
+        "STUDENT_CHANGED",
+        "Student record changed. Review eligibility and try again."
+      );
+    }
+    if (latestStudent.studentType === "certificate_only") {
+      if (latestStudent.status !== "completed") {
+        throw new AuthError(
+          409,
+          "CERTIFICATE_COMPLETION_REQUIRED",
+          "Mark the Certificate Only student Completed before issuing a certificate."
+        );
+      }
+      const latestPlans = await tx.get(feePlansQuery);
+      if (
+        latestPlans.empty ||
+        latestPlans.docs.some((doc) => (doc.data().pendingPaise ?? 0) > 0)
+      ) {
+        throw new AuthError(
+          409,
+          "CERTIFICATE_FEE_UNSETTLED",
+          "Settle the certificate fee before issuing a certificate."
+        );
+      }
     }
 
     const selection = await readIssuanceCertificateTemplate(tx);

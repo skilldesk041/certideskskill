@@ -5,6 +5,7 @@ import { studentsCollection, usersCollection } from "@/lib/firebase/firestore";
 import { hasStaffPermission } from "@/lib/security/permissions";
 import { AuthError } from "@/lib/security/session";
 import { resolveAuthorizedInstitute } from "@/lib/security/tenant";
+import { isStudentOccupyingSeat as occupiesSeat } from "@/lib/students/lifecycle";
 import { generateId } from "@/lib/utils/ids";
 import { recordAuditLog } from "./audit.service";
 import { listDefaultCourses } from "@/services/default-courses.service";
@@ -15,6 +16,7 @@ import type {
   UpdateBatchInput,
 } from "@/lib/validation/academic";
 import type { SessionUser } from "@/types/auth";
+import type { StudentRecord } from "@/types/domain";
 import type {
   BatchRecord,
   CourseRecord,
@@ -473,16 +475,16 @@ function isStudentOccupyingSeat(student: {
   status?: string;
   seatRetained?: boolean;
 }): boolean {
-  const status = (student.status ?? "active").toLowerCase();
-  if (status === "active") return true;
-  if (status === "suspended") return student.seatRetained !== false;
-  return false; // dropped, inactive, deactivated release the seat
+  return occupiesSeat(student.status, student.seatRetained);
 }
 
 async function computeOccupiedSeatsByBatch(
   instituteId: string
 ): Promise<Map<string, number>> {
-  const snap = await studentsCollection().where("instituteId", "==", instituteId).get();
+  const snap = await studentsCollection()
+    .where("instituteId", "==", instituteId)
+    .select("batchId", "status", "seatRetained")
+    .get();
   const counts = new Map<string, number>();
   for (const doc of snap.docs) {
     const stu = doc.data();
@@ -704,17 +706,89 @@ export async function getBatchById(
     throw new AuthError(403, "FORBIDDEN", "Missing batches:read permission.");
   }
   const institute = await resolveAuthorizedInstitute(actor);
-  const [snap, occupiedMap] = await Promise.all([
-    batchesCol().doc(batchId).get(),
-    computeOccupiedSeatsByBatch(institute.id),
-  ]);
+  const snap = await batchesCol().doc(batchId).get();
   const batch = snap.data();
   if (!snap.exists || !batch || batch.instituteId !== institute.id) {
     throw new AuthError(404, "BATCH_NOT_FOUND", "Batch not found.");
   }
+  const students = await studentsCollection()
+    .where("instituteId", "==", institute.id)
+    .where("batchId", "==", batchId)
+    .select("status", "seatRetained")
+    .get();
   return {
     ...batch,
-    enrolledCount: occupiedMap.get(batch.id) ?? 0,
+    enrolledCount: students.docs.filter((doc) => isStudentOccupyingSeat(doc.data()))
+      .length,
+  };
+}
+
+export async function getBatchRoster(actor: SessionUser, batchId: string) {
+  if (
+    !hasStaffPermission(actor, "batches:read") ||
+    !hasStaffPermission(actor, "students:read")
+  ) {
+    throw new AuthError(
+      403,
+      "FORBIDDEN",
+      "Batch and student read permissions are required."
+    );
+  }
+  const institute = await resolveAuthorizedInstitute(actor);
+  const batch = (await batchesCol().doc(batchId).get()).data();
+  if (!batch || batch.instituteId !== institute.id) {
+    throw new AuthError(404, "BATCH_NOT_FOUND", "Batch not found.");
+  }
+  const snap = await studentsCollection()
+    .where("instituteId", "==", institute.id)
+    .where("batchId", "==", batchId)
+    .select(
+      "fullName",
+      "studentCode",
+      "photoDataUrl",
+      "admissionDate",
+      "sessionToDate",
+      "status",
+      "seatRetained"
+    )
+    .get();
+  const students = snap.docs.map((doc) => ({
+    ...(doc.data() as Pick<
+      StudentRecord,
+      | "fullName"
+      | "studentCode"
+      | "photoDataUrl"
+      | "admissionDate"
+      | "sessionToDate"
+      | "status"
+      | "seatRetained"
+    >),
+    id: doc.id,
+  }));
+  return {
+    batch: { ...batch, enrolledCount: students.filter(isStudentOccupyingSeat).length },
+    students: students
+      .filter(({ status }) => status !== "deleted")
+      .map(
+        ({
+          id,
+          fullName,
+          studentCode,
+          photoDataUrl,
+          admissionDate,
+          sessionToDate,
+          status,
+        }) => ({
+          id,
+          fullName,
+          studentCode,
+          photoDataUrl,
+          admissionDate,
+          sessionToDate,
+          status,
+        })
+      )
+      .sort((a, b) => a.fullName.localeCompare(b.fullName)),
   };
 }
 
@@ -968,6 +1042,13 @@ export async function transferStudentBatch(
     const student = stuSnap.data();
     if (!stuSnap.exists || !student || student.instituteId !== institute.id) {
       throw new AuthError(404, "STUDENT_NOT_FOUND", "Student not found.");
+    }
+    if (student.studentType === "certificate_only") {
+      throw new AuthError(
+        400,
+        "CERTIFICATE_ONLY_BATCH",
+        "Change the student type before assigning a batch."
+      );
     }
 
     const { course, batch } = validateCourseAndBatchRelationship({
