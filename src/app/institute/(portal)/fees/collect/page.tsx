@@ -53,6 +53,7 @@ export default async function InstituteFeeCollectPage({
         phone: s.phone ?? undefined,
         status: s.status ?? "active",
         sessionFromDate: s.sessionFromDate || undefined,
+        feeStartMonth: s.feeStartMonth,
         admissionDate: s.admissionDate || s.createdAt,
         courseFeePaise: matchedCourse?.feePaise,
         monthlyFeePaise: matchedCourse?.monthlyFeePaise,

@@ -4,7 +4,10 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { getInstitutePortalSessionUser } from "@/lib/security/session";
 import { resolveAuthorizedInstitute } from "@/lib/security/tenant";
-import { getInstituteStudentById } from "@/services/student.service";
+import {
+  getInstituteStudentById,
+  getStudentFeeStartMonthForEdit,
+} from "@/services/student.service";
 import { listBatches, listCourses } from "@/services/academic.service";
 import { Badge } from "@/components/ui/badge";
 import { StudentDetailClient } from "@/features/students/components/student-detail-client";
@@ -34,9 +37,10 @@ export default async function EditInstituteStudentPage({
     notFound();
   }
 
-  const [courses, batches] = await Promise.all([
+  const [courses, batches, feeStartMonth] = await Promise.all([
     listCourses(user).catch(() => []),
     listBatches(user).catch(() => []),
+    getStudentFeeStartMonthForEdit(student),
   ]);
 
   return (
@@ -60,6 +64,7 @@ export default async function EditInstituteStudentPage({
 
       <StudentDetailClient
         initialStudent={student}
+        initialFeeStartMonth={feeStartMonth}
         profileUpdateFeePaise={institute.pricing.profileUpdateFeePaise}
         chargeForStudentEditing={
           institute.pricing.chargeForStudentEditing ??

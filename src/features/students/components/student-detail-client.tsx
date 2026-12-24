@@ -24,11 +24,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { resolveFeeStartMonth } from "@/lib/finance/monthly-dues";
 import type { BatchRecord, CourseRecord } from "@/types/academic";
 import type { StudentRecord } from "@/types/domain";
 
 export function StudentDetailClient({
   initialStudent,
+  initialFeeStartMonth,
   profileUpdateFeePaise,
   chargeForStudentEditing = profileUpdateFeePaise > 0,
   courses = [],
@@ -38,6 +40,7 @@ export function StudentDetailClient({
   whatsappNumber = "",
 }: {
   initialStudent: StudentRecord;
+  initialFeeStartMonth?: string;
   profileUpdateFeePaise: number;
   chargeForStudentEditing?: boolean;
   courses?: CourseRecord[];
@@ -74,6 +77,16 @@ export function StudentDetailClient({
   const [sessionToDate, setSessionToDate] = React.useState(
     initialStudent.sessionToDate ?? ""
   );
+  const [savedFeeStartMonth, setSavedFeeStartMonth] = React.useState(() =>
+    resolveFeeStartMonth(
+      initialFeeStartMonth,
+      initialStudent.feeStartMonth,
+      initialStudent.sessionFromDate,
+      initialStudent.admissionDate,
+      initialStudent.createdAt
+    )
+  );
+  const [feeStartMonth, setFeeStartMonth] = React.useState(savedFeeStartMonth);
   const [qualification, setQualification] = React.useState(
     initialStudent.qualification ?? ""
   );
@@ -214,7 +227,10 @@ export function StudentDetailClient({
 
   const effectiveEditFeePaise = chargeForStudentEditing ? profileUpdateFeePaise : 0;
 
-  const executeUpdate = async (confirmCharge: boolean) => {
+  const executeUpdate = async (
+    confirmCharge: boolean,
+    confirmFeeStartMonthChange = false
+  ): Promise<void> => {
     setLoading(true);
     setError(null);
     setMessage(null);
@@ -236,6 +252,8 @@ export function StudentDetailClient({
           gender,
           sessionFromDate: sessionFromDate || undefined,
           sessionToDate: sessionToDate || undefined,
+          feeStartMonth: feeStartMonth !== savedFeeStartMonth ? feeStartMonth : undefined,
+          confirmFeeStartMonthChange,
           qualification: qualification || undefined,
           idProofType: idProofType || undefined,
           idProofNumber: idProofNumber || undefined,
@@ -246,20 +264,33 @@ export function StudentDetailClient({
       const json = (await res.json()) as {
         ok: boolean;
         data?: { student: StudentRecord };
-        error?: { message?: string };
+        error?: { code?: string; message?: string };
       };
       if (!res.ok || !json.ok || !json.data) {
+        if (
+          json.error?.code === "FEE_START_MONTH_CONFIRMATION_REQUIRED" &&
+          !confirmFeeStartMonthChange
+        ) {
+          setShowEditChargeConfirm(false);
+          if (window.confirm(json.error.message)) {
+            await executeUpdate(confirmCharge, true);
+          }
+          return;
+        }
         setError(json.error?.message ?? "Failed to update student.");
         return;
       }
       setStudent(json.data.student);
       setSessionFromDate(json.data.student.sessionFromDate ?? "");
       setSessionToDate(json.data.student.sessionToDate ?? "");
+      const savedMonth = json.data.student.feeStartMonth || savedFeeStartMonth;
+      setSavedFeeStartMonth(savedMonth);
+      setFeeStartMonth(savedMonth);
       setShowEditChargeConfirm(false);
-      setMessage(
-        "Student profile updated successfully. Fee schedule start month stays synced with Session From date."
-      );
+      setMessage("Student profile updated successfully.");
       router.refresh();
+    } catch {
+      setError("Could not save the student profile. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -638,12 +669,16 @@ export function StudentDetailClient({
                     onChange={(e) => setSessionToDate(e.target.value)}
                   />
                 </div>
-                <p className="text-muted text-[11px]">
-                  Changing{" "}
-                  <span className="text-foreground font-medium">Session From</span>{" "}
-                  automatically syncs the student&apos;s starting month in Fee Collect.
-                </p>
               </div>
+              <Input
+                label="Fee Start Month"
+                type="month"
+                min="1000-01"
+                max="9999-12"
+                value={feeStartMonth}
+                onChange={(e) => setFeeStartMonth(e.target.value)}
+                required
+              />
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Input
                   label="ID Proof Type"

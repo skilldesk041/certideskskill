@@ -1152,6 +1152,13 @@ export default async function InstituteStudentProfilePage({
         <div className="space-y-4">
           <StudentDetailClient
             initialStudent={student}
+            initialFeeStartMonth={
+              student.feeStartMonth ||
+              feePlan?.feeStartMonth ||
+              feePlan?.startDate ||
+              feePlan?.createdAt ||
+              ""
+            }
             profileUpdateFeePaise={institute.pricing.profileUpdateFeePaise}
             chargeForStudentEditing={
               institute.pricing.chargeForStudentEditing ??

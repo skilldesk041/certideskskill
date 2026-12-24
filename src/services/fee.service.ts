@@ -2,6 +2,7 @@ import "server-only";
 import type { CollectionReference } from "firebase-admin/firestore";
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import { studentsCollection } from "@/lib/firebase/firestore";
+import { resolveFeeStartMonth } from "@/lib/finance/monthly-dues";
 import { hasStaffPermission } from "@/lib/security/permissions";
 import { AuthError } from "@/lib/security/session";
 import { resolveAuthorizedInstitute } from "@/lib/security/tenant";
@@ -56,12 +57,6 @@ export async function createStudentFeePlan(
   }
   const institute = await resolveAuthorizedInstitute(actor);
 
-  const studentSnap = await studentsCollection().doc(input.studentId).get();
-  const student = studentSnap.data();
-  if (!studentSnap.exists || !student || student.instituteId !== institute.id) {
-    throw new AuthError(404, "STUDENT_NOT_FOUND", "Student not found.");
-  }
-
   const totalFeePaise = Math.round(input.totalFeeRupees * 100);
   const discountPaise = Math.round(input.discountRupees * 100);
   if (discountPaise > totalFeePaise) {
@@ -74,23 +69,37 @@ export async function createStudentFeePlan(
 
   const id = generateId("FPL");
   const now = new Date().toISOString();
-  const record: StudentFeePlanRecord = {
-    id,
-    instituteId: institute.id,
-    studentId: student.id,
-    studentCode: student.studentCode,
-    studentName: student.fullName,
-    courseName: student.courseName,
-    totalFeePaise,
-    discountPaise,
-    paidPaise: 0,
-    pendingPaise: totalFeePaise - discountPaise,
-    createdAt: now,
-    updatedAt: now,
-  };
-
-  await feePlansCol().doc(id).set(record);
-  return record;
+  return getAdminFirestore().runTransaction(async (tx) => {
+    const student = (await tx.get(studentsCollection().doc(input.studentId))).data();
+    if (!student || student.instituteId !== institute.id) {
+      throw new AuthError(404, "STUDENT_NOT_FOUND", "Student not found.");
+    }
+    const feeStartMonth = resolveFeeStartMonth(
+      student.feeStartMonth,
+      student.sessionFromDate,
+      student.admissionDate,
+      student.createdAt,
+      now
+    );
+    const record: StudentFeePlanRecord = {
+      id,
+      instituteId: institute.id,
+      studentId: student.id,
+      studentCode: student.studentCode,
+      studentName: student.fullName,
+      courseName: student.courseName,
+      totalFeePaise,
+      feeStartMonth,
+      startDate: `${feeStartMonth}-01`,
+      discountPaise,
+      paidPaise: 0,
+      pendingPaise: totalFeePaise - discountPaise,
+      createdAt: now,
+      updatedAt: now,
+    };
+    tx.set(feePlansCol().doc(id), record);
+    return record;
+  });
 }
 
 export async function collectStudentFeePayment(
