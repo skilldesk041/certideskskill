@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">CertiDesk</string>
+    <color name="brand_blue">#144DD8</color>
+    <style name="Theme.CertiDesk" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/brand_blue</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_brand</item>
+        <item name="postSplashScreenTheme">@android:style/Theme.Material.NoActionBar</item>
+    </style>
+</resources>

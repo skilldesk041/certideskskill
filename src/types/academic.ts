@@ -77,20 +77,102 @@ export interface StudentBatchTransferRecord {
   createdAt: string;
 }
 
-export type AttendanceStatus = "present" | "absent" | "leave";
+export type AttendanceStatus = "present" | "absent" | "leave" | "late";
+
+export type AttendanceSessionStatus =
+  | "not_started"
+  | "partially_marked"
+  | "completed"
+  | "holiday"
+  | "cancelled";
+
+export interface AttendanceHoliday {
+  date: string; // YYYY-MM-DD
+  name: string;
+}
+
+export interface AttendanceSettingsRecord {
+  instituteId: string;
+  minRequiredPercentage: number;
+  workingDays: number[]; // 0 = Sun ... 6 = Sat
+  weeklyHolidays: number[]; // 0 = Sun ... 6 = Sat
+  customHolidays: AttendanceHoliday[];
+  enableLateStatus: boolean;
+  lateCountsAsPresent: boolean;
+  leaveCountsInDenominator: boolean;
+  allowPastDateEditing: boolean;
+  pastDateEditWindowDays: number;
+  requireCorrectionReason: boolean;
+  consecutiveAbsenceThreshold: number;
+  lowAttendanceThreshold: number;
+  updatedAt: string;
+  updatedByUid: string | null;
+}
 
 export interface AttendanceRecord {
   id: string;
   instituteId: string;
   batchId: string;
   batchName: string;
+  courseId?: string | null;
+  courseName?: string | null;
+  classSessionId?: string | null;
   studentId: string;
   studentCode: string;
   studentName: string;
   date: string;
   status: AttendanceStatus;
+  remarks?: string | null;
+  previousStatus?: AttendanceStatus | null;
+  correctionReason?: string | null;
   markedByUid: string;
+  markedByName?: string | null;
   editedByUid: string | null;
+  editedByName?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AttendanceAuditRecord {
+  id: string;
+  instituteId: string;
+  recordId: string;
+  studentId: string;
+  studentCode: string;
+  studentName: string;
+  batchId: string;
+  batchName: string;
+  date: string;
+  previousStatus: AttendanceStatus | null;
+  newStatus: AttendanceStatus;
+  correctionReason: string | null;
+  changedByUid: string;
+  changedByName: string;
+  changedAt: string;
+}
+
+export type AttendanceFollowUpContactStatus =
+  | "not_contacted"
+  | "called"
+  | "messaged"
+  | "parent_notified"
+  | "no_response";
+
+export interface AttendanceFollowUpRecord {
+  id: string;
+  instituteId: string;
+  studentId: string;
+  studentCode: string;
+  studentName: string;
+  batchId: string | null;
+  batchName: string;
+  courseName: string;
+  note: string;
+  followUpDate: string; // YYYY-MM-DD
+  contactStatus: AttendanceFollowUpContactStatus;
+  status: "pending" | "resolved";
+  createdByUid: string;
+  createdByName: string;
   createdAt: string;
   updatedAt: string;
 }

@@ -447,7 +447,7 @@ export function NielitStudentDrawer({
             type="button"
             onClick={onClose}
             aria-label="Close drawer"
-            className="text-muted-foreground hover:bg-muted hover:text-foreground rounded-lg p-1.5 transition"
+            className="text-muted-foreground hover:bg-surface hover:text-foreground rounded-lg p-1.5 transition"
           >
             <X className="size-5" />
           </button>
@@ -703,7 +703,7 @@ export function NielitStudentDrawer({
                           className={`rounded-lg border px-2.5 py-1.5 text-left text-xs transition ${
                             active
                               ? "border-primary bg-primary/10 text-primary font-semibold"
-                              : "border-border bg-background text-foreground hover:bg-muted"
+                              : "border-border bg-background text-foreground hover:bg-surface"
                           }`}
                         >
                           <div>

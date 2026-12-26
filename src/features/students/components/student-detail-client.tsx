@@ -95,6 +95,34 @@ export function StudentDetailClient({
     initialStudent.idProofNumber ?? ""
   );
   const [address, setAddress] = React.useState(initialStudent.address ?? "");
+  const [photoDataUrl, setPhotoDataUrl] = React.useState(
+    initialStudent.photoDataUrl || initialStudent.photoUrl || ""
+  );
+  const [photoDirty, setPhotoDirty] = React.useState(false);
+  const [photoError, setPhotoError] = React.useState<string | null>(null);
+  const photoInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setPhotoError(null);
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setPhotoError("Please select a valid image file (JPG, PNG, WEBP).");
+      return;
+    }
+    if (file.size > 100 * 1024) {
+      setPhotoError("Max file size allowed is 100 KB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setPhotoDataUrl(reader.result);
+        setPhotoDirty(true);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
 
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -258,6 +286,7 @@ export function StudentDetailClient({
           idProofType: idProofType || undefined,
           idProofNumber: idProofNumber || undefined,
           address: address || undefined,
+          ...(photoDirty ? { photoDataUrl } : {}),
           confirmCharge,
         }),
       });
@@ -286,6 +315,12 @@ export function StudentDetailClient({
       const savedMonth = json.data.student.feeStartMonth || savedFeeStartMonth;
       setSavedFeeStartMonth(savedMonth);
       setFeeStartMonth(savedMonth);
+      setPhotoDataUrl(
+        json.data.student.photoDataUrl || json.data.student.photoUrl || ""
+      );
+      setPhotoDirty(false);
+      setPhotoError(null);
+      if (photoInputRef.current) photoInputRef.current.value = "";
       setShowEditChargeConfirm(false);
       setMessage("Student profile updated successfully.");
       router.refresh();
@@ -600,6 +635,61 @@ export function StudentDetailClient({
           </CardHeader>
           <CardContent>
             <form onSubmit={handleUpdate} className="space-y-4">
+              <div className="border-border bg-surface/50 flex flex-wrap items-center gap-4 rounded-xl border p-3.5">
+                <div className="border-border bg-background flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border">
+                  {photoDataUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={photoDataUrl}
+                      alt={fullName || student.fullName}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span className="text-muted text-xl font-bold">
+                      {(fullName || student.fullName).slice(0, 1).toUpperCase()}
+                    </span>
+                  )}
+                </div>
+                <div className="min-w-[200px] flex-1 space-y-1.5">
+                  <label className="text-foreground block text-xs font-semibold">
+                    Student Image{" "}
+                    <span className="text-muted font-normal">
+                      (Free to update • Max 100 KB)
+                    </span>
+                  </label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      ref={photoInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handlePhotoChange}
+                      className="border-border bg-background text-foreground file:bg-surface block w-full max-w-xs rounded-lg border px-2.5 py-1.5 text-xs file:mr-2.5 file:rounded-md file:border-0 file:px-2.5 file:py-1 file:text-xs file:font-medium"
+                    />
+                    {photoDataUrl ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setPhotoDataUrl("");
+                          setPhotoDirty(true);
+                          setPhotoError(null);
+                          if (photoInputRef.current) photoInputRef.current.value = "";
+                        }}
+                      >
+                        Remove
+                      </Button>
+                    ) : null}
+                  </div>
+                  {photoError ? (
+                    <p className="text-danger text-xs">{photoError}</p>
+                  ) : photoDirty ? (
+                    <p className="text-primary text-xs">
+                      Photo updated — click &ldquo;Save Changes&rdquo; below to apply.
+                    </p>
+                  ) : null}
+                </div>
+              </div>
               <Input
                 label="Full Name"
                 value={fullName}

@@ -27,6 +27,8 @@ import {
   STUDENT_STATUS_META,
   validateStatusTransition,
 } from "@/lib/students/lifecycle";
+import { summarizeAttendanceRecords } from "@/lib/attendance/helpers";
+import { getAttendanceSettingsByInstituteId } from "./attendance.service";
 import type { AdmitStudentInput, UpdateStudentInput } from "@/lib/validation/student";
 import type { SessionUser } from "@/types/auth";
 import type { BatchRecord, CourseRecord, StudentFeePlanRecord } from "@/types/academic";
@@ -866,6 +868,9 @@ export async function updateStudentProfile(
       idProofType: input.idProofType ?? existing.idProofType ?? "",
       idProofNumber: input.idProofNumber ?? existing.idProofNumber ?? "",
       address: input.address ?? existing.address ?? "",
+      ...(input.photoDataUrl !== undefined
+        ? { photoDataUrl: input.photoDataUrl, photoUrl: "" }
+        : {}),
       courseId: input.courseId ?? existing.courseId ?? null,
       batchId: input.batchId ?? existing.batchId ?? null,
       courseName: input.courseName,
@@ -1379,12 +1384,14 @@ export async function getInstituteStudentInsights(actor: SessionUser, studentId:
     .filter((a) => a.instituteId === student.instituteId)
     .sort((a, b) => b.date.localeCompare(a.date));
 
-  const presentDays = attendanceRecords.filter((a) => a.status === "present").length;
-  const absentDays = attendanceRecords.filter((a) => a.status === "absent").length;
-  const leaveDays = attendanceRecords.filter((a) => a.status === "leave").length;
-  const totalDays = attendanceRecords.length;
-  const percentage =
-    totalDays > 0 ? Number(((presentDays / totalDays) * 100).toFixed(1)) : 0;
+  const attendanceSettings = await getAttendanceSettingsByInstituteId(student.instituteId);
+  const attTotals = summarizeAttendanceRecords(attendanceRecords, attendanceSettings);
+  const presentDays = attTotals.present;
+  const absentDays = attTotals.absent;
+  const leaveDays = attTotals.leave;
+  const lateDays = attTotals.late;
+  const totalDays = attTotals.totalMarked;
+  const percentage = attTotals.percentage ?? 0;
 
   return {
     student,
@@ -1396,6 +1403,7 @@ export async function getInstituteStudentInsights(actor: SessionUser, studentId:
       presentDays,
       absentDays,
       leaveDays,
+      lateDays,
       percentage,
     },
     recentAttendance: attendanceRecords.slice(0, 15),

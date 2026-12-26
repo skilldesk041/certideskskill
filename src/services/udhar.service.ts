@@ -9,6 +9,7 @@ import { recordAuditLog } from "@/services/audit.service";
 import type { SessionUser, StaffPermission } from "@/types/auth";
 import {
   cashDelta,
+  computeAgingBuckets,
   defaultReminder,
   type Due,
   type Followup,
@@ -118,6 +119,7 @@ export async function readUdhar(actor: SessionUser, query: URLSearchParams) {
   return {
     people: people.docs.slice(0, 30).map((d) => d.data() as Person),
     next: people.size > 30 ? people.docs[29]?.id : null,
+    openDues: dueRows,
     accounts:
       accounts?.docs
         .map((d) => d.data())
@@ -126,6 +128,7 @@ export async function readUdhar(actor: SessionUser, query: URLSearchParams) {
     followups: followups.docs.map((d) => d.data() as Followup),
     message: summary.get("message") || defaultReminder,
     today,
+    aging: computeAgingBuckets(dueRows, today),
     metrics: {
       given,
       recovered,
@@ -196,6 +199,7 @@ export async function writeUdhar(actor: SessionUser, input: UdharInput) {
         mobile: input.mobile,
         address: input.address,
         notes: input.notes,
+        ...(input.category ? { category: input.category } : existing?.category ? { category: existing.category } : {}),
         given: existing?.given ?? 0,
         recovered: existing?.recovered ?? 0,
         updatedAt: now,

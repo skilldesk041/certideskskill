@@ -2,13 +2,17 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getInstitutePortalSessionUser } from "@/lib/security/session";
 import { hasStaffPermission } from "@/lib/security/permissions";
-import { listBatches } from "@/services/academic.service";
+import { listBatches, listCourses } from "@/services/academic.service";
 import { listInstituteStudents } from "@/services/student.service";
-import { listAttendanceRecords } from "@/services/attendance.service";
-import { AttendanceClient } from "@/features/institutes/components/attendance-client";
+import {
+  getAttendanceSettings,
+  getDailyAttendanceOverview,
+} from "@/services/attendance.service";
+import { getTodayIst } from "@/lib/attendance/helpers";
+import { AttendanceWorkspace } from "@/features/attendance/components/attendance-workspace";
 
 export const metadata: Metadata = {
-  title: "Attendance",
+  title: "Attendance Management",
   robots: { index: false, follow: false },
 };
 
@@ -21,29 +25,42 @@ export default async function InstituteAttendancePage() {
     redirect("/institute/dashboard");
   }
 
-  const [batches, students, records] = await Promise.all([
+  const today = getTodayIst();
+  const [courses, batches, students, settings, overview] = await Promise.all([
+    hasStaffPermission(user, "courses:read") ? listCourses(user) : Promise.resolve([]),
     hasStaffPermission(user, "batches:read") ? listBatches(user) : Promise.resolve([]),
     hasStaffPermission(user, "students:read")
       ? listInstituteStudents(user)
       : Promise.resolve([]),
-    listAttendanceRecords(user),
+    getAttendanceSettings(user),
+    getDailyAttendanceOverview(user, { date: today }),
   ]);
 
+  const canWrite = hasStaffPermission(user, "attendance:write");
+  const canEditSettings =
+    user.role === "institute_admin" ||
+    user.role === "super_admin" ||
+    hasStaffPermission(user, "settings:write");
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div>
-        <h2 className="text-foreground text-xl font-bold tracking-tight">
+        <h1 className="text-foreground text-xl font-bold tracking-tight sm:text-2xl">
           Attendance Management
-        </h2>
+        </h1>
         <p className="text-muted text-sm">
-          Mark daily batch attendance with duplicate prevention and audit tracking.
+          Mark daily attendance, track monthly registers, monitor batch completion, and
+          manage attendance follow-ups.
         </p>
       </div>
-      <AttendanceClient
+      <AttendanceWorkspace
+        courses={courses}
         batches={batches}
         students={students}
-        initialRecords={records}
-        canWrite={hasStaffPermission(user, "attendance:write")}
+        initialSettings={settings}
+        initialOverview={overview}
+        canWrite={canWrite}
+        canEditSettings={canEditSettings}
       />
     </div>
   );

@@ -7,6 +7,8 @@ import {
 } from "@/lib/firebase/firestore";
 import { AuthError } from "@/lib/security/session";
 import { reconcileFeePlansWithPayments } from "@/lib/utils/fee-reconciliation";
+import { summarizeAttendanceRecords } from "@/lib/attendance/helpers";
+import { getAttendanceSettingsByInstituteId } from "./attendance.service";
 import { listStudentOwnCertificates } from "./certificate.service";
 import type { SessionUser } from "@/types/auth";
 import type {
@@ -196,15 +198,19 @@ export async function getStudentAttendanceData(actor: SessionUser, month?: strin
     records = records.filter((r) => r.date.startsWith(month));
   }
 
-  const present = records.filter((r) => r.status === "present").length;
-  const absent = records.filter((r) => r.status === "absent").length;
-  const leave = records.filter((r) => r.status === "leave").length;
-  const percentage =
-    records.length > 0 ? Math.round((present / records.length) * 100) : 0;
+  const attendanceSettings = await getAttendanceSettingsByInstituteId(institute.id);
+  const attSummary = summarizeAttendanceRecords(records, attendanceSettings);
 
   return {
     records,
-    summary: { total: records.length, present, absent, leave, percentage },
+    summary: {
+      total: attSummary.totalMarked,
+      present: attSummary.present,
+      absent: attSummary.absent,
+      leave: attSummary.leave,
+      late: attSummary.late,
+      percentage: attSummary.percentage ?? 0,
+    },
   };
 }
 

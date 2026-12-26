@@ -23,8 +23,10 @@ export async function listCompletedStudents(
   const base = studentsCollection().where("instituteId", "==", instituteId);
   const candidates =
     tab === "duration-ended"
-      ? base.where("sessionToDate", "<", today)
-      : base.where("status", "==", "completed");
+      ? base
+      : tab === "certificate-only"
+        ? base.where("studentType", "==", "certificate_only")
+        : base.where("status", "==", "completed");
   const snapshot = await candidates
     .select(
       "fullName",
@@ -35,6 +37,7 @@ export async function listCompletedStudents(
       "completionDate",
       "status",
       "studentType",
+      "seatRetained",
       "deletedAt"
     )
     .get();
@@ -50,6 +53,7 @@ export async function listCompletedStudents(
         | "completionDate"
         | "status"
         | "studentType"
+        | "seatRetained"
         | "deletedAt"
       >),
       id: doc.id,
@@ -58,9 +62,11 @@ export async function listCompletedStudents(
     .filter((student) => {
       if (tab === "certificate-only") return student.studentType === "certificate_only";
       if (tab === "duration-ended") {
+        const endDate = (student.sessionToDate ?? "").slice(0, 10);
         return (
           student.status !== "completed" &&
-          /^\d{4}-\d{2}-\d{2}$/.test(student.sessionToDate ?? "")
+          /^\d{4}-\d{2}-\d{2}$/.test(endDate) &&
+          endDate < today
         );
       }
       return true;
@@ -111,6 +117,8 @@ export async function listCompletedStudents(
       sessionToDate,
       completionDate,
       status,
+      studentType,
+      seatRetained,
     }) => ({
       id,
       fullName,
@@ -120,6 +128,8 @@ export async function listCompletedStudents(
       sessionToDate,
       completionDate,
       status,
+      studentType: studentType ?? "regular",
+      seatRetained: seatRetained ?? null,
       pendingPaise: canReadFees ? (pending.get(id) ?? 0) : null,
       certificateIssued: canReadCertificates ? issued.has(id) : null,
     })

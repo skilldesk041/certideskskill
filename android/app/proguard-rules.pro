@@ -1,0 +1,1 @@
+-keep class certidesk.sbci.online.core.network.**Dto { *; }

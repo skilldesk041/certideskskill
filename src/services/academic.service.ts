@@ -778,6 +778,7 @@ export async function getBatchRoster(actor: SessionUser, batchId: string) {
           admissionDate,
           sessionToDate,
           status,
+          seatRetained,
         }) => ({
           id,
           fullName,
@@ -786,6 +787,7 @@ export async function getBatchRoster(actor: SessionUser, batchId: string) {
           admissionDate,
           sessionToDate,
           status,
+          seatRetained: seatRetained ?? null,
         })
       )
       .sort((a, b) => a.fullName.localeCompare(b.fullName)),

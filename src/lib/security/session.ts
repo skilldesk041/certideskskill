@@ -151,6 +151,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
       return null;
     }
 
+    let lastVerifiedMs = 0;
     if (sid) {
       const sessionSnap = await securitySessionsCollection()
         .doc(sid)
@@ -173,15 +174,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
           }
           return null;
         }
-        const lastVerifiedMs = Date.parse(
-          sessionDoc.lastVerifiedAt || sessionDoc.createdAt
-        );
-        if (!Number.isFinite(lastVerifiedMs) || Date.now() - lastVerifiedMs > 60_000) {
-          void securitySessionsCollection()
-            .doc(sid)
-            .update({ lastVerifiedAt: new Date().toISOString() })
-            .catch(() => undefined);
-        }
+        lastVerifiedMs = Date.parse(sessionDoc.lastVerifiedAt || sessionDoc.createdAt);
       }
     }
 
@@ -258,7 +251,10 @@ export async function getSessionUser(): Promise<SessionUser | null> {
       }
     }
 
-    if (sid) {
+    if (
+      sid &&
+      (!Number.isFinite(lastVerifiedMs) || Date.now() - lastVerifiedMs > 60_000)
+    ) {
       await securitySessionsCollection()
         .doc(sid)
         .update({ lastVerifiedAt: new Date().toISOString() })
