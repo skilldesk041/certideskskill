@@ -505,7 +505,7 @@ export function NielitStudentsClient({
       <div className="border-border bg-card overflow-hidden rounded-xl border shadow-sm">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1050px] text-left text-xs">
-            <thead className="border-border bg-muted/50 text-muted-foreground border-b uppercase">
+            <thead className="border-border bg-surface text-muted-foreground border-b uppercase">
               <tr>
                 <th className="px-3.5 py-3 font-semibold">Student Name</th>
                 <th className="px-3 py-3 font-semibold">Student ID</th>
@@ -544,7 +544,7 @@ export function NielitStudentsClient({
                   <tr
                     key={row.studentId}
                     onClick={() => setSelectedStudentId(row.studentId)}
-                    className="hover:bg-muted/40 cursor-pointer transition"
+                    className="hover:bg-surface/70 cursor-pointer transition"
                   >
                     <td className="px-3.5 py-3 font-medium">
                       <div className="text-foreground">{row.fullName}</div>

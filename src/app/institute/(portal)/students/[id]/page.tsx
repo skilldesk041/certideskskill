@@ -46,6 +46,7 @@ import { StudentLifecycleActions } from "@/features/students/components/student-
 import { StudentDocumentsPanel } from "@/features/students/components/student-documents-panel";
 import { StudentNoteStatusToggle } from "@/features/students/components/student-note-status-toggle";
 import { StudentHeaderQr } from "@/features/students/components/student-header-qr";
+import { DownloadStudentPhotoButton } from "@/features/students/components/download-student-photo-button";
 import { StudentFollowUpsTab } from "@/features/finance/components/student-follow-ups-tab";
 import { saveProfileNote } from "./note-action";
 import { computeCourseCountdown } from "@/lib/utils/course-countdown";
@@ -287,18 +288,27 @@ export default async function InstituteStudentProfilePage({
       </Link>
       <header className="border-border bg-card flex flex-col gap-5 rounded-2xl border p-4 shadow-sm sm:p-6 lg:flex-row lg:items-start lg:justify-between">
         <div className="flex min-w-0 flex-wrap items-start gap-4 sm:flex-nowrap">
-          <div className="bg-primary/10 text-primary relative grid size-20 shrink-0 place-items-center overflow-hidden rounded-2xl sm:size-28">
-            {picture ? (
-              <Image
+          <div className="shrink-0">
+            <div className="bg-primary/10 text-primary relative grid size-20 place-items-center overflow-hidden rounded-2xl sm:size-28">
+              {picture ? (
+                <Image
+                  src={picture}
+                  alt=""
+                  fill
+                  unoptimized
+                  sizes="112px"
+                  className="object-cover"
+                />
+              ) : (
+                <UserRound className="size-10" aria-hidden />
+              )}
+            </div>
+            {picture && (
+              <DownloadStudentPhotoButton
                 src={picture}
-                alt=""
-                fill
-                unoptimized
-                sizes="112px"
-                className="object-cover"
+                studentCode={student.studentCode}
+                fullName={student.fullName}
               />
-            ) : (
-              <UserRound className="size-10" aria-hidden />
             )}
           </div>
           <div className="min-w-0 space-y-2">

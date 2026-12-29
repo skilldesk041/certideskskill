@@ -57,6 +57,22 @@ function BatchRoster({ batch, onClose }: { batch: BatchRecord; onClose: () => vo
       value.toLowerCase().includes(query)
     )
   );
+  const activeSeatStudents =
+    students?.filter(
+      (student) =>
+        student.status === "active" ||
+        ((student.status === "suspended" || student.status === "on_leave") &&
+          student.seatRetained !== false)
+    ) ?? [];
+  const releasedSeatStudents =
+    students?.filter(
+      (student) =>
+        !(
+          student.status === "active" ||
+          ((student.status === "suspended" || student.status === "on_leave") &&
+            student.seatRetained !== false)
+        )
+    ) ?? [];
   return (
     <ResponsiveFormModal
       open
@@ -101,52 +117,122 @@ function BatchRoster({ batch, onClose }: { batch: BatchRecord; onClose: () => vo
                 : "No students are assigned to this batch."}
             </p>
           ) : (
-            <ul className="divide-border mt-3 divide-y">
-              {students.map((student) => (
-                <li
-                  key={student.id}
-                  className="grid grid-cols-2 items-center gap-3 py-3 text-xs sm:grid-cols-5"
-                >
-                  <div className="col-span-2 flex items-center gap-2">
-                    {student.photoDataUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={student.photoDataUrl}
-                        alt=""
-                        className="h-9 w-9 rounded-full object-cover"
-                      />
-                    ) : (
-                      <span
-                        aria-hidden="true"
-                        className="bg-surface grid h-9 w-9 place-items-center rounded-full"
+            <div className="mt-4 space-y-5">
+              <div>
+                <h4 className="text-muted mb-1 text-xs font-semibold uppercase">
+                  Occupying Seats ({activeSeatStudents.length})
+                </h4>
+                {activeSeatStudents.length === 0 ? (
+                  <p className="text-muted py-2 text-xs">
+                    All batch seats are currently available.
+                  </p>
+                ) : (
+                  <ul className="divide-border divide-y">
+                    {activeSeatStudents.map((student) => (
+                      <li
+                        key={student.id}
+                        className="grid grid-cols-2 items-center gap-3 py-3 text-xs sm:grid-cols-5"
                       >
-                        {student.fullName.slice(0, 1)}
-                      </span>
-                    )}
-                    <div>
-                      <p className="font-semibold">{student.fullName}</p>
-                      <p className="text-muted">{student.studentCode}</p>
-                    </div>
-                  </div>
-                  <div className="text-muted">
-                    <p>Admitted {student.admissionDate || "—"}</p>
-                    <p>Session ends {student.sessionToDate || "—"}</p>
-                  </div>
-                  <span>
-                    <Badge variant="outline">
-                      {STUDENT_STATUS_META[student.status]?.label ?? student.status}
-                    </Badge>
-                  </span>
-                  <Link
-                    className="text-primary font-medium hover:underline"
-                    href={`/institute/students/${student.id}`}
-                    prefetch={false}
-                  >
-                    View Profile
-                  </Link>
-                </li>
-              ))}
-            </ul>
+                        <div className="col-span-2 flex items-center gap-2">
+                          {student.photoDataUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={student.photoDataUrl}
+                              alt=""
+                              className="h-9 w-9 rounded-full object-cover"
+                            />
+                          ) : (
+                            <span
+                              aria-hidden="true"
+                              className="bg-surface grid h-9 w-9 place-items-center rounded-full"
+                            >
+                              {student.fullName.slice(0, 1)}
+                            </span>
+                          )}
+                          <div>
+                            <p className="font-semibold">{student.fullName}</p>
+                            <p className="text-muted">{student.studentCode}</p>
+                          </div>
+                        </div>
+                        <div className="text-muted">
+                          <p>Admitted {student.admissionDate || "—"}</p>
+                          <p>Session ends {student.sessionToDate || "—"}</p>
+                        </div>
+                        <span>
+                          <Badge variant="outline">
+                            {STUDENT_STATUS_META[student.status]?.label ?? student.status}
+                          </Badge>
+                        </span>
+                        <Link
+                          className="text-primary font-medium hover:underline"
+                          href={`/institute/students/${student.id}`}
+                          prefetch={false}
+                        >
+                          View Profile
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              {releasedSeatStudents.length > 0 && (
+                <div className="border-border border-t pt-3">
+                  <h4 className="text-muted mb-1 text-xs font-semibold uppercase">
+                    Seat Released / Past ({releasedSeatStudents.length})
+                  </h4>
+                  <ul className="divide-border divide-y">
+                    {releasedSeatStudents.map((student) => (
+                      <li
+                        key={student.id}
+                        className="grid grid-cols-2 items-center gap-3 py-2.5 text-xs opacity-80 sm:grid-cols-5"
+                      >
+                        <div className="col-span-2 flex items-center gap-2">
+                          {student.photoDataUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={student.photoDataUrl}
+                              alt=""
+                              className="h-8 w-8 rounded-full object-cover"
+                            />
+                          ) : (
+                            <span
+                              aria-hidden="true"
+                              className="bg-surface grid h-8 w-8 place-items-center rounded-full"
+                            >
+                              {student.fullName.slice(0, 1)}
+                            </span>
+                          )}
+                          <div>
+                            <p className="font-semibold">{student.fullName}</p>
+                            <p className="text-muted">{student.studentCode}</p>
+                          </div>
+                        </div>
+                        <div className="text-muted">
+                          <p>Admitted {student.admissionDate || "—"}</p>
+                          <p>Session ends {student.sessionToDate || "—"}</p>
+                        </div>
+                        <span className="flex flex-wrap items-center gap-1">
+                          <Badge variant="default">
+                            {STUDENT_STATUS_META[student.status]?.label ?? student.status}
+                          </Badge>
+                          <span className="text-success text-[10px] font-medium">
+                            Seat Free
+                          </span>
+                        </span>
+                        <Link
+                          className="text-primary font-medium hover:underline"
+                          href={`/institute/students/${student.id}`}
+                          prefetch={false}
+                        >
+                          View Profile
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
           )}
         </>
       )}

@@ -152,7 +152,13 @@ export async function resolvePortalLoginIdentifier(
 }
 
 export function verifySuperAdminSecretCode(secretCode?: string): void {
-  const expected = process.env.SUPER_ADMIN_SECRET_CODE?.trim() || "GLTPP2290D";
+  const expected = process.env.SUPER_ADMIN_SECRET_CODE?.trim();
+  if (!expected)
+    throw new AuthError(
+      503,
+      "SUPER_ADMIN_AUTH_UNCONFIGURED",
+      "Super Admin sign-in is temporarily unavailable."
+    );
   if ((secretCode ?? "").trim() !== expected) {
     throw new AuthError(
       403,

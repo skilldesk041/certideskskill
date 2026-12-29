@@ -84,6 +84,15 @@ export const nielitProfileUpdateSchema = z
     registrationValidity: optionalIsoDate,
     registeredEmail: optionalEmail,
     registeredMobile: optionalMobile,
+    apaarId: optionalTrimmedString(60),
+    rollNumber: optionalTrimmedString(60),
+    aadhaarLinkedMobile: optionalMobile,
+    category: optionalTrimmedString(40),
+    fatherName: optionalTrimmedString(100),
+    motherName: optionalTrimmedString(100),
+    qualification: optionalTrimmedString(160),
+    address: optionalTrimmedString(300),
+    notes: optionalTrimmedString(1000),
   })
   .strict();
 

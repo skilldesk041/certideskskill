@@ -86,12 +86,16 @@ describe("Super Admin navigation & unified All Users controls", () => {
   });
 
   it("enforces Super Admin secret key verification server-side", () => {
-    expect(() => verifySuperAdminSecretCode("GLTPP2290D")).not.toThrow();
-    expect(() => verifySuperAdminSecretCode("wrong-key")).toThrow(
-      /Invalid Super Admin Secret Key/i
-    );
-    expect(() => verifySuperAdminSecretCode("")).toThrow(
-      /Invalid Super Admin Secret Key/i
-    );
+    vi.stubEnv("SUPER_ADMIN_SECRET_CODE", "");
+    try {
+      expect(() => verifySuperAdminSecretCode("")).toThrow(/temporarily unavailable/i);
+      vi.stubEnv("SUPER_ADMIN_SECRET_CODE", "test-only-admin-code");
+      expect(() => verifySuperAdminSecretCode("test-only-admin-code")).not.toThrow();
+      expect(() => verifySuperAdminSecretCode("wrong-key")).toThrow(
+        /Invalid Super Admin Secret Key/i
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

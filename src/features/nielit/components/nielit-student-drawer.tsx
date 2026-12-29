@@ -53,6 +53,15 @@ interface ProfileFormState {
   registrationValidity: string;
   registeredEmail: string;
   registeredMobile: string;
+  apaarId: string;
+  rollNumber: string;
+  aadhaarLinkedMobile: string;
+  category: string;
+  fatherName: string;
+  motherName: string;
+  qualification: string;
+  address: string;
+  notes: string;
 }
 
 interface ApplicationFormState {
@@ -82,8 +91,17 @@ function emptyProfileForm(detail: NielitStudentDetailResponse | null): ProfileFo
     registrationNumber: detail?.profile?.registrationNumber ?? "",
     registrationDate: detail?.profile?.registrationDate ?? "",
     registrationValidity: detail?.profile?.registrationValidity ?? "",
-    registeredEmail: detail?.profile?.registeredEmail ?? "",
-    registeredMobile: detail?.profile?.registeredMobile ?? "",
+    registeredEmail: detail?.profile?.registeredEmail ?? detail?.student.email ?? "",
+    registeredMobile: detail?.profile?.registeredMobile ?? detail?.student.phone ?? "",
+    apaarId: detail?.profile?.apaarId ?? "",
+    rollNumber: detail?.profile?.rollNumber ?? detail?.applications[0]?.rollNumber ?? "",
+    aadhaarLinkedMobile: detail?.profile?.aadhaarLinkedMobile ?? "",
+    category: detail?.profile?.category ?? "",
+    fatherName: detail?.profile?.fatherName ?? detail?.student.guardianName ?? "",
+    motherName: detail?.profile?.motherName ?? detail?.student.motherName ?? "",
+    qualification: detail?.profile?.qualification ?? "",
+    address: detail?.profile?.address ?? detail?.student.address ?? "",
+    notes: detail?.profile?.notes ?? "",
   };
 }
 
@@ -250,6 +268,15 @@ export function NielitStudentDrawer({
             registrationValidity: profileForm.registrationValidity || null,
             registeredEmail: profileForm.registeredEmail || null,
             registeredMobile: profileForm.registeredMobile || null,
+            apaarId: profileForm.apaarId || null,
+            rollNumber: profileForm.rollNumber || null,
+            aadhaarLinkedMobile: profileForm.aadhaarLinkedMobile || null,
+            category: profileForm.category || null,
+            fatherName: profileForm.fatherName || null,
+            motherName: profileForm.motherName || null,
+            qualification: profileForm.qualification || null,
+            address: profileForm.address || null,
+            notes: profileForm.notes || null,
           }),
         }
       );
@@ -447,7 +474,7 @@ export function NielitStudentDrawer({
             type="button"
             onClick={onClose}
             aria-label="Close drawer"
-            className="text-muted-foreground hover:bg-muted hover:text-foreground rounded-lg p-1.5 transition"
+            className="text-muted-foreground hover:bg-surface hover:text-foreground rounded-lg p-1.5 transition"
           >
             <X className="size-5" />
           </button>
@@ -516,6 +543,26 @@ export function NielitStudentDrawer({
                   <div>
                     <dt className="text-muted-foreground">Batch</dt>
                     <dd className="font-medium">{detail.student.batchName || "—"}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">APAAR / ABC ID</dt>
+                    <dd className="font-mono font-medium">
+                      {detail.profile?.apaarId || "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Roll Number</dt>
+                    <dd className="font-mono font-medium">
+                      {detail.profile?.rollNumber ||
+                        detail.applications[0]?.rollNumber ||
+                        "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Aadhaar-Linked Mobile</dt>
+                    <dd className="font-mono font-medium">
+                      {detail.profile?.aadhaarLinkedMobile || "—"}
+                    </dd>
                   </div>
                 </dl>
 
@@ -659,6 +706,140 @@ export function NielitStudentDrawer({
                       placeholder="10-digit mobile"
                     />
                   </div>
+                  <div>
+                    <FieldLabel>APAAR ID / ABC ID</FieldLabel>
+                    <Input
+                      value={profileForm.apaarId}
+                      disabled={!canWrite}
+                      onChange={(e) =>
+                        setProfileForm((p) => ({
+                          ...p,
+                          apaarId: e.target.value,
+                        }))
+                      }
+                      placeholder="e.g. 12-digit APAAR ID"
+                    />
+                  </div>
+                  <div>
+                    <FieldLabel>Roll Number</FieldLabel>
+                    <Input
+                      value={profileForm.rollNumber}
+                      disabled={!canWrite}
+                      onChange={(e) =>
+                        setProfileForm((p) => ({
+                          ...p,
+                          rollNumber: e.target.value,
+                        }))
+                      }
+                      placeholder="Exam / Board roll no."
+                    />
+                  </div>
+                  <div>
+                    <FieldLabel>Aadhaar-Linked Mobile Number</FieldLabel>
+                    <Input
+                      value={profileForm.aadhaarLinkedMobile}
+                      disabled={!canWrite}
+                      onChange={(e) =>
+                        setProfileForm((p) => ({
+                          ...p,
+                          aadhaarLinkedMobile: e.target.value,
+                        }))
+                      }
+                      placeholder="10-digit linked phone"
+                    />
+                  </div>
+                  <div>
+                    <FieldLabel>Category</FieldLabel>
+                    <Select
+                      value={profileForm.category}
+                      disabled={!canWrite}
+                      onChange={(e) =>
+                        setProfileForm((p) => ({
+                          ...p,
+                          category: e.target.value,
+                        }))
+                      }
+                      options={[
+                        { value: "", label: "Select category" },
+                        { value: "General", label: "General" },
+                        { value: "OBC", label: "OBC" },
+                        { value: "SC", label: "SC" },
+                        { value: "ST", label: "ST" },
+                        { value: "EWS", label: "EWS" },
+                      ]}
+                    />
+                  </div>
+                  <div>
+                    <FieldLabel>Father&apos;s Name</FieldLabel>
+                    <Input
+                      value={profileForm.fatherName}
+                      disabled={!canWrite}
+                      onChange={(e) =>
+                        setProfileForm((p) => ({
+                          ...p,
+                          fatherName: e.target.value,
+                        }))
+                      }
+                      placeholder="Optional"
+                    />
+                  </div>
+                  <div>
+                    <FieldLabel>Mother&apos;s Name</FieldLabel>
+                    <Input
+                      value={profileForm.motherName}
+                      disabled={!canWrite}
+                      onChange={(e) =>
+                        setProfileForm((p) => ({
+                          ...p,
+                          motherName: e.target.value,
+                        }))
+                      }
+                      placeholder="Optional"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <FieldLabel>Qualification / Board &amp; Passing Year</FieldLabel>
+                    <Input
+                      value={profileForm.qualification}
+                      disabled={!canWrite}
+                      onChange={(e) =>
+                        setProfileForm((p) => ({
+                          ...p,
+                          qualification: e.target.value,
+                        }))
+                      }
+                      placeholder="e.g. 10th UP Board 2023 / 12th CBSE 2025"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <FieldLabel>Address / Pincode</FieldLabel>
+                    <Input
+                      value={profileForm.address}
+                      disabled={!canWrite}
+                      onChange={(e) =>
+                        setProfileForm((p) => ({
+                          ...p,
+                          address: e.target.value,
+                        }))
+                      }
+                      placeholder="Village/City, District, State, Pincode"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <FieldLabel>Form / Document Notes</FieldLabel>
+                    <Textarea
+                      value={profileForm.notes}
+                      disabled={!canWrite}
+                      onChange={(e) =>
+                        setProfileForm((p) => ({
+                          ...p,
+                          notes: e.target.value,
+                        }))
+                      }
+                      placeholder="Any other saved form details (no passwords, OTPs, or full Aadhaar number)"
+                      rows={2}
+                    />
+                  </div>
                 </div>
               </form>
 
@@ -703,7 +884,7 @@ export function NielitStudentDrawer({
                           className={`rounded-lg border px-2.5 py-1.5 text-left text-xs transition ${
                             active
                               ? "border-primary bg-primary/10 text-primary font-semibold"
-                              : "border-border bg-background text-foreground hover:bg-muted"
+                              : "border-border bg-background text-foreground hover:bg-surface"
                           }`}
                         >
                           <div>

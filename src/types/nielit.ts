@@ -39,6 +39,15 @@ export interface NielitProfileRecord {
   registrationValidity?: string | null;
   registeredEmail?: string | null;
   registeredMobile?: string | null;
+  apaarId?: string | null;
+  rollNumber?: string | null;
+  aadhaarLinkedMobile?: string | null;
+  category?: string | null;
+  fatherName?: string | null;
+  motherName?: string | null;
+  qualification?: string | null;
+  address?: string | null;
+  notes?: string | null;
   createdAt: string;
   updatedAt: string;
   updatedByUid: string;
