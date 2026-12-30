@@ -274,8 +274,13 @@ export async function saveCertificateTemplate(
         "Activate another published template before archiving this template."
       );
     }
-    if (selection.baseline) initializeSelection(tx, selection.baseline);
+    const state = selection.saved ?? initializeSelection(tx, selection.baseline!);
     tx.set(certTemplatesCol().doc(id), next);
+    if (next.status === "published") {
+      const active = pointer(next);
+      tx.set(versionRef(active), next);
+      tx.set(selectionRef(), { ...state, active });
+    }
     await recordAuditLog(
       {
         action: "INSTITUTE_UPDATED",
@@ -375,6 +380,11 @@ export async function manageCertificateTemplate(
       ...(action === "delete" ? { deletedAt: now } : {}),
     };
     tx.set(certTemplatesCol().doc(next.id), next);
+    if (action === "publish") {
+      const active = pointer(next);
+      tx.set(versionRef(active), next);
+      tx.set(selectionRef(), { ...selection, active });
+    }
     await recordAuditLog(
       {
         action: "INSTITUTE_UPDATED",

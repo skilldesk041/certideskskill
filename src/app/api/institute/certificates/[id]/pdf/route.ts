@@ -5,10 +5,7 @@ import { getServerEnv } from "@/config/env.server";
 import { AuthError, requireSessionUser } from "@/lib/security/session";
 import { hasStaffPermission } from "@/lib/security/permissions";
 import { resolveAuthorizedInstitute } from "@/lib/security/tenant";
-import {
-  getLegacyCertificateTemplate,
-  getCertificateTemplateById,
-} from "@/services/template-studio.service";
+import { getCurrentCertificateTemplate } from "@/services/template-studio.service";
 import {
   renderBulkCertificatesPdfBuffer,
   renderCertificatePdfBuffer,
@@ -69,8 +66,13 @@ export async function GET(
     const db = getAdminFirestore();
     const bulkIdsParam = request.nextUrl.searchParams.get("bulkIds");
     const baseUrl = getServerEnv().APP_BASE_URL.replace(/\/+$/, "");
-    let legacyTemplate: ReturnType<typeof getLegacyCertificateTemplate> | undefined;
+    let current: ReturnType<typeof getCurrentCertificateTemplate> | undefined;
     const buildPrintItem = async (cert: CertificateRecord) => {
+      const active = await (current ??= getCurrentCertificateTemplate());
+      const template =
+        cert.status === "revoked"
+          ? { ...active, watermarkText: "REVOKED", watermarkOpacity: 0.24 }
+          : active;
       if (cert.templateVersion || cert.templateId === ROYAL_ACADEMIC_KEY) {
         const snapshot = (
           await db.collection(CERTIFICATE_PRINT_SNAPSHOTS).doc(cert.id).get()
@@ -85,18 +87,10 @@ export async function GET(
         return {
           verifyUrl: snapshot.verifyUrl,
           placeholders: snapshot.placeholders,
-          template:
-            cert.status === "revoked"
-              ? { ...snapshot.template, watermarkText: "REVOKED", watermarkOpacity: 0.24 }
-              : snapshot.template,
+          template,
         };
       }
-      const [template, student] = await Promise.all([
-        !cert.templateId || ["classic", "modern", "merit"].includes(cert.templateId)
-          ? (legacyTemplate ??= getLegacyCertificateTemplate())
-          : getCertificateTemplateById(cert.templateId),
-        studentsCollection().doc(cert.studentId).get(),
-      ]);
+      const student = await studentsCollection().doc(cert.studentId).get();
       return {
         template,
         placeholders: await buildCertificatePrintData(db, cert, student.data()),

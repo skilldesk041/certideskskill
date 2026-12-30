@@ -138,7 +138,7 @@ it("switches issuance atomically and keeps the inherited and activated designs p
     name: "Edited",
     status: "published",
   });
-  expect(await getCurrentCertificateTemplate()).toEqual(issued);
+  expect(await getCurrentCertificateTemplate()).toMatchObject({ id: "next", version: 2 });
   await expect(
     manageCertificateTemplate(actor, "next", 2, "delete")
   ).rejects.toMatchObject({ code: "TEMPLATE_ACTIVE" });
@@ -171,6 +171,10 @@ it("requires publishing before activation and prevents stale or unauthorized cha
     )
   ).rejects.toMatchObject({ code: "FORBIDDEN" });
   await manageCertificateTemplate(actor, "draft", 1, "publish");
+  await expect(getCurrentCertificateTemplate()).resolves.toMatchObject({
+    id: "draft",
+    version: 2,
+  });
   await expect(
     manageCertificateTemplate(actor, "draft", 1, "activate")
   ).rejects.toMatchObject({ code: "TEMPLATE_CHANGED" });

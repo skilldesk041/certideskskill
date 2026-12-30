@@ -151,7 +151,10 @@ export function CertificateTemplateGallery({
         message: {
           activate: `“${template.name}” v${template.version} is now active for new ${documentType}s.`,
           duplicate: "Draft copy created.",
-          publish: "Template published.",
+          publish:
+            documentType === "certificate"
+              ? "Published and active for all certificate downloads."
+              : "Template published.",
           archive: "Template archived.",
           delete: "Template removed from the gallery.",
         }[action],
@@ -176,7 +179,11 @@ export function CertificateTemplateGallery({
             <ShieldCheck className="size-5" aria-hidden="true" />
           </div>
           <div>
-            <p className="text-muted text-xs">Active for new {documentType}s</p>
+            <p className="text-muted text-xs">
+              {documentType === "certificate"
+                ? "Active for all certificate downloads"
+                : "Active for new marksheets"}
+            </p>
             <p className="text-foreground text-sm font-semibold">
               {activeVersion?.name ?? "Active template"} · v{active.version}
             </p>
