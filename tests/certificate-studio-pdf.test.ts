@@ -7,6 +7,7 @@ vi.mock("@/lib/firebase/admin", () => ({
 }));
 
 import {
+  buildSbciCompletion,
   buildSbciNavyGoldTemplate,
   buildImperialBurgundyTemplate,
   buildEmeraldLuxuryTemplate,
@@ -130,10 +131,11 @@ describe("CertiDesk Pro: Certificate Studio & Pixel-Perfect PDF Engine", () => {
     expect(height).toBeLessThan(602);
   }, 30000);
 
-  it("loads and validates all 6 professional presets from catalog without boundary errors", () => {
-    expect(CERTIFICATE_PRESETS_CATALOG).toHaveLength(7);
+  it("loads and validates all professional presets from catalog without boundary errors", () => {
+    expect(CERTIFICATE_PRESETS_CATALOG).toHaveLength(8);
 
     const presets = [
+      buildSbciCompletion(),
       buildSbciNavyGoldTemplate(),
       buildImperialBurgundyTemplate(),
       buildEmeraldLuxuryTemplate(),

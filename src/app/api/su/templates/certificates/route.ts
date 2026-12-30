@@ -129,11 +129,11 @@ export async function POST(request: NextRequest) {
     }
 
     const serializedSize = Buffer.byteLength(JSON.stringify(parsed.data), "utf8");
-    if (serializedSize > 900_000) {
+    if (serializedSize > 2_000_000) {
       return jsonError(
         400,
         "PAYLOAD_TOO_LARGE",
-        "Template payload exceeds 900 KB limit. Please use compressed images or external HTTPS image URLs."
+        "Template payload exceeds 2 MB limit. Please use compressed images or external HTTPS image URLs."
       );
     }
 

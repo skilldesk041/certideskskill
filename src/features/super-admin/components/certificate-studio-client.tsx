@@ -997,7 +997,7 @@ export function CertificateStudioClient({
 
   const handleAddImageUrl = () => {
     const raw = window.prompt(
-      "Enter HTTPS image URL (e.g. https://example.com/logo.png):"
+      "Enter HTTPS image URL (supports Google Drive share links too):"
     );
     if (!raw) return;
     const trimmed = raw.trim();
@@ -1005,28 +1005,60 @@ export function CertificateStudioClient({
       setError("Image URL must start with https://");
       return;
     }
+    let parsedUrl: URL;
     try {
-      new URL(trimmed);
+      parsedUrl = new URL(trimmed);
     } catch {
       setError("Invalid image URL format.");
       return;
     }
 
+    // Auto-convert Google Drive viewer/share links into direct image URLs
+    const extractDriveId = (u: URL): string | null => {
+      if (!u.hostname.includes("drive.google.com")) return null;
+      const fileMatch = u.pathname.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+      if (fileMatch?.[1]) return fileMatch[1];
+      const idParam = u.searchParams.get("id");
+      if (idParam && /^[a-zA-Z0-9_-]+$/.test(idParam)) return idParam;
+      return null;
+    };
+
+    const driveId = extractDriveId(parsedUrl);
+    const candidates = driveId
+      ? [
+          `https://drive.google.com/thumbnail?id=${driveId}&sz=w2000`,
+          `https://lh3.googleusercontent.com/d/${driveId}`,
+        ]
+      : [trimmed];
+
     setError(null);
-    const img = new window.Image();
-    img.onload = () => {
-      addElement("image", trimmed, "External Image", {
-        width: img.naturalWidth,
-        height: img.naturalHeight,
-      });
-      setMessage("Added external image URL to canvas.");
+    const tryLoad = (index: number) => {
+      const candidateUrl = candidates[index];
+      if (!candidateUrl) {
+        setError(
+          driveId
+            ? "Could not load image from Google Drive. Make sure the file sharing is set to 'Anyone with the link'."
+            : "Could not load image from that URL. Check that it is a valid, accessible image."
+        );
+        return;
+      }
+      const img = new window.Image();
+      img.onload = () => {
+        addElement("image", candidateUrl, "External Image", {
+          width: img.naturalWidth,
+          height: img.naturalHeight,
+        });
+        setMessage(
+          driveId
+            ? "Added Google Drive image to canvas."
+            : "Added external image URL to canvas."
+        );
+      };
+      img.onerror = () => tryLoad(index + 1);
+      img.src = candidateUrl;
     };
-    img.onerror = () => {
-      setError(
-        "Could not load image from that URL. Check that it is a valid, accessible image."
-      );
-    };
-    img.src = trimmed;
+
+    tryLoad(0);
   };
 
   const handleApplyPreset = (preset: PresetCatalogItem) => {

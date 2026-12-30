@@ -91,27 +91,62 @@ export function InquiriesClient({
   // Delete confirmation modal
   const [deleteTarget, setDeleteTarget] = React.useState<ExtendedInquiry | null>(null);
 
-  const [showArchived, setShowArchived] = React.useState(false);
+  const [viewTab, setViewTab] = React.useState<"active" | "converted" | "archived">(
+    "active"
+  );
 
   const [feedback, setFeedback] = React.useState<{
     type: "success" | "error";
     text: string;
   } | null>(null);
 
+  const todayIst = React.useMemo(
+    () =>
+      new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date()),
+    []
+  );
+
   const activeInquiries = React.useMemo(
-    () => inquiries.filter((i) => !i.archived),
+    () =>
+      inquiries.filter(
+        (i) => !i.archived && i.status !== "converted" && i.status !== "lost"
+      ),
+    [inquiries]
+  );
+  const convertedInquiries = React.useMemo(
+    () => inquiries.filter((i) => !i.archived && i.status === "converted"),
     [inquiries]
   );
   const archivedInquiries = React.useMemo(
-    () => inquiries.filter((i) => Boolean(i.archived)),
+    () => inquiries.filter((i) => Boolean(i.archived) || i.status === "lost"),
     [inquiries]
   );
 
+  const followUpDueCount = React.useMemo(
+    () =>
+      activeInquiries.filter(
+        (i) =>
+          i.status === "follow_up" ||
+          (Boolean(i.followUpDate) && i.followUpDate! <= todayIst)
+      ).length,
+    [activeInquiries, todayIst]
+  );
+
+  const conversionRate = React.useMemo(() => {
+    const total = inquiries.filter((i) => !i.archived).length;
+    if (total === 0) return 0;
+    return Math.round((convertedInquiries.length / total) * 100);
+  }, [inquiries, convertedInquiries.length]);
+
   const filtered = React.useMemo(() => {
     const q = search.trim().toLowerCase();
-    return inquiries.filter((item) => {
-      const isArchived = Boolean(item.archived);
-      if (showArchived !== isArchived) return false;
+    const base =
+      viewTab === "converted"
+        ? convertedInquiries
+        : viewTab === "archived"
+          ? archivedInquiries
+          : activeInquiries;
+    return base.filter((item) => {
       if (statusFilter !== "all" && item.status !== statusFilter) return false;
       if (!q) return true;
       return (
@@ -121,7 +156,14 @@ export function InquiriesClient({
         item.courseInterest.toLowerCase().includes(q)
       );
     });
-  }, [inquiries, search, statusFilter, showArchived]);
+  }, [
+    viewTab,
+    activeInquiries,
+    convertedInquiries,
+    archivedInquiries,
+    search,
+    statusFilter,
+  ]);
 
   const handleCreate = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -309,29 +351,63 @@ export function InquiriesClient({
       </div>
 
       {/* Quick Stats */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="border-border bg-background rounded-xl border p-3.5 shadow-xs">
-          <p className="text-muted text-xs font-medium">Total Active</p>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <button
+          type="button"
+          onClick={() => {
+            setViewTab("active");
+            setStatusFilter("all");
+          }}
+          className="border-border bg-card hover:border-primary/50 cursor-pointer rounded-xl border p-3.5 text-left shadow-xs transition"
+        >
+          <p className="text-muted text-xs font-medium">Active Leads</p>
           <p className="text-foreground mt-0.5 text-xl font-bold tabular-nums">
             {activeInquiries.length}
           </p>
-        </div>
-        <div className="border-border bg-background rounded-xl border p-3.5 shadow-xs">
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setViewTab("active");
+            setStatusFilter("new");
+          }}
+          className="border-border bg-card hover:border-primary/50 cursor-pointer rounded-xl border p-3.5 text-left shadow-xs transition"
+        >
           <p className="text-muted text-xs font-medium">New Leads</p>
           <p className="text-primary mt-0.5 text-xl font-bold tabular-nums">
             {activeInquiries.filter((i) => i.status === "new").length}
           </p>
-        </div>
-        <div className="border-border bg-background rounded-xl border p-3.5 shadow-xs">
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setViewTab("active");
+            setStatusFilter("follow_up");
+          }}
+          className="border-border bg-card hover:border-primary/50 cursor-pointer rounded-xl border p-3.5 text-left shadow-xs transition"
+        >
           <p className="text-muted text-xs font-medium">Follow-up Due</p>
           <p className="mt-0.5 text-xl font-bold text-amber-600 tabular-nums dark:text-amber-400">
-            {activeInquiries.filter((i) => i.status === "follow_up").length}
+            {followUpDueCount}
           </p>
-        </div>
-        <div className="border-border bg-background rounded-xl border p-3.5 shadow-xs">
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setViewTab("converted");
+            setStatusFilter("all");
+          }}
+          className="border-border bg-card hover:border-primary/50 cursor-pointer rounded-xl border p-3.5 text-left shadow-xs transition"
+        >
           <p className="text-muted text-xs font-medium">Converted</p>
           <p className="mt-0.5 text-xl font-bold text-emerald-600 tabular-nums dark:text-emerald-400">
-            {activeInquiries.filter((i) => i.status === "converted").length}
+            {convertedInquiries.length}
+          </p>
+        </button>
+        <div className="border-border bg-card col-span-2 rounded-xl border p-3.5 shadow-xs sm:col-span-1">
+          <p className="text-muted text-xs font-medium">Conversion Rate</p>
+          <p className="text-foreground mt-0.5 text-xl font-bold tabular-nums">
+            {conversionRate}%
           </p>
         </div>
       </div>
@@ -364,7 +440,7 @@ export function InquiriesClient({
       ) : null}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-1">
+        <Card className="lg:sticky lg:top-4 lg:col-span-1 lg:self-start">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <Plus className="h-4 w-4" />
@@ -437,24 +513,48 @@ export function InquiriesClient({
         </Card>
 
         <div className="space-y-4 lg:col-span-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant={!showArchived ? "primary" : "outline"}
-              onClick={() => setShowArchived(false)}
-            >
-              Active Inquiries ({activeInquiries.length})
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={showArchived ? "primary" : "outline"}
-              onClick={() => setShowArchived(true)}
-            >
-              <Archive className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-              Archived ({archivedInquiries.length})
-            </Button>
+          <div
+            role="tablist"
+            aria-label="Inquiry views"
+            className="border-border flex flex-wrap gap-1 border-b"
+          >
+            {(
+              [
+                {
+                  id: "active",
+                  label: `Active Leads (${activeInquiries.length})`,
+                },
+                {
+                  id: "converted",
+                  label: `Converted (${convertedInquiries.length})`,
+                },
+                {
+                  id: "archived",
+                  label: `Closed / Archived (${archivedInquiries.length})`,
+                },
+              ] as const
+            ).map((tab) => {
+              const isActive = viewTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => {
+                    setViewTab(tab.id);
+                    setStatusFilter("all");
+                  }}
+                  className={`border-b-2 px-3.5 py-2 text-sm font-medium whitespace-nowrap transition ${
+                    isActive
+                      ? "border-primary text-primary font-semibold"
+                      : "text-muted hover:text-foreground border-transparent"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
 
           <SearchWithCategory
@@ -462,14 +562,21 @@ export function InquiriesClient({
             onChange={setSearch}
             category={statusFilter}
             onCategoryChange={setStatusFilter}
-            categories={[
-              { value: "all", label: "All Statuses" },
-              { value: "new", label: "New" },
-              { value: "contacted", label: "Contacted" },
-              { value: "follow_up", label: "Follow-up" },
-              { value: "converted", label: "Converted" },
-              { value: "lost", label: "Closed / Lost" },
-            ]}
+            categories={
+              viewTab === "active"
+                ? [
+                    { value: "all", label: "All Active" },
+                    { value: "new", label: "New" },
+                    { value: "contacted", label: "Contacted" },
+                    { value: "follow_up", label: "Follow-up" },
+                  ]
+                : viewTab === "converted"
+                  ? [{ value: "all", label: "Converted" }]
+                  : [
+                      { value: "all", label: "All Closed" },
+                      { value: "lost", label: "Closed / Lost" },
+                    ]
+            }
             placeholder="Search by name, phone, email, or course..."
             showEmptyHint={filtered.length === 0}
           />
@@ -477,9 +584,11 @@ export function InquiriesClient({
           {filtered.length === 0 ? (
             <Card>
               <CardContent className="text-muted py-10 text-center text-sm">
-                {showArchived
-                  ? "No archived inquiries."
-                  : "No inquiries found. Add your first inquiry from the form on the left."}
+                {viewTab === "converted"
+                  ? "No converted inquiries yet. Mark an active lead as Converted after admission."
+                  : viewTab === "archived"
+                    ? "No closed or archived inquiries."
+                    : "No active inquiries pending. Add a new inquiry from the form on the left."}
               </CardContent>
             </Card>
           ) : (
@@ -508,12 +617,16 @@ export function InquiriesClient({
                             aria-label={`Change status for ${item.studentName}`}
                             value={item.status}
                             disabled={isBusy}
-                            onChange={(e) =>
-                              void patchInquiry(
-                                { id: item.id, status: e.target.value },
-                                `Status changed to ${STATUS_BADGE[e.target.value as InquiryStatus]?.label ?? e.target.value}.`
-                              )
-                            }
+                            onChange={(e) => {
+                              const next = e.target.value as InquiryStatus;
+                              const msg =
+                                next === "converted"
+                                  ? `${item.studentName} marked as Converted and moved to the Converted tab.`
+                                  : next === "lost"
+                                    ? `${item.studentName} marked as Closed / Lost and moved to Closed / Archived.`
+                                    : `Status changed to ${STATUS_BADGE[next]?.label ?? next}.`;
+                              void patchInquiry({ id: item.id, status: next }, msg);
+                            }}
                             className="border-border bg-surface text-foreground h-7 rounded-md border px-2 text-[11px] font-medium focus:outline-none"
                           >
                             <option value="new">New</option>
@@ -544,10 +657,20 @@ export function InquiriesClient({
                             <span>Course: {item.courseInterest}</span>
                           ) : null}
                           <span>Source: {item.source}</span>
-                          {item.followUpDate ? (
-                            <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
+                          {item.followUpDate &&
+                          item.status !== "converted" &&
+                          item.status !== "lost" ? (
+                            <span
+                              className={`inline-flex items-center gap-1 font-medium ${
+                                item.followUpDate < todayIst
+                                  ? "text-danger"
+                                  : "text-amber-600 dark:text-amber-400"
+                              }`}
+                            >
                               <Calendar className="h-3.5 w-3.5" />
-                              Follow-up: {item.followUpDate}
+                              {item.followUpDate < todayIst
+                                ? `Overdue: ${item.followUpDate}`
+                                : `Follow-up: ${item.followUpDate}`}
                             </span>
                           ) : null}
                         </div>

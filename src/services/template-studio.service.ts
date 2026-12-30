@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { MARKSHEET_DESIGNS } from "@/lib/pdf/marksheet-document";
 import type { CollectionReference, Transaction } from "firebase-admin/firestore";
 import { getAdminFirestore } from "@/lib/firebase/admin";
@@ -134,16 +135,19 @@ export async function getCertificateTemplateGallery() {
     certTemplatesCol().get(),
     selectionRef().get(),
   ]);
-  const records = snap.docs.map((d) => {
-    const data = d.data();
-    return {
-      ...data,
-      id: data.id || d.id,
-      elements: Array.isArray(data.elements) ? data.elements : [],
-      createdAt: toIsoSafe(data.createdAt),
-      updatedAt: toIsoSafe(data.updatedAt),
-    };
-  });
+  const records = await Promise.all(
+    snap.docs.map(async (d) => {
+      const data = d.data();
+      const normalized = {
+        ...data,
+        id: data.id || d.id,
+        elements: Array.isArray(data.elements) ? data.elements : [],
+        createdAt: toIsoSafe(data.createdAt),
+        updatedAt: toIsoSafe(data.updatedAt),
+      };
+      return hydrateTemplateAssets(normalized);
+    })
+  );
   const active =
     (selection.data() as CertificateTemplateSelection | undefined)?.active ??
     pointer(inheritedTemplate(records));
@@ -159,7 +163,11 @@ export async function getCertificateTemplateGallery() {
   const activeVersion =
     current ??
     ((await versionRef(active).get()).data() as CertificateTemplateRecord | undefined);
-  return { templates, active, activeVersion };
+  return {
+    templates,
+    active,
+    activeVersion: activeVersion ? await hydrateTemplateAssets(activeVersion) : undefined,
+  };
 }
 
 export async function listCertificateTemplates(): Promise<CertificateTemplateRecord[]> {
@@ -190,10 +198,12 @@ export async function getCurrentCertificateTemplate() {
         "ACTIVE_TEMPLATE_MISSING",
         "The active certificate version is unavailable."
       );
-    return template;
+    return hydrateTemplateAssets(template);
   }
   const published = await certTemplatesCol().where("status", "==", "published").get();
-  return inheritedTemplate(published.docs.map((doc) => ({ ...doc.data(), id: doc.id })));
+  return hydrateTemplateAssets(
+    inheritedTemplate(published.docs.map((doc) => ({ ...doc.data(), id: doc.id })))
+  );
 }
 
 export async function readIssuanceCertificateTemplate(tx: Transaction) {
@@ -213,12 +223,77 @@ export async function readIssuanceCertificateTemplate(tx: Transaction) {
   return { template, initialize: () => undefined };
 }
 
+const ASSET_PREFIX = "__asset__:";
+const ASSET_CHUNK_SIZE = 700_000;
+const INLINE_DOC_THRESHOLD = 850_000;
+
+function certAssetsCol(templateId: string) {
+  return certTemplatesCol().doc(templateId).collection("assets");
+}
+
+function deflateLargeTemplateAssets(
+  template: CertificateTemplateRecord,
+  tx: Transaction
+): CertificateTemplateRecord {
+  const byteSize = Buffer.byteLength(JSON.stringify(template), "utf8");
+  if (byteSize <= INLINE_DOC_THRESHOLD) return template;
+  const col = certAssetsCol(template.id);
+  const nextElements = template.elements.map((el) => {
+    const content = typeof el.content === "string" ? el.content : "";
+    if (!content.startsWith("data:image/") || content.length <= 20_000) {
+      return el;
+    }
+    const hash = createHash("sha256").update(content).digest("hex").slice(0, 24);
+    const totalChunks = Math.ceil(content.length / ASSET_CHUNK_SIZE);
+    for (let i = 0; i < totalChunks; i += 1) {
+      const slice = content.slice(i * ASSET_CHUNK_SIZE, (i + 1) * ASSET_CHUNK_SIZE);
+      tx.set(col.doc(`${hash}_${i}`), {
+        hash,
+        index: i,
+        totalChunks,
+        data: slice,
+      });
+    }
+    return { ...el, content: `${ASSET_PREFIX}${hash}:${totalChunks}` };
+  });
+  return { ...template, elements: nextElements };
+}
+
+async function hydrateTemplateAssets(
+  template: CertificateTemplateRecord
+): Promise<CertificateTemplateRecord> {
+  const hasRefs = template.elements.some(
+    (el) => typeof el.content === "string" && el.content.startsWith(ASSET_PREFIX)
+  );
+  if (!hasRefs) return template;
+  const col = certAssetsCol(template.id);
+  const cache = new Map<string, string>();
+  const nextElements = await Promise.all(
+    template.elements.map(async (el) => {
+      if (typeof el.content !== "string" || !el.content.startsWith(ASSET_PREFIX)) {
+        return el;
+      }
+      const marker = el.content.slice(ASSET_PREFIX.length);
+      if (cache.has(marker)) return { ...el, content: cache.get(marker)! };
+      const [hash, countStr] = marker.split(":");
+      const count = Math.max(1, Number(countStr) || 1);
+      const snaps = await Promise.all(
+        Array.from({ length: count }, (_, idx) => col.doc(`${hash}_${idx}`).get())
+      );
+      const combined = snaps.map((s) => String(s.data()?.data ?? "")).join("");
+      cache.set(marker, combined);
+      return { ...el, content: combined };
+    })
+  );
+  return { ...template, elements: nextElements };
+}
+
 export async function getCertificateTemplateById(
   templateId: string
 ): Promise<CertificateTemplateRecord> {
   const snap = await certTemplatesCol().doc(templateId).get();
   if (snap.exists && snap.data()) {
-    return snap.data()!;
+    return hydrateTemplateAssets(snap.data()!);
   }
   if (templateId === ROYAL_ACADEMIC_ID) return buildRoyalAcademicTemplate();
   if (
@@ -275,10 +350,11 @@ export async function saveCertificateTemplate(
       );
     }
     const state = selection.saved ?? initializeSelection(tx, selection.baseline!);
-    tx.set(certTemplatesCol().doc(id), next);
+    const stored = deflateLargeTemplateAssets(next, tx);
+    tx.set(certTemplatesCol().doc(id), stored);
     if (next.status === "published") {
       const active = pointer(next);
-      tx.set(versionRef(active), next);
+      tx.set(versionRef(active), stored);
       tx.set(selectionRef(), { ...state, active });
     }
     await recordAuditLog(
@@ -346,7 +422,7 @@ export async function manageCertificateTemplate(
         active.templateId !== selection.active.templateId ||
         active.version !== selection.active.version
       ) {
-        tx.set(versionRef(active), template);
+        tx.set(versionRef(active), deflateLargeTemplateAssets(template, tx));
       }
       tx.set(selectionRef(), { ...selection, active });
       await recordAuditLog(
@@ -379,10 +455,11 @@ export async function manageCertificateTemplate(
         : {}),
       ...(action === "delete" ? { deletedAt: now } : {}),
     };
-    tx.set(certTemplatesCol().doc(next.id), next);
+    const stored = deflateLargeTemplateAssets(next, tx);
+    tx.set(certTemplatesCol().doc(next.id), stored);
     if (action === "publish") {
       const active = pointer(next);
-      tx.set(versionRef(active), next);
+      tx.set(versionRef(active), stored);
       tx.set(selectionRef(), { ...selection, active });
     }
     await recordAuditLog(

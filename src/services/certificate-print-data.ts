@@ -241,9 +241,15 @@ export async function buildCertificatePrintData(
       .filter(Boolean)
       .join(" · "),
     registration_number:
-      preferences.registrationNumber ?? branding?.registrationNumber ?? "",
+      preferences.registrationNumber ||
+      branding?.registrationNumber ||
+      institute?.code ||
+      "",
     institute_registration_number:
-      preferences.registrationNumber ?? branding?.registrationNumber ?? "",
+      preferences.registrationNumber ||
+      branding?.registrationNumber ||
+      institute?.code ||
+      "",
     udyam_number: preferences.udyamNumber ?? "",
     iso_certification:
       preferences.isoVerified === true ? (preferences.isoDetails ?? "") : "",

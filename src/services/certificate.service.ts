@@ -267,11 +267,11 @@ export async function issueCertificate(
       placeholders,
       verifyUrl,
     };
-    if (Buffer.byteLength(JSON.stringify(snapshot)) > 900_000) {
+    if (Buffer.byteLength(JSON.stringify(snapshot)) > 2_000_000) {
       throw new AuthError(
         409,
         "CERTIFICATE_ASSETS_TOO_LARGE",
-        "Reduce the certificate image sizes before issuing."
+        "Certificate template assets exceed 2 MB limit. Reduce image sizes before issuing."
       );
     }
     selection.initialize();

@@ -226,24 +226,66 @@ export function SettingsClient({
               <legend className="px-2 text-sm font-semibold">
                 Royal Academic Certificate
               </legend>
+              <p className="text-muted text-xs">
+                Software-issued Institute ID:{" "}
+                <strong className="text-foreground font-mono">{institute.code}</strong>{" "}
+                (used automatically on certificates if Institute registration number is
+                left blank).
+              </p>
               <div className="grid gap-3 sm:grid-cols-2">
                 {(
                   [
-                    ["title", "Certificate title", 90],
-                    ["subtitle", "Institute subtitle", 120],
-                    ["website", "Website (HTTPS)", 160],
-                    ["footerTagline", "Footer tagline", 120],
-                    ["udyamNumber", "Udyam registration number", 24],
-                    ["registrationNumber", "Institute registration number", 65],
-                    ["isoDetails", "ISO certification details", 95],
-                    ["directorName", "Director name", 80],
-                    ["directorTitle", "Director designation", 65],
+                    ["title", "Certificate title", 90, "e.g. CERTIFICATE OF COMPLETION"],
+                    [
+                      "subtitle",
+                      "Institute subtitle",
+                      120,
+                      "e.g. An ISO 9001:2015 Certified Computer Institute",
+                    ],
+                    [
+                      "website",
+                      "Website (HTTPS)",
+                      160,
+                      "e.g. https://www.yourinstitute.in",
+                    ],
+                    [
+                      "footerTagline",
+                      "Footer tagline",
+                      120,
+                      "e.g. Learn today. Lead tomorrow.",
+                    ],
+                    [
+                      "udyamNumber",
+                      "Udyam registration number",
+                      24,
+                      "e.g. UDYAM-UP-00-0012345",
+                    ],
+                    [
+                      "registrationNumber",
+                      "Institute registration number",
+                      65,
+                      `e.g. ${institute.code}`,
+                    ],
+                    [
+                      "isoDetails",
+                      "ISO certification details",
+                      95,
+                      "e.g. ISO 9001:2015 Certified",
+                    ],
+                    ["directorName", "Director name", 80, "e.g. Rajesh Kumar"],
+                    [
+                      "directorTitle",
+                      "Director designation",
+                      65,
+                      "e.g. Director / Centre Head",
+                    ],
                   ] as const
-                ).map(([key, label, maxLength]) => (
+                ).map(([key, label, maxLength, placeholder]) => (
                   <Input
                     key={key}
                     label={label}
                     maxLength={maxLength}
+                    placeholder={placeholder}
                     value={branding[key] ?? ""}
                     onChange={(event) => updateBranding(key, event.target.value)}
                   />
