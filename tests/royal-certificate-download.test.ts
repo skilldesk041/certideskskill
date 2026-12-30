@@ -25,7 +25,10 @@ vi.mock("@/lib/security/session", () => ({
 }));
 vi.mock("@/lib/security/tenant", () => ({ resolveAuthorizedInstitute: mocks.institute }));
 vi.mock("@/services/template-studio.service", () => ({
-  getLegacyCertificateTemplate: vi.fn(),
+  getCurrentCertificateTemplate: async () => ({
+    ...buildRoyalAcademicTemplate(),
+    name: "Latest published",
+  }),
   getCertificateTemplateById: vi.fn(),
 }));
 vi.mock("@/services/certificate-print-data", () => ({
@@ -95,12 +98,12 @@ describe("issued Royal Academic downloads", () => {
       }
     );
 
-  it("uses the issued snapshot after institute settings change", async () => {
+  it("renders the current design with issued verification and student data", async () => {
     const response = await download();
     expect(response.status).toBe(200);
     expect(response.headers.get("content-disposition")).toContain("attachment");
     expect(mocks.render).toHaveBeenCalledWith({
-      template: saved.template,
+      template: expect.objectContaining({ name: "Latest published" }),
       placeholders: saved.placeholders,
       verifyUrl: saved.verifyUrl,
     });

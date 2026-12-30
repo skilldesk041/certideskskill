@@ -163,7 +163,11 @@ export async function getCertificateTemplateGallery() {
   const activeVersion =
     current ??
     ((await versionRef(active).get()).data() as CertificateTemplateRecord | undefined);
-  return { templates, active, activeVersion };
+  return {
+    templates,
+    active,
+    activeVersion: activeVersion ? await hydrateTemplateAssets(activeVersion) : undefined,
+  };
 }
 
 export async function listCertificateTemplates(): Promise<CertificateTemplateRecord[]> {
@@ -194,10 +198,12 @@ export async function getCurrentCertificateTemplate() {
         "ACTIVE_TEMPLATE_MISSING",
         "The active certificate version is unavailable."
       );
-    return template;
+    return hydrateTemplateAssets(template);
   }
   const published = await certTemplatesCol().where("status", "==", "published").get();
-  return inheritedTemplate(published.docs.map((doc) => ({ ...doc.data(), id: doc.id })));
+  return hydrateTemplateAssets(
+    inheritedTemplate(published.docs.map((doc) => ({ ...doc.data(), id: doc.id })))
+  );
 }
 
 export async function readIssuanceCertificateTemplate(tx: Transaction) {
@@ -343,9 +349,14 @@ export async function saveCertificateTemplate(
         "Activate another published template before archiving this template."
       );
     }
-    if (selection.baseline) initializeSelection(tx, selection.baseline);
+    const state = selection.saved ?? initializeSelection(tx, selection.baseline!);
     const stored = deflateLargeTemplateAssets(next, tx);
     tx.set(certTemplatesCol().doc(id), stored);
+    if (next.status === "published") {
+      const active = pointer(next);
+      tx.set(versionRef(active), stored);
+      tx.set(selectionRef(), { ...state, active });
+    }
     await recordAuditLog(
       {
         action: "INSTITUTE_UPDATED",
@@ -411,7 +422,7 @@ export async function manageCertificateTemplate(
         active.templateId !== selection.active.templateId ||
         active.version !== selection.active.version
       ) {
-        tx.set(versionRef(active), template);
+        tx.set(versionRef(active), deflateLargeTemplateAssets(template, tx));
       }
       tx.set(selectionRef(), { ...selection, active });
       await recordAuditLog(
@@ -444,7 +455,13 @@ export async function manageCertificateTemplate(
         : {}),
       ...(action === "delete" ? { deletedAt: now } : {}),
     };
-    tx.set(certTemplatesCol().doc(next.id), next);
+    const stored = deflateLargeTemplateAssets(next, tx);
+    tx.set(certTemplatesCol().doc(next.id), stored);
+    if (action === "publish") {
+      const active = pointer(next);
+      tx.set(versionRef(active), stored);
+      tx.set(selectionRef(), { ...selection, active });
+    }
     await recordAuditLog(
       {
         action: "INSTITUTE_UPDATED",
