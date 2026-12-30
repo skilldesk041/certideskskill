@@ -5,6 +5,58 @@ import {
   ROYAL_ACADEMIC_NAME,
 } from "./royal-academic";
 
+export function buildSbciCompletion(actorUid = "system"): CertificateTemplateRecord {
+  const base = buildSbciNavyGoldTemplate(actorUid);
+  const elements: CertificateTemplateRecord["elements"] = [];
+  function row(id: string, content: string, yMm: number, heightMm: number, fontSizePt: number,
+    xMm = 48, widthMm = 201, options: Partial<CertificateTemplateRecord["elements"][number]> = {}) {
+    elements.push({
+      id, label: id.replaceAll("_", " "), content, xMm, yMm, widthMm, heightMm,
+      type: content.includes("{{") ? "placeholder" : "text",
+      fontFamily: "TimesRoman", fontWeight: "bold", fontSizePt,
+      colorHex: "#061942", align: "center", zIndex: 5, ...options,
+    });
+  }
+  const italic = { fontStyle: "italic" } as const;
+  const navy = { backgroundColorHex: "#031943", colorHex: "#FFFFFF", borderRadiusPx: 12 };
+  row("Custom_frame", "/completion-frame.svg", 0, 210, 10, 0, 297,
+    { type: "image", imageFit: "fill", locked: true, zIndex: 1 });
+  row("Institute_logo", "{{institute_logo}}", 10, 25, 10, 99, 30, { type: "image" });
+  row("Institute_name", "{{institute_name}}", 10, 24, 26, 129, 76, { fontFamily: "Montserrat" });
+  row("Motto", "Learn   |   Build Skills   |   Get Job Ready", 35, 6, 10);
+  row("Number_heading", "Certificate No.", 25, 9, 13, 34, 48, navy);
+  row("Certificate_number", "{{certificate_number}}", 34, 9, 10, 34, 48, { backgroundColorHex: "#FFF4D3" });
+  row("Verification", "QR", 18, 27, 10, 240, 27, { type: "qr_code" });
+  row("Scan", "Scan to Verify", 45, 7, 10, 236, 35);
+  row("Title", "Certificate", 40, 22, 58, 82, 133, italic);
+  row("Ribbon", "O F   C O M P L E T I O N", 62, 8, 14);
+  row("Introduction", "This is to certify that", 77, 7, 14, 48, 201, italic);
+  row("Student", "{{student_name}}", 84, 13, 28, 85, 127,
+    { ...italic, fontFamily: "Great Vibes", colorHex: "#121C81" });
+  row("Completion", "has successfully completed the", 99, 7, 14, 48, 201, italic);
+  row("Course", "{{course_code}}", 107, 13, 23, 115, 67, navy);
+  row("Full_course", "({{course_full_name}})", 120, 7, 12);
+  row("Location", "from {{institute_name}}, {{institute_address}}", 127, 6, 11);
+  row("Grade", "with Grade   {{grade}}   and has demonstrated proficiency in", 133, 6, 12);
+  row("Skills", "Computer Applications, Office Tools, Accounting (Tally) and Practical Skills.", 139, 7, 12);
+  row("Medal_logo", "{{institute_logo}}", 70, 25, 10, 37, 26, { type: "image" });
+  function dateColumn(label: string, value: string, x: number) {
+    row(label, label, 150, 5, 10, x, 51);
+    row(label + "_value", value, 155, 7, 11, x, 51);
+  }
+  dateColumn("Session Start", "{{course_start_date}}", 69);
+  dateColumn("Course Duration", "{{course_duration}}", 123);
+  dateColumn("Session End", "{{course_end_date}}", 177);
+  row("Coordinator", "Course Coordinator", 185, 6, 11, 57, 50);
+  row("Director", "Director", 184, 5, 11, 177, 52);
+  row("Director_institute", "{{institute_name}}", 189, 5, 9, 177, 52);
+  return {
+    ...base, id: "TPL_CERT_SBCI_COMPLETION", name: "SBCI Gold Ribbon Completion",
+    presetKey: "sbci_completion", showCornerDecorations: true, showSealWatermark: false,
+    backgroundColorHex: "#FFFCF6", elements,
+  };
+}
+
 export function buildSbciNavyGoldTemplate(
   actorUid = "system"
 ): CertificateTemplateRecord {
@@ -2316,6 +2368,20 @@ export const CERTIFICATE_PRESETS_CATALOG: PresetCatalogItem[] = [
     description:
       "Upload your own certificate frame image — student photo, QR code, Awarded to, Father/Mother name, course duration, session dates, and signatures auto-align for A4 printing.",
     builder: buildClassicStudyCentreTemplate,
+  },
+  {
+    id: "sbci_completion",
+    key: "sbci_completion",
+    name: "SBCI Gold Ribbon Completion",
+    subtitle: "Landscape completion certificate",
+    category: "Academic",
+    primaryColor: "#031943",
+    secondaryColor: "#031943",
+    accentColor: "#D4AF37",
+    bgPreview: "#FFFCF6",
+    textColor: "#031943",
+    description: "Gold ribbon, navy medal and editable frame with space for your stamp and hologram.",
+    builder: buildSbciCompletion,
   },
   {
     id: "sbci_navy_gold",

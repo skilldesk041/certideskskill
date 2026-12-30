@@ -69,6 +69,7 @@ export interface CertificateTemplateElement {
 
 export type CertificatePresetKey =
   | "classic_study_centre"
+  | "sbci_completion"
   | "sbci_navy_gold"
   | "royal_academic"
   | "imperial_burgundy"
