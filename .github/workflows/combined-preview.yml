@@ -1,0 +1,244 @@
+name: Combined Branch Preview
+
+# Manual trigger to stay strictly within GitHub Actions & Vercel free plan limits.
+# STRICT POLICY: This workflow NEVER merges into main and NEVER runs vercel --prod.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Branch selection mode"
+        required: true
+        type: choice
+        default: "all"
+        options:
+          - all
+          - selected
+          - preview-ready-label
+      include_branches:
+        description: "Comma-separated branches (used only when mode=selected)"
+        required: false
+        type: string
+        default: ""
+      exclude_branches:
+        description: "Comma-separated branches to exclude"
+        required: false
+        type: string
+        default: ""
+      create_release_candidate:
+        description: "Create an immutable release/* branch and PR to main (MANUAL MERGE ONLY)"
+        required: false
+        type: boolean
+        default: false
+      release_label:
+        description: "Optional short label for release candidate branch (e.g. v1.2.0)"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+  pull-requests: write
+  deployments: read
+  checks: read
+
+# Serialize preview-all updates so concurrent runs never corrupt the integration branch.
+concurrency:
+  group: combined-preview-integration
+  cancel-in-progress: false
+
+jobs:
+  integrate-and-preview:
+    name: Integrate, Test & Update preview-all
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      BASE_BRANCH: main
+      PREVIEW_MODE: ${{ inputs.mode }}
+      INCLUDE_BRANCHES: ${{ inputs.include_branches }}
+      EXCLUDE_BRANCHES: ${{ inputs.exclude_branches }}
+      MANIFEST_PATH: integration-manifest.json
+      RESULT_PATH: integration-result.json
+      DEPLOY_STATUS_PATH: vercel-deployment.json
+      REPORT_PATH: integration-report.md
+
+    steps:
+      - name: Checkout repository (full history)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies (frozen lockfile)
+        run: npm ci
+
+      - name: Manual production merge policy guardrail
+        id: guard
+        run: |
+          node scripts/ci/check-no-auto-merge.mjs
+          echo "status=PASSED" >> "$GITHUB_OUTPUT"
+
+      - name: Select eligible branches
+        id: select
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          git fetch origin --prune
+          node scripts/ci/select-branches.mjs
+
+      - name: Combine branches into temporary candidate (strict conflict stop)
+        id: combine
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          node scripts/ci/combine-branches.mjs
+          CANDIDATE_SHA=$(node -p "JSON.parse(require('fs').readFileSync('integration-result.json','utf8')).candidateSha")
+          UNCHANGED=$(node -p "String(JSON.parse(require('fs').readFileSync('integration-result.json','utf8')).unchangedFromPreview)")
+          echo "candidate_sha=$CANDIDATE_SHA" >> "$GITHUB_OUTPUT"
+          echo "unchanged=$UNCHANGED" >> "$GITHUB_OUTPUT"
+
+      - name: Validate preview environment safety
+        id: envcheck
+        env:
+          VERCEL_ENV: preview
+        run: |
+          node scripts/ci/validate-env.mjs
+          echo "status=PASSED" >> "$GITHUB_OUTPUT"
+
+      - name: Type-check
+        id: typecheck
+        run: |
+          npm run type-check
+          echo "status=PASSED" >> "$GITHUB_OUTPUT"
+
+      - name: Lint
+        id: lint
+        run: |
+          npm run lint
+          echo "status=PASSED" >> "$GITHUB_OUTPUT"
+
+      - name: Format check
+        id: format
+        run: |
+          npm run format:check
+          echo "status=PASSED" >> "$GITHUB_OUTPUT"
+
+      - name: Unit tests
+        id: tests
+        run: |
+          npm test
+          echo "status=PASSED" >> "$GITHUB_OUTPUT"
+
+      - name: Dependency security audit (advisory summary)
+        id: audit
+        run: |
+          if npm audit --omit=dev --audit-level=critical; then
+            echo "status=PASSED" >> "$GITHUB_OUTPUT"
+          else
+            echo "status=WARNINGS_FOUND" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Production build check (preview mode)
+        id: build
+        env:
+          VERCEL_ENV: preview
+          NEXT_PUBLIC_VERCEL_ENV: preview
+        run: |
+          npm run build
+          echo "status=PASSED" >> "$GITHUB_OUTPUT"
+
+      - name: Update preview-all branch (only after all mandatory gates pass)
+        id: push_preview
+        if: success() && steps.combine.outputs.unchanged != 'true'
+        run: |
+          git push --force-with-lease origin HEAD:refs/heads/preview-all
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Verify Vercel Preview Deployment URL (bounded poll)
+        id: verify_deploy
+        if: success()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DEPLOY_SHA: ${{ steps.combine.outputs.candidate_sha }}
+          VERCEL_WAIT_TIMEOUT_MS: "180000"
+        run: |
+          node scripts/ci/verify-vercel-preview.mjs
+          DEPLOY_URL=$(node -p "JSON.parse(require('fs').readFileSync('vercel-deployment.json','utf8')).url || ''")
+          echo "url=$DEPLOY_URL" >> "$GITHUB_OUTPUT"
+
+      - name: Create immutable Release Candidate branch & manual PR (optional)
+        id: release_candidate
+        if: success() && inputs.create_release_candidate == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIEW_URL: ${{ steps.verify_deploy.outputs.url }}
+          CANDIDATE_SHA: ${{ steps.combine.outputs.candidate_sha }}
+          RELEASE_LABEL: ${{ inputs.release_label }}
+        run: |
+          SHORT_SHA="${CANDIDATE_SHA:0:7}"
+          DATE_STAMP=$(date -u +%Y%m%d)
+          SAFE_LABEL=$(echo "$RELEASE_LABEL" | tr -cd 'a-zA-Z0-9._-' | cut -c1-24)
+          if [ -n "$SAFE_LABEL" ]; then
+            RC_BRANCH="release/rc-${DATE_STAMP}-${SAFE_LABEL}-${SHORT_SHA}"
+          else
+            RC_BRANCH="release/rc-${DATE_STAMP}-${SHORT_SHA}"
+          fi
+          if git ls-remote --exit-code --heads origin "$RC_BRANCH" >/dev/null 2>&1; then
+            echo "Release candidate branch '$RC_BRANCH' already exists and is immutable. Refusing to overwrite."
+            exit 1
+          fi
+          git push origin "$CANDIDATE_SHA:refs/heads/$RC_BRANCH"
+          echo "rc_branch=$RC_BRANCH" >> "$GITHUB_OUTPUT"
+
+          PR_BODY=$(cat <<EOF
+          ## Release Candidate: \`$RC_BRANCH\`
+
+          > **MANUAL MERGE REQUIRED:** Do NOT auto-merge. Review checks and preview below before clicking **Merge pull request**.
+
+          - **Tested Commit SHA:** \`$CANDIDATE_SHA\`
+          - **Preview URL:** ${PREVIEW_URL:-_Verify in Vercel Deployments tab_}
+          - **Base Branch:** \`main\`
+          - **Workflow Run:** \`${{ github.run_id }}\`
+
+          ### Verification Checklist
+          - [x] No-auto-merge policy guardrail passed
+          - [x] Type-check, ESLint, Prettier, Unit Tests, and Build passed in CI
+          - [ ] Manual testing completed on Preview URL
+          - [ ] Database migrations / Firestore indexes verified (if applicable)
+          - [ ] Ready for manual production merge
+          EOF
+          )
+          PR_URL=$(gh pr create --base main --head "$RC_BRANCH" --title "release: $RC_BRANCH" --body "$PR_BODY")
+          echo "rc_pr_url=$PR_URL" >> "$GITHUB_OUTPUT"
+
+      - name: Generate integration report summary
+        if: always()
+        env:
+          GUARD_STATUS: ${{ steps.guard.outputs.status || 'FAILED' }}
+          ENV_STATUS: ${{ steps.envcheck.outputs.status || 'NOT_RUN' }}
+          TYPECHECK_STATUS: ${{ steps.typecheck.outputs.status || 'NOT_RUN' }}
+          LINT_STATUS: ${{ steps.lint.outputs.status || 'NOT_RUN' }}
+          FORMAT_STATUS: ${{ steps.format.outputs.status || 'NOT_RUN' }}
+          TEST_STATUS: ${{ steps.tests.outputs.status || 'NOT_RUN' }}
+          AUDIT_STATUS: ${{ steps.audit.outputs.status || 'NOT_RUN' }}
+          BUILD_STATUS: ${{ steps.build.outputs.status || 'NOT_RUN' }}
+          RC_BRANCH: ${{ steps.release_candidate.outputs.rc_branch || '' }}
+          RC_PR_URL: ${{ steps.release_candidate.outputs.rc_pr_url || '' }}
+        run: node scripts/ci/generate-report.mjs
+
+      - name: Upload integration report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: combined-preview-report-${{ github.run_id }}
+          retention-days: 14
+          path: |
+            integration-manifest.json
+            integration-result.json
+            vercel-deployment.json
+            integration-report.md

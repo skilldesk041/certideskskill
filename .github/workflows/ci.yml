@@ -1,19 +1,30 @@
 name: CI
 
+# Read-only verification workflow. NEVER pushes or merges into any branch.
 on:
   push:
     branches:
       - main
       - develop
+      - "release/**"
   pull_request:
     branches:
       - main
       - develop
+      - "release/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   verify:
-    name: Type-check, Lint, Format & Build
+    name: Type-check, Lint, Format, Test & Build
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository
@@ -28,6 +39,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Manual production merge policy guardrail
+        run: node scripts/ci/check-no-auto-merge.mjs
+
+      - name: Environment safety check
+        run: node scripts/ci/validate-env.mjs
+
       - name: Type-check
         run: npm run type-check
 
@@ -36,6 +53,9 @@ jobs:
 
       - name: Format check
         run: npm run format:check
+
+      - name: Unit tests
+        run: npm test
 
       - name: Production build
         run: npm run build
