@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 from app import __version__
 from app.api import (
     automation,
+    billing,
     capabilities,
     control_centre,
     conversations,
@@ -41,6 +42,7 @@ from app.services.safety import DefaultCallingSafetyPolicy
 from app.services.session_manager import SessionManager
 from app.payments.engine import PaymentReconciliationEngine
 from app.control_centre.service import ControlCentreService
+from app.billing.engine import MultiTenantBillingEngine
 from app.telephony.gateway import TelephonyGateway
 from app.services.studio.store import StudioStore
 
@@ -86,6 +88,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         webhook_secret=settings.payment_webhook_secret
     )
     app.state.control_centre = ControlCentreService()
+    app.state.billing = MultiTenantBillingEngine()
     app.state.rate_limiter = SlidingWindowRateLimiter(
         max_requests=settings.voice_ai_rate_limit_requests,
         window_seconds=settings.voice_ai_rate_limit_window_seconds,
@@ -178,6 +181,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     app.include_router(telephony.router)
     app.include_router(payments.router)
     app.include_router(control_centre.router)
+    app.include_router(billing.router)
     app.include_router(ws.router)
 
     return app

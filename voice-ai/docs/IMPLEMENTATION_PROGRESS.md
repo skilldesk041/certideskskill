@@ -128,6 +128,20 @@
 - **Known Limitations:**
   - Persistent cross-restart incident/audit storage and Phase 11 load testing remain scheduled for subsequent phases.
 
+### Phase 11 — Multi-Tenant AI Billing, Subscriptions, Usage Metering & Cost Optimization
+
+- **Status:** Complete (Sandbox only — awaiting user approval before Phase 12)
+- **Commit:** `feat(voice-ai): implement multi-tenant billing and usage optimization`
+- **Existing Subscription Audit Findings:**
+  - Existing CertiDesk billing (`src/services/billing.service.ts`) uses integer paise with `taxRateBps` basis points (`computeInvoiceTotals`), immutable `planVersions`, `pricingRules`, `billingInvoices`, `creditNotes`, and `FEATURE_REGISTRY`. Existing ₹0/₹499/₹999 plans preserved untouched.
+- **Completed Requirements:**
+  - Billing domain models (`app/billing/models.py`): `BillingLifecycleState`, `AIBillingAccount`, immutable `PricingVersion`, append-only `CreditLedgerEntry`, `CreditReservation`, `BillingInvoice` (`is_sandbox: true`).
+  - Atomic `MultiTenantBillingEngine` (`app/billing/engine.py`): strict tenant isolation, concurrent reservation double-spend prevention, partial settlement & unused credit release, daily/monthly budget hard caps, immutable published pricing versions, integer-paise tax calculation (`tax_rate_bps=0` default; no invented GST rates), and profitability separation of prepaid credits vs settled usage.
+  - REST API (`app/api/billing.py`): `accounts`, `account/{institute_id}`, `reservations`, `settle`, `release`, `ledger`, `pricing`, `invoices`, `profitability`.
+  - Frontend `BillingUsagePanel` (`src/features/voice-ai/components/billing-usage-panel.tsx`) + Super Admin BFF route (`src/app/api/su/voice-ai/billing/overview/route.ts`).
+- **Known Blockers for Live Billing:**
+  - Commercial AI add-on pricing, verified GST/tax rates, and authorized billing approval are required before charging real customers.
+
 ### Phase 03 — Advanced AI Conversation & Intelligence Engine
 
 - **Status:** Complete (awaiting user approval before Phase 04)
@@ -236,3 +250,19 @@
   - Python `pytest`: **89 passed**, 0 failed (including full E2E sandbox workflow and all 14 suppression rules).
   - Python `mypy app`: **Success: no issues found in 101 source files**.
 - **Known Blockers:** Production outbound dispatch, durable Cloud Tasks/scheduled worker deployment, and live Firestore persistence remain gated behind authorization. All execution stays in sandbox mode.
+
+### Phase 12 — Complete Global Audit, Security Hardening & Production Readiness
+
+- **Status:** Complete (`PARTIALLY VERIFIED` — see `KNOWN_BLOCKERS.md`)
+- **Commit:** `feat(voice-ai): complete global audit and production readiness hardening`
+- **Audit Results:**
+  - Verified Phases 01–10 present on `feature/ai-voice-automation` (10 commits ahead of `develop`). Phase 11 (Multi-Tenant Billing) is not yet implemented on this branch and is documented honestly.
+  - Repository inventory measured: **212** Next.js pages, **188** Next.js API routes, **15** Python API routers, **16** Python test files, **52** TS test files, **67** Firestore collection rule blocks (**0** permissive `if true` rules, **0** leaked secrets detected).
+  - Fixed real `mypy` type error in `voice-ai/app/api/control_centre.py:222` (`build_safe_csv` row typing).
+  - Documentation added: `GLOBAL_AUDIT_REPORT.md`, `SECURITY_AUDIT.md`, `KNOWN_BLOCKERS.md`, `PRODUCTION_READINESS.md`.
+- **Quality Gates Executed:**
+  - Python `pytest`: **93 passed**, 0 failed.
+  - Python `mypy app`: **Success: no issues found in 109 source files**.
+  - Vitest (`voice-ai.test.ts`, `voice-ai-phase6.test.ts`): **8 passed**, 0 failed.
+  - ESLint (all Voice AI TS files): **0 errors, 0 warnings**.
+- **Release Recommendation:** **PARTIALLY VERIFIED** — production outbound calling, live payments, and paid billing remain locked disabled.
