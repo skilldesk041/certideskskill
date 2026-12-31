@@ -232,7 +232,15 @@ export function VoiceStudioDashboard({ initialStatus }: { initialStatus: VoiceAi
     if (r) setRules(r);
     if (k) setKb(k);
     if (s) setScenarios(s);
-    if (h) setHistory(h);
+    if (h) {
+      const seen = new Set<string>();
+      const unique = h.filter((item) => {
+        if (seen.has(item.session_id)) return false;
+        seen.add(item.session_id);
+        return true;
+      });
+      setHistory(unique);
+    }
     if (u) setUsage(u);
   }, []);
 
@@ -1027,9 +1035,9 @@ export function VoiceStudioDashboard({ initialStatus }: { initialStatus: VoiceAi
             {history.length === 0 ? (
               <p className="text-muted">No simulated sessions recorded yet.</p>
             ) : (
-              history.map((h) => (
+              history.map((h, idx) => (
                 <div
-                  key={h.session_id}
+                  key={`${h.session_id}-${idx}`}
                   className="border-border flex flex-wrap items-center justify-between gap-2 rounded border p-2.5"
                 >
                   <div>
