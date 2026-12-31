@@ -110,10 +110,16 @@ export const suNavGroups: SuNavGroup[] = [
     ],
   },
   {
+    title: "AI VOICE AUTOMATION",
+    items: [
+      { label: "Voice Studio Setup", href: "/su/voice-ai", icon: "cpu" },
+      { label: "AI Health & Keys", href: "/su/feature-flags", icon: "shield" },
+    ],
+  },
+  {
     title: "PRODUCT CONTROL",
     items: [
       { label: "Feature Flags", href: "/su/feature-flags", icon: "flag" },
-      { label: "AI Voice Studio", href: "/su/voice-ai", icon: "cpu" },
       { label: "Module Management", href: "/su/modules", icon: "box" },
       { label: "Announcements", href: "/su/announcements", icon: "megaphone" },
       {
