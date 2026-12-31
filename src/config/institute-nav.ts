@@ -201,6 +201,41 @@ export const instituteNavGroups: InstituteNavGroup[] = [
     ],
   },
   {
+    title: "AI VOICE AUTOMATION",
+    items: [
+      {
+        label: "Voice Dashboard",
+        href: "/institute/voice-ai",
+        icon: "barChart3",
+        requiredPermission: "fees:read",
+      },
+      {
+        label: "Call List & Exclusions",
+        href: "/institute/voice-ai?tab=list",
+        icon: "users",
+        requiredPermission: "fees:read",
+      },
+      {
+        label: "Instant AI Call",
+        href: "/institute/voice-ai?tab=call",
+        icon: "phoneCall",
+        requiredPermission: "fees:read",
+      },
+      {
+        label: "Action Review Queue",
+        href: "/institute/voice-ai?tab=queue",
+        icon: "clipboardCheck",
+        requiredPermission: "fees:read",
+      },
+      {
+        label: "AI Settings & Safety",
+        href: "/institute/voice-ai?tab=settings",
+        icon: "settings",
+        requiredPermission: "fees:read",
+      },
+    ],
+  },
+  {
     title: "ACCOUNTS",
     items: [
       {
@@ -292,6 +327,7 @@ export const instituteRouteTitles: Record<string, string> = {
   "/institute/fees/students": "Student Fee Ledger",
   "/institute/fees/dues": "Fee Dues",
   "/institute/fees/follow-ups": "Fee Follow-ups",
+  "/institute/voice-ai": "AI Voice Automation",
   "/institute/fees/receipts": "Fee Receipts",
   "/institute/fees/transactions": "Fee Transactions",
   "/institute/fees/structure": "Fee Structure",

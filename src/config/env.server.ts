@@ -41,6 +41,9 @@ const serverEnvSchema = z.object({
   RAZORPAY_KEY_ID: z.string().optional(),
   RAZORPAY_KEY_SECRET: z.string().optional(),
   RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
+  VOICE_AI_SERVICE_URL: z.string().min(1).default("http://127.0.0.1:8090"),
+  VOICE_AI_ENABLED: z.boolean().default(false),
+  VOICE_AI_DEV_AUTH_SECRET: z.string().optional(),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });
 
@@ -72,6 +75,10 @@ export function getServerEnv(): ServerEnv {
     RAZORPAY_KEY_ID: cleanEnv(process.env.RAZORPAY_KEY_ID),
     RAZORPAY_KEY_SECRET: cleanEnv(process.env.RAZORPAY_KEY_SECRET),
     RAZORPAY_WEBHOOK_SECRET: cleanEnv(process.env.RAZORPAY_WEBHOOK_SECRET),
+    VOICE_AI_SERVICE_URL:
+      cleanEnv(process.env.VOICE_AI_SERVICE_URL) || "http://127.0.0.1:8090",
+    VOICE_AI_ENABLED: cleanEnv(process.env.VOICE_AI_ENABLED)?.toLowerCase() === "true",
+    VOICE_AI_DEV_AUTH_SECRET: cleanEnv(process.env.VOICE_AI_DEV_AUTH_SECRET),
     NODE_ENV: process.env.NODE_ENV || "development",
   });
 }

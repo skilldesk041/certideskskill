@@ -110,6 +110,13 @@ export const suNavGroups: SuNavGroup[] = [
     ],
   },
   {
+    title: "AI VOICE AUTOMATION",
+    items: [
+      { label: "Voice Studio Setup", href: "/su/voice-ai", icon: "cpu" },
+      { label: "AI Health & Keys", href: "/su/feature-flags", icon: "shield" },
+    ],
+  },
+  {
     title: "PRODUCT CONTROL",
     items: [
       { label: "Feature Flags", href: "/su/feature-flags", icon: "flag" },
@@ -301,6 +308,7 @@ export const suRouteTitles: Record<string, string> = {
   "/su/usage/quotas": "Quota Management",
   "/su/usage/alerts": "Usage Alerts",
   "/su/feature-flags": "Feature Flags",
+  "/su/voice-ai": "AI Voice Studio",
   "/su/modules": "Module Management",
   "/su/announcements": "Announcements",
   "/su/security": "Security Dashboard",
