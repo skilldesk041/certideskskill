@@ -507,7 +507,10 @@ export async function getVoiceAiStudentIntegrationBundle(
   const payments = paymentsSnap.docs.map((d) => d.data());
   const refunds = refundsSnap.docs.map((d) => d.data());
   const consent = consentDoc.exists ? (consentDoc.data() ?? null) : null;
-  const hasPendingPromise = promisesSnap.docs.some((d) => d.data().status === "pending");
+  const hasPendingPromise = promisesSnap.docs.some((d) => {
+    const status = d.data().status;
+    return status === "active" || status === "due_today" || status === "partially_fulfilled";
+  });
 
   const minimal = buildMinimalStudentContext(student);
   const feeSummary = computeAuthoritativeFeeSummary({ plan, refunds, payments });

@@ -159,7 +159,7 @@ export function TelephonyGatewayPanel() {
             Refresh
           </Button>
           <Button
-            variant="danger"
+            variant="destructive"
             size="sm"
             onClick={handleEmergencyStop}
             disabled={stopping}
