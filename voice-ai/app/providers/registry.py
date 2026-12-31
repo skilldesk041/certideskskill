@@ -12,11 +12,11 @@ from app.engines.stt.manager import (
     resolve_active_stt_provider,
 )
 from app.engines.tts.base import TTSProvider
+from app.engines.tts.manager import TTSServiceManager
 from app.engines.vad.base import VADProvider
 from app.engines.vad.energy import EnergyVADProvider
 from app.providers.telephony import DisabledTelephonyProvider, TelephonyProvider
 from app.providers.unavailable import (
-    UnavailableTTSProvider,
     UnavailableVADProvider,
 )
 
@@ -29,6 +29,7 @@ class ProviderRegistry:
         self._stt_providers: dict[str, STTProvider] = build_stt_providers(settings)
         self.stt_metrics = STTMetricsCollector()
         self._stt: STTProvider | None = None
+        self.tts_manager = TTSServiceManager(settings)
         self._tts: TTSProvider | None = None
         self._llm_registry = LLMProviderRegistry(settings)
         self._vad: VADProvider | None = None
@@ -54,15 +55,11 @@ class ProviderRegistry:
             self._stt = resolve_active_stt_provider(self._settings, self._stt_providers)
         return self._stt
 
-    def get_tts(self) -> TTSProvider:
+    def get_tts(self, provider_override: str | None = None) -> TTSProvider:
+        if provider_override:
+            return self.tts_manager.get_provider(provider_override)
         if self._tts is None:
-            name = self._settings.voice_ai_tts_provider
-            reason = (
-                "No TTS provider configured."
-                if name == "none"
-                else f"TTS adapter '{name}' is not installed."
-            )
-            self._tts = UnavailableTTSProvider(configured_name=name, reason=reason)
+            self._tts = self.tts_manager.get_provider()
         return self._tts
 
     def get_llm(self, name: str | None = None) -> LLMProvider:

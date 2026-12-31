@@ -40,6 +40,17 @@ class WsServerEventType(StrEnum):
     TRANSCRIPTION_ERROR = "transcription.error"
     SESSION_METRICS = "session.metrics"
     SESSION_COMPLETED = "session.completed"
+    # Phase 4 dotted TTS & playback events
+    SYNTHESIS_STARTED = "synthesis.started"
+    SYNTHESIS_CHUNK = "synthesis.chunk"
+    SYNTHESIS_COMPLETED = "synthesis.completed"
+    SYNTHESIS_CANCELLED = "synthesis.cancelled"
+    SYNTHESIS_ERROR = "synthesis.error"
+    PLAYBACK_STARTED = "playback.started"
+    PLAYBACK_COMPLETED = "playback.completed"
+    PLAYBACK_INTERRUPTED = "playback.interrupted"
+    PLAYBACK_STOPPED = "playback.stopped"
+    VOICE_METRICS = "voice.metrics"
     # Phase 3 conversation intelligence events
     CONVERSATION_STARTED = "conversation.started"
     INTENT_DETECTED = "intent.detected"

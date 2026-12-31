@@ -12,7 +12,7 @@ from app.engines.llm.base import (
     LLMStreamChunk,
 )
 from app.engines.stt.base import TranscriptionResult
-from app.engines.tts.base import SynthesisResult
+from app.engines.tts.base import SynthesisResult, VoiceConfig, VoiceInfo
 from app.engines.vad.base import VADResult
 
 
@@ -50,12 +50,16 @@ class UnavailableTTSProvider:
     async def health_check(self) -> dict[str, object]:
         return {"provider": self.name, "available": False, "reason": self._reason}
 
+    async def list_voices(self) -> list[VoiceInfo]:
+        return []
+
     async def synthesize(
         self,
         text: str,
         *,
         voice_id: str | None = None,
         language: str = "en-IN",
+        config: VoiceConfig | None = None,
     ) -> SynthesisResult:
         raise ProviderUnavailableError("tts", self.name, self._reason)
 

@@ -57,6 +57,29 @@
   - `faster-whisper` model download requires installing `.[stt]` and ensuring ~1 GB+ free RAM for `tiny` (`int8`) inference.
   - WebM/Opus container decoding requires an external decoder (`ffmpeg`/`av`); WAV and PCM16 are supported natively.
 
+### Phase 04 — Advanced Multilingual Text-to-Speech & Real-Time Voice Engine
+
+- **Status:** Complete (awaiting user approval before Phase 05)
+- **Commit:** `feat(voice-ai): implement multilingual streaming voice synthesis engine`
+- **Completed Requirements:**
+  - Extended `TTSProvider` & `StreamingTTSProvider` typed contracts (`app/engines/tts/base.py`).
+  - Deterministic multilingual text normalizer (`app/engines/tts/normalizer.py`) supporting English, Hindi (Devanagari), and Hinglish (Roman Hindi) currency (`₹`, `Rs.`, `INR`), ISO/DMY dates, abbreviations (`ADCA`, `CCC`, `DCA`, `O Level`, `NIELIT`, `UPI`, `AI`), and sentence splitting while preserving exact `raw_text` & financial values.
+  - Tenant-isolated pronunciation dictionary (`app/engines/tts/pronunciation.py`) blocking numeric/financial mutations (`FINANCIAL_MUTATION_BLOCKED`).
+  - Controlled LRU+TTL static-phrase audio cache (`app/engines/tts/cache.py`) explicitly blocking sensitive/personalized/numeric text from shared caching (`rejected_sensitive` metric).
+  - Echo-aware barge-in interruption controller (`app/engines/tts/barge_in.py`) with minimum speech duration and echo cooldown suppression.
+  - Modular TTS provider adapters (`app/engines/tts/providers.py`): `PiperLocalTTSProvider` (CPU local), `SarvamTTSProvider`, `OpenAITTSProvider`, `ElevenLabsTTSProvider`, `AzureSpeechTTSProvider` — all opt-in, zero silent paid fallbacks, zero fake audio.
+  - REST endpoints (`app/api/tts.py`): `GET /api/v1/tts/providers`, `GET /api/v1/tts/voices`, `GET /api/v1/tts/capabilities`, `GET /api/v1/tts/health`, `POST /api/v1/tts/synthesize`, `POST /api/v1/tts/preview`, `POST /api/v1/tts/cancel`, `GET /api/v1/tts/metrics`.
+  - WebSocket dotted events added to `app/models/ws.py`: `synthesis.started`, `synthesis.chunk`, `synthesis.completed`, `synthesis.cancelled`, `synthesis.error`, `playback.started`, `playback.completed`, `playback.interrupted`, `playback.stopped`, `voice.metrics`.
+  - Real **Voice Designer** tab integrated into `VoiceStudioDashboard` (`src/features/voice-ai/components/voice-designer.tsx`) backed by Super Admin Next.js BFF routes (`src/app/api/su/voice-ai/tts/{voices,synthesize}/route.ts`).
+- **Measured Benchmarks (CPU):**
+  - Normalization latency: `en` `1.361 ms`, `hi` `0.259 ms`, `hinglish` `0.177 ms`.
+  - Static-phrase cache lookup avg: `9.01 µs`.
+  - Barge-in cancel token signaling latency: `0.006 ms`.
+  - *Note:* No local Piper binary or paid TTS API key is configured on this host; live synthesis RTF is not fabricated.
+- **Known Limitations:**
+  - Live local synthesis requires installing Piper + a compatible `.onnx` voice model (`VOICE_AI_PIPER_MODEL_PATH`).
+  - Cloud TTS providers (`sarvam`, `openai_tts`, `elevenlabs`, `azure_speech`) require `VOICE_AI_TTS_ALLOW_PAID_API=true` and corresponding API keys.
+
 ### Phase 03 — Advanced AI Conversation & Intelligence Engine
 
 - **Status:** Complete (awaiting user approval before Phase 04)

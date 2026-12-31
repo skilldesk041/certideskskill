@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app import __version__
-from app.api import capabilities, conversations, health, llm, sessions, stt, ws
+from app.api import capabilities, conversations, health, llm, sessions, stt, studio, tts, ws
 from app.core.config import Settings, get_settings
 from app.core.exceptions import VoiceAIError
 from app.core.logging import configure_logging, get_logger
@@ -24,6 +24,7 @@ from app.services.memory import InMemoryConversationStore
 from app.services.metering import StructuredLogUsageMeter
 from app.services.safety import DefaultCallingSafetyPolicy
 from app.services.session_manager import SessionManager
+from app.services.studio.store import StudioStore
 
 logger = get_logger("voice_ai.main")
 
@@ -76,6 +77,9 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     app.state.orchestrator = ConversationOrchestrator(
         settings=settings,
         llm_registry=app.state.providers.llm_registry,
+    )
+    app.state.studio = StudioStore(
+        daily_budget_usd=settings.voice_ai_institute_daily_budget_usd
     )
 
     app.add_middleware(
@@ -140,8 +144,10 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     app.include_router(capabilities.router)
     app.include_router(sessions.router)
     app.include_router(stt.router)
+    app.include_router(tts.router)
     app.include_router(llm.router)
     app.include_router(conversations.router)
+    app.include_router(studio.router)
     app.include_router(ws.router)
 
     return app

@@ -77,6 +77,23 @@ class Settings(BaseSettings):
     voice_ai_vad_threshold: float = Field(default=0.015, gt=0.001, le=0.5)
     voice_ai_vad_silence_timeout_ms: int = Field(default=800, ge=200, le=5000)
 
+    # Phase 4: Text-to-Speech (TTS) configuration (paid providers strictly opt-in)
+    voice_ai_tts_allow_paid_api: bool = False
+    voice_ai_tts_max_chars: int = Field(default=600, ge=50, le=4000)
+    voice_ai_tts_max_concurrency: int = Field(default=1, ge=1, le=16)
+    voice_ai_tts_timeout_seconds: float = Field(default=20.0, gt=1.0, le=120.0)
+    voice_ai_tts_cache_max_entries: int = Field(default=128, ge=1, le=2048)
+    voice_ai_tts_cache_ttl_seconds: int = Field(default=3600, ge=60, le=86400)
+    voice_ai_piper_model_path: str | None = None
+    sarvam_api_key: str | None = None
+    sarvam_tts_model: str = "bulbul:v2"
+    openai_tts_model: str = "tts-1"
+    elevenlabs_api_key: str | None = None
+    elevenlabs_model: str = "eleven_multilingual_v2"
+    elevenlabs_voice_id: str | None = None
+    azure_speech_key: str | None = None
+    azure_speech_region: str | None = None
+
     # Phase 3: LLM provider credentials and configuration (never hardcode secrets)
     voice_ai_llm_timeout_seconds: float = Field(default=20.0, gt=1.0, le=120.0)
     gemini_api_key: str | None = None
