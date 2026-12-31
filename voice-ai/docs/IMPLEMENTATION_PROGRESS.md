@@ -101,6 +101,21 @@
 - **Known Blockers for Production Calling:**
   - TRAI / Voice DLT compliance verification, provider KYC onboarding, verified caller CLI, and explicit production credentials are required before enabling real outbound calling.
 
+### Phase 09 — Smart Payment, Reconciliation & Follow-Up Automation
+
+- **Status:** Complete (Sandbox / test-mode only — awaiting user approval before Phase 10)
+- **Commit:** `feat(voice-ai): implement secure payment reconciliation and follow-up automation`
+- **Existing Financial Audit Findings:**
+  - Authoritative CertiDesk ledger uses integer paise (`100 paise = ₹1`) in `student_fee_plans` and `fee_payments` (`src/services/fee.service.ts`), follow-ups & promises in `feeFollowUps`, `feePaymentPromises`, `feePromiseAllocations` (`src/services/fee-followup.service.ts`), and raw-body HMAC-SHA256 verification (`src/lib/security/razorpay.ts`).
+- **Completed Requirements:**
+  - Validated 16-state payment lifecycle (`app/payments/models.py`) using integer paise (zero float errors).
+  - Modular providers (`app/payments/providers.py`): `SandboxPaymentProvider` + honest `RazorpayTestProvider` (requires `rzp_test_*` keys; never live payments).
+  - Atomic `PaymentReconciliationEngine` (`app/payments/engine.py`): request validation (no overpayment, INR only, idempotency), raw-body HMAC-SHA256 webhook verification, replay/duplicate suppression, reconciliation exception creation (`amount_mismatch`, `currency_mismatch`, `unmatched_provider_payment`), unique receipt issuance, explicit promise fulfillment (full/partial), follow-up sync events, and automatic reminder job cancellation when balance clears.
+  - REST endpoints (`app/api/payments.py`): `providers`, `summary`, `requests`, `approve`, `link`, `cancel`, `receipts`, `webhooks/{provider}`.
+  - Frontend Payment Management panel (`src/features/voice-ai/components/payment-management-panel.tsx`) + Super Admin BFF route (`src/app/api/su/voice-ai/payments/overview/route.ts`).
+- **Known Blockers for Live Payments:**
+  - Production Razorpay credentials, authorized merchant onboarding, and explicit adult admin approval are required before enabling live payments.
+
 ### Phase 03 — Advanced AI Conversation & Intelligence Engine
 
 - **Status:** Complete (awaiting user approval before Phase 04)

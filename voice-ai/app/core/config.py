@@ -103,6 +103,9 @@ class Settings(BaseSettings):
     twilio_account_sid: str | None = None
     twilio_auth_token: str | None = None
 
+    # Phase 9: Payment webhook secret (test mode only by default)
+    payment_webhook_secret: str | None = None
+
     # Phase 3: LLM provider credentials and configuration (never hardcode secrets)
     voice_ai_llm_timeout_seconds: float = Field(default=20.0, gt=1.0, le=120.0)
     gemini_api_key: str | None = None
