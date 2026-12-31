@@ -323,7 +323,9 @@ export type AuditAction =
   | "NIELIT_APPLICATION_UPDATED"
   | "NIELIT_APPLICATION_DELETED"
   | "NIELIT_ATTACHMENT_UPLOADED"
-  | "NIELIT_EXPORTED";
+  | "NIELIT_EXPORTED"
+  | "VOICE_AI_SESSION_CREATED"
+  | "VOICE_AI_SESSION_CANCELLED";
 
 export interface AuditLogRecord {
   id: string;

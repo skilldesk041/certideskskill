@@ -1,0 +1,141 @@
+"""FastAPI application factory and lifespan management."""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from app import __version__
+from app.api import capabilities, health, sessions, ws
+from app.core.config import Settings, get_settings
+from app.core.exceptions import VoiceAIError
+from app.core.logging import configure_logging, get_logger
+from app.core.rate_limit import SlidingWindowRateLimiter
+from app.providers.registry import ProviderRegistry
+from app.repositories.session_store import InMemorySessionRepository
+from app.services.audit import StructuredAuditLogger
+from app.services.memory import InMemoryConversationStore
+from app.services.metering import StructuredLogUsageMeter
+from app.services.safety import DefaultCallingSafetyPolicy
+from app.services.session_manager import SessionManager
+
+logger = get_logger("voice_ai.main")
+
+
+def create_app(settings_override: Settings | None = None) -> FastAPI:
+    settings = settings_override or get_settings()
+    configure_logging(settings.voice_ai_log_level)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        logger.info(
+            "Starting CertiDesk Voice AI service (env=%s, outbound=%s)",
+            settings.voice_ai_env,
+            settings.voice_ai_outbound_calling_enabled,
+        )
+        yield
+        cleaned = await app.state.sessions.cleanup_expired_sessions()
+        logger.info("Shutting down CertiDesk Voice AI service (cleaned_sessions=%d)", cleaned)
+
+    app = FastAPI(
+        title="CertiDesk Voice AI Service",
+        version=__version__,
+        description="Modular AI Voice Automation foundation integrated with CertiDesk.",
+        lifespan=lifespan,
+        docs_url="/docs" if settings.voice_ai_env != "production" else None,
+        redoc_url=None,
+    )
+
+    app.state.settings = settings
+    app.state.providers = ProviderRegistry(settings)
+    app.state.repository = InMemorySessionRepository()
+    app.state.memory = InMemoryConversationStore()
+    app.state.audit = StructuredAuditLogger()
+    app.state.meter = StructuredLogUsageMeter()
+    app.state.safety = DefaultCallingSafetyPolicy(
+        outbound_calling_enabled=settings.voice_ai_outbound_calling_enabled
+    )
+    app.state.rate_limiter = SlidingWindowRateLimiter(
+        max_requests=settings.voice_ai_rate_limit_requests,
+        window_seconds=settings.voice_ai_rate_limit_window_seconds,
+    )
+    app.state.sessions = SessionManager(
+        settings=settings,
+        repository=app.state.repository,
+        memory=app.state.memory,
+        audit_logger=app.state.audit,
+        usage_meter=app.state.meter,
+    )
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.allowed_origins_list,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
+
+    @app.exception_handler(VoiceAIError)
+    async def handle_voice_ai_error(_request: Request, exc: VoiceAIError) -> JSONResponse:
+        headers: dict[str, str] = {}
+        if exc.status_code == 429 and "retry_after_seconds" in exc.details:
+            headers["Retry-After"] = str(exc.details["retry_after_seconds"])
+        return JSONResponse(
+            status_code=exc.status_code,
+            headers=headers,
+            content={
+                "ok": False,
+                "error": {
+                    "code": exc.code,
+                    "message": exc.message,
+                    "details": exc.details,
+                },
+            },
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def handle_validation_error(
+        _request: Request,
+        exc: RequestValidationError,
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=422,
+            content={
+                "ok": False,
+                "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Invalid request payload.",
+                    "details": {"error_count": len(exc.errors())},
+                },
+            },
+        )
+
+    @app.exception_handler(Exception)
+    async def handle_unexpected_error(_request: Request, exc: Exception) -> JSONResponse:
+        logger.exception("Unhandled error: %s", type(exc).__name__)
+        return JSONResponse(
+            status_code=500,
+            content={
+                "ok": False,
+                "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "An unexpected server error occurred.",
+                    "details": {},
+                },
+            },
+        )
+
+    app.include_router(health.router)
+    app.include_router(capabilities.router)
+    app.include_router(sessions.router)
+    app.include_router(ws.router)
+
+    return app
+
+
+app = create_app()
