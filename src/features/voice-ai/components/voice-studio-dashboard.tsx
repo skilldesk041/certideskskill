@@ -3,11 +3,13 @@
 import * as React from "react";
 import {
   Activity,
+  BarChart3,
   BookOpen,
   Bot,
   CheckCircle2,
   Coins,
   Copy,
+  CreditCard,
   Download,
   FlaskConical,
   History,
@@ -18,6 +20,7 @@ import {
   Phone,
   PhoneOff,
   Play,
+  Radio,
   ShieldCheck,
   Sliders,
   Trash2,
@@ -32,6 +35,10 @@ import type { VoiceAiStatusReport } from "@/services/voice-ai.service";
 import { ConversationPlayground } from "./conversation-playground";
 import { VoiceAiDevConsole } from "./voice-ai-dev-console";
 import { VoiceDesigner } from "./voice-designer";
+import { ControlCentrePanel } from "./control-centre-panel";
+import { TelephonyGatewayPanel } from "./telephony-gateway-panel";
+import { PaymentManagementPanel } from "./payment-management-panel";
+import { BillingUsagePanel } from "./billing-usage-panel";
 
 type StudioTab =
   | "overview"
@@ -42,6 +49,10 @@ type StudioTab =
   | "knowledge"
   | "scenarios"
   | "history"
+  | "telephony"
+  | "payments"
+  | "control_centre"
+  | "billing"
   | "diagnostics"
   | "usage";
 
@@ -143,6 +154,10 @@ const TABS: Array<{ id: StudioTab; label: string; icon: React.ComponentType<{ cl
   { id: "knowledge", label: "Knowledge Base", icon: BookOpen },
   { id: "scenarios", label: "Test Scenarios", icon: FlaskConical },
   { id: "history", label: "Session History", icon: History },
+  { id: "telephony", label: "Telephony Gateway", icon: Radio },
+  { id: "payments", label: "Payments", icon: CreditCard },
+  { id: "control_centre", label: "Control Centre", icon: BarChart3 },
+  { id: "billing", label: "AI Billing", icon: Coins },
   { id: "diagnostics", label: "Diagnostics", icon: Activity },
   { id: "usage", label: "Usage & Cost", icon: Coins },
 ];
@@ -1045,6 +1060,18 @@ export function VoiceStudioDashboard({ initialStatus }: { initialStatus: VoiceAi
           </CardContent>
         </Card>
       )}
+
+      {/* TELEPHONY GATEWAY (Phase 7) */}
+      {tab === "telephony" && <TelephonyGatewayPanel />}
+
+      {/* SMART PAYMENTS & RECONCILIATION (Phase 9) */}
+      {tab === "payments" && <PaymentManagementPanel />}
+
+      {/* CONTROL CENTRE, INCIDENTS & AUDIT (Phase 10) */}
+      {tab === "control_centre" && <ControlCentrePanel />}
+
+      {/* MULTI-TENANT AI BILLING & CREDITS (Phase 11) */}
+      {tab === "billing" && <BillingUsagePanel />}
 
       {/* 9. DIAGNOSTICS */}
       {tab === "diagnostics" && <VoiceAiDevConsole initialStatus={initialStatus} />}
