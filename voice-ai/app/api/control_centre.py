@@ -219,7 +219,7 @@ async def export_report_csv(
         resource_ref=f"csv:{report_type}",
         summary={"row_count": len(rows)},
     )
-    csv_text = build_safe_csv(headers, rows)
+    csv_text = build_safe_csv(headers, [list(r) for r in rows])
     return Response(
         content=csv_text,
         media_type="text/csv; charset=utf-8",
