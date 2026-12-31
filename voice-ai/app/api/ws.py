@@ -1,8 +1,10 @@
-"""Authenticated WebSocket endpoint for voice session lifecycle streaming."""
+"""Authenticated WebSocket endpoint for voice session & real-time STT streaming."""
 
 from __future__ import annotations
 
+import base64
 import json
+import uuid
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
@@ -12,6 +14,7 @@ from app.core.exceptions import VoiceAIError
 from app.core.logging import get_logger
 from app.core.rate_limit import SlidingWindowRateLimiter
 from app.core.security import authenticate_websocket
+from app.engines.vad.energy import UtteranceSegmenter
 from app.models.session import TERMINAL_STATES, SessionState
 from app.models.ws import (
     WsClientEvent,
@@ -60,6 +63,15 @@ async def voice_stream(websocket: WebSocket) -> None:
 
     await websocket.accept()
     connected_by_us = False
+    segmenter = UtteranceSegmenter(
+        speech_threshold=settings.voice_ai_vad_threshold,
+        silence_timeout_ms=settings.voice_ai_vad_silence_timeout_ms,
+    )
+    active_language = "auto"
+    active_provider_name: str | None = None
+    last_seq = -1
+    segments_processed = 0
+    total_audio_ms = 0
 
     try:
         if session.state == SessionState.CREATED:
@@ -90,6 +102,78 @@ async def voice_stream(websocket: WebSocket) -> None:
                 },
             ),
         )
+
+        async def _transcribe_utterance(
+            audio_bytes: bytes,
+            start_ms: int,
+            end_ms: int,
+            seq_num: int,
+        ) -> None:
+            nonlocal segments_processed
+            segment_id = f"SEG_{uuid.uuid4().hex[:8].upper()}"
+            stt = providers.get_stt(active_provider_name)
+            if not stt.is_available:
+                await _send_event(
+                    websocket,
+                    WsServerEvent(
+                        type=WsServerEventType.TRANSCRIPTION_ERROR,
+                        session_id=session_id,
+                        payload={
+                            "segment_id": segment_id,
+                            "seq": seq_num,
+                            "code": "PROVIDER_UNAVAILABLE",
+                            "provider": stt.name,
+                            "message": f"STT provider '{stt.name}' is unavailable.",
+                        },
+                    ),
+                )
+                return
+            try:
+                result = await stt.transcribe(
+                    audio_bytes,
+                    sample_rate_hz=16000,
+                    language_hint=active_language,
+                )
+                segments_processed += 1
+                await providers.stt_metrics.record_success(result)
+                await _send_event(
+                    websocket,
+                    WsServerEvent(
+                        type=WsServerEventType.TRANSCRIPTION_FINAL,
+                        session_id=session_id,
+                        payload={
+                            "segment_id": segment_id,
+                            "seq": seq_num,
+                            "raw_text": result.raw_text or result.text,
+                            "text": result.text,
+                            "language": result.language,
+                            "start_ms": start_ms,
+                            "end_ms": end_ms,
+                            "processing_duration_ms": result.processing_duration_ms,
+                            "provider": result.provider,
+                            "model": result.model,
+                            "confidence": result.confidence,
+                            "is_final": True,
+                            "is_streaming_native": result.is_streaming_native,
+                            "financial_verification_required": True,
+                        },
+                    ),
+                )
+            except VoiceAIError as stt_exc:
+                await providers.stt_metrics.record_failure()
+                await _send_event(
+                    websocket,
+                    WsServerEvent(
+                        type=WsServerEventType.TRANSCRIPTION_ERROR,
+                        session_id=session_id,
+                        payload={
+                            "segment_id": segment_id,
+                            "seq": seq_num,
+                            "code": stt_exc.code,
+                            "message": stt_exc.message,
+                        },
+                    ),
+                )
 
         while True:
             raw_message = await websocket.receive_text()
@@ -133,6 +217,145 @@ async def voice_stream(websocket: WebSocket) -> None:
                         payload={"echo": event.payload},
                     ),
                 )
+            elif event.type == WsClientEventType.AUDIO_START:
+                active_language = str(event.payload.get("language", "auto"))
+                raw_prov = event.payload.get("provider")
+                active_provider_name = str(raw_prov) if raw_prov else None
+                silence_ms = event.payload.get("silence_timeout_ms")
+                threshold = event.payload.get("vad_threshold")
+                segmenter = UtteranceSegmenter(
+                    speech_threshold=(
+                        float(threshold)
+                        if isinstance(threshold, (int, float))
+                        else settings.voice_ai_vad_threshold
+                    ),
+                    silence_timeout_ms=(
+                        int(silence_ms)
+                        if isinstance(silence_ms, int)
+                        else settings.voice_ai_vad_silence_timeout_ms
+                    ),
+                )
+                last_seq = -1
+                if session.state == SessionState.CONNECTED:
+                    session = await sessions.transition(
+                        principal,
+                        session_id,
+                        SessionState.LISTENING,
+                        detail="Audio stream started.",
+                    )
+                await _send_event(
+                    websocket,
+                    WsServerEvent(
+                        type=WsServerEventType.STATE_CHANGED,
+                        session_id=session_id,
+                        payload={"state": session.state.value, "language": active_language},
+                    ),
+                )
+            elif event.type == WsClientEventType.AUDIO_CHUNK_V2:
+                # Reject duplicate or out-of-order sequence numbers explicitly
+                if event.seq is not None:
+                    if event.seq <= last_seq:
+                        await _send_event(
+                            websocket,
+                            WsServerEvent(
+                                type=WsServerEventType.ERROR,
+                                session_id=session_id,
+                                payload={
+                                    "code": "OUT_OF_ORDER_CHUNK",
+                                    "seq": event.seq,
+                                    "expected_gt": last_seq,
+                                },
+                            ),
+                        )
+                        continue
+                    last_seq = event.seq
+
+                b64_chunk = event.payload.get("pcm16_base64")
+                if not isinstance(b64_chunk, str) or not b64_chunk:
+                    await _send_event(
+                        websocket,
+                        WsServerEvent(
+                            type=WsServerEventType.ERROR,
+                            session_id=session_id,
+                            payload={
+                                "code": "INVALID_AUDIO_CHUNK",
+                                "message": "audio.chunk requires non-empty 'pcm16_base64'.",
+                            },
+                        ),
+                    )
+                    continue
+                try:
+                    pcm_bytes = base64.b64decode(b64_chunk, validate=True)
+                except Exception:
+                    await _send_event(
+                        websocket,
+                        WsServerEvent(
+                            type=WsServerEventType.ERROR,
+                            session_id=session_id,
+                            payload={
+                                "code": "INVALID_BASE64",
+                                "message": "Could not decode pcm16_base64 chunk.",
+                            },
+                        ),
+                    )
+                    continue
+
+                total_audio_ms += int(round(((len(pcm_bytes) / 2) / 16000.0) * 1000))
+                vad_events = segmenter.process_chunk(pcm_bytes)
+                for vad_ev in vad_events:
+                    if vad_ev.event_type == "speech_started":
+                        await _send_event(
+                            websocket,
+                            WsServerEvent(
+                                type=WsServerEventType.SPEECH_STARTED,
+                                session_id=session_id,
+                                payload={"start_ms": vad_ev.start_ms},
+                            ),
+                        )
+                    elif vad_ev.event_type == "speech_ended" and vad_ev.audio_bytes:
+                        await _send_event(
+                            websocket,
+                            WsServerEvent(
+                                type=WsServerEventType.SPEECH_ENDED,
+                                session_id=session_id,
+                                payload={"start_ms": vad_ev.start_ms, "end_ms": vad_ev.end_ms},
+                            ),
+                        )
+                        await _transcribe_utterance(
+                            vad_ev.audio_bytes,
+                            vad_ev.start_ms,
+                            vad_ev.end_ms,
+                            last_seq,
+                        )
+            elif event.type == WsClientEventType.AUDIO_END:
+                for vad_ev in segmenter.flush():
+                    if vad_ev.event_type == "speech_ended" and vad_ev.audio_bytes:
+                        await _send_event(
+                            websocket,
+                            WsServerEvent(
+                                type=WsServerEventType.SPEECH_ENDED,
+                                session_id=session_id,
+                                payload={"start_ms": vad_ev.start_ms, "end_ms": vad_ev.end_ms},
+                            ),
+                        )
+                        await _transcribe_utterance(
+                            vad_ev.audio_bytes,
+                            vad_ev.start_ms,
+                            vad_ev.end_ms,
+                            last_seq,
+                        )
+                await _send_event(
+                    websocket,
+                    WsServerEvent(
+                        type=WsServerEventType.SESSION_METRICS,
+                        session_id=session_id,
+                        payload={
+                            "segments_processed": segments_processed,
+                            "total_audio_ms": total_audio_ms,
+                            "metrics": await providers.stt_metrics.snapshot(),
+                        },
+                    ),
+                )
             elif event.type == WsClientEventType.START:
                 stt = providers.get_stt()
                 if not stt.is_available:
@@ -144,12 +367,12 @@ async def voice_stream(websocket: WebSocket) -> None:
                             payload={
                                 "provider_type": "stt",
                                 "provider": stt.name,
-                                "reason": "No STT provider is configured in Phase 1.",
+                                "reason": "No STT provider is available.",
                             },
                         ),
                     )
                 else:
-                    updated = await sessions.transition(
+                    session = await sessions.transition(
                         principal,
                         session_id,
                         SessionState.LISTENING,
@@ -160,7 +383,7 @@ async def voice_stream(websocket: WebSocket) -> None:
                         WsServerEvent(
                             type=WsServerEventType.STATE_CHANGED,
                             session_id=session_id,
-                            payload={"state": updated.state.value},
+                            payload={"state": session.state.value},
                         ),
                     )
             elif event.type == WsClientEventType.AUDIO_CHUNK:
@@ -173,7 +396,7 @@ async def voice_stream(websocket: WebSocket) -> None:
                         payload={
                             "provider_type": "stt",
                             "provider": stt.name,
-                            "reason": "Audio transcription providers are not enabled in Phase 1.",
+                            "reason": "Use 'audio.chunk' with pcm16_base64 for Phase 2 STT.",
                         },
                     ),
                 )
@@ -184,6 +407,19 @@ async def voice_stream(websocket: WebSocket) -> None:
                     SessionState.COMPLETED,
                     detail="Session stopped cleanly via WebSocket.",
                 )
+                if segments_processed > 0 or total_audio_ms > 0:
+                    await _send_event(
+                        websocket,
+                        WsServerEvent(
+                            type=WsServerEventType.SESSION_COMPLETED,
+                            session_id=session_id,
+                            payload={
+                                "state": updated.state.value,
+                                "segments_processed": segments_processed,
+                                "total_audio_ms": total_audio_ms,
+                            },
+                        ),
+                    )
                 await _send_event(
                     websocket,
                     WsServerEvent(

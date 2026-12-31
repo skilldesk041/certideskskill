@@ -30,3 +30,52 @@
   - `npm run type-check` (`tsc --noEmit`): exit 0 (0 errors).
   - `npm test` (`vitest run`): `tests/voice-ai.test.ts` passed; 245 passed / 7 pre-existing failures in unrelated test files (`certificate-studio-pdf`, `enterprise-academic-exam-studio`, `institute-portal`, `print-psd`, `royal-academic-certificate`, `security-scenarios`).
 - **Known Blockers:** None for Phase 01 foundation. Live Firebase Auth verification on the Python service requires supplying `FIREBASE_CLIENT_EMAIL` and `FIREBASE_PRIVATE_KEY` in `voice-ai/.env` (never committed).
+
+### Phase 02 — Advanced Multilingual Speech-to-Text Engine
+
+- **Status:** Complete (awaiting user approval before Phase 03)
+- **Commit:** `feat(voice-ai): implement multilingual speech recognition engine`
+- **Hardware & Runtime Profile (measured):**
+  - CPU: Intel Core i5-6300U @ 2.40GHz (2 cores / 4 logical threads), `x86_64`, no NVIDIA GPU / no CUDA.
+  - RAM: 8083 MB total (~399–681 MB free under dev load).
+  - Disk D: 35.58 GB free. Python 3.12.16.
+  - Recommended local STT configuration: `faster-whisper` `tiny` model with `int8` CPU inference, `local_files_only=true`, idle unloading enabled.
+- **Completed Requirements:**
+  - Hardware capability detector (`app/engines/stt/hardware.py`).
+  - Zero-dependency audio pipeline (`app/engines/stt/audio.py`): PCM16 & WAV validation, mono downmix, linear resampling (8 kHz telephony ↔ 16 kHz internal ↔ 48 kHz), DC-offset removal, normalization, clipping detection, WebM/Opus explicit decoder-unavailable error.
+  - Lightweight CPU VAD (`app/engines/vad/energy.py`): `EnergyVADProvider` + `UtteranceSegmenter` with pre-roll buffering, min speech duration, silence timeout, max utterance cap.
+  - Hindi, English & Hinglish vocabulary hints (`app/engines/stt/vocabulary.py`): preserves `raw_text` separate from Unicode-NFC `normalized_text`, explicit `financial_verification_required: true`.
+  - Modular STT providers: `FasterWhisperSTTProvider` (optional `.[stt]` extra, lazy load, idle unload, timeout, semaphore concurrency cap) and `OpenAIWhisperAPIProvider` (strictly opt-in via `VOICE_AI_STT_ALLOW_PAID_API=true`, never auto-fallback).
+  - REST endpoints: `GET /api/v1/stt/providers`, `GET /api/v1/stt/capabilities`, `POST /api/v1/stt/transcribe`, `GET /api/v1/stt/health`, `GET /api/v1/stt/metrics`.
+  - WebSocket dotted streaming events: `audio.start`, `audio.chunk` (with `seq` out-of-order/duplicate rejection), `audio.end`, `speech.started`, `speech.ended`, `transcription.final`, `transcription.error`, `session.metrics`, `session.completed`.
+  - Voice Studio Playground integrated inside `/su/voice-ai` (`VoiceStudioPlayground`): real Web Audio API microphone capture, device selector, pause/resume/stop, live `<canvas>` waveform, input volume meter, WAV/PCM upload, language/provider selectors, copy/clear/download, real latency/RTF/cost diagnostics.
+- **Measured Audio Pipeline & VAD Benchmark (CPU):**
+  - `short_2s_16k` (2.0s @ 16kHz): pipeline `259.65 ms`, VAD `17.16 ms`, total `276.81 ms`, **RTF `0.13841`**
+  - `long_10s_8k` (10.0s @ 8kHz → 16kHz): pipeline `1117.59 ms`, VAD `159.47 ms`, total `1277.07 ms`, **RTF `0.12771`**
+  - *Note:* `faster-whisper` package is optional (`uv pip install -e ".[stt]"`) and was not auto-downloaded into the low-RAM environment; real Whisper model RTF is not fabricated.
+- **Known Limitations:**
+  - `faster-whisper` model download requires installing `.[stt]` and ensuring ~1 GB+ free RAM for `tiny` (`int8`) inference.
+  - WebM/Opus container decoding requires an external decoder (`ffmpeg`/`av`); WAV and PCM16 are supported natively.
+
+### Phase 03 — Advanced AI Conversation & Intelligence Engine
+
+- **Status:** Complete (awaiting user approval before Phase 04)
+- **Commit:** `feat(voice-ai): implement multilingual conversation intelligence engine`
+- **Architecture & Completed Components:**
+  - **Modular LLM Provider Layer (`app/engines/llm/`):** Verified official REST adapters for Google Gemini (`gemini.py`), OpenAI & OpenAI-compatible endpoints (`openai_compat.py`), and local Ollama (`ollama.py`), plus `pricing.py` (indicative USD cost estimation clearly labeled as estimate) and `registry.py` (zero silent fallback to paid providers, no auto-downloading local models).
+  - **Intent Recognition (`app/services/conversation/intents.py`):** Deterministic multilingual classifier covering all 17 intents across English, Hindi (Devanagari), and Hinglish with multi-intent support and no fabricated confidence scores.
+  - **Entity Extraction (`app/services/conversation/entities.py`):** Deterministic extraction and `Asia/Kolkata` timezone-aware normalization for INR amounts, calendar/relative dates, callback times, payment methods, language, payment promises, and dispute reasons. Preserves raw text; never treats claims as verified payment evidence.
+  - **Memory Management (`app/services/conversation/memory.py`):** Tenant-isolated, session-scoped memory (`(institute_id, session_id)` enforced) with bounded context window and rolling summarization of older turns (`training_opt_out=True`).
+  - **Conversation State Machine (`app/services/conversation/state_machine.py`):** Enforces all 13 validated states (`INITIALIZED` through `CANCELLED`), blocks `FEE_DISCUSSION` before recipient verification, and makes `OPTED_OUT` terminal.
+  - **Secure Tool Registry (`app/services/conversation/tools.py`):** Allowlisted, schema-validated framework for 10 tools executing strictly against isolated synthetic fixtures (`execution_mode: "simulated"`), with tenant checks, verification checks, timeouts, idempotency, and audit records.
+  - **Policies & Prompt Injection Guard (`app/services/conversation/policies.py`, `security_guard.py`):** Versioned prompts (`v1.0.0`) separating immutable mandatory safety rules from editable institute settings. Deterministic guard blocks prompt extraction, secret exfiltration, unauthorized tool requests, cross-tenant lookups, verification bypass, and role escalation.
+  - **Response Pipeline & Cost Engine (`app/services/conversation/response_pipeline.py`, `cost_engine.py`):** Sentence boundary detection ready for Phase 4 TTS, length/privacy/financial-fact validation with safe fallback, deterministic fast-path for greetings/opt-outs/wrong-number/endings, session & institute daily budget hard stops.
+  - **Orchestrator & Endpoints (`app/services/conversation/orchestrator.py`, `app/api/llm.py`, `app/api/conversations.py`, `app/api/ws.py`):**
+    - `GET /api/v1/llm/providers`, `/capabilities`, `/health`
+    - `POST /api/v1/conversations`, `GET /api/v1/conversations/{id}`, `POST /api/v1/conversations/{id}/messages` (JSON + SSE stream), `POST /api/v1/conversations/{id}/cancel`, `GET /api/v1/conversations/{id}/summary`
+    - Extended WebSocket events preserving Phase 1 and Phase 2 compatibility (`conversation.started`, `intent.detected`, `entity.extracted`, `response.started`, `response.delta`, `response.validated`, `response.completed`, `tool.requested`, `tool.completed`, `tool.rejected`, `conversation.escalated`, `conversation.completed`, `conversation.error`, `usage.updated`).
+  - **Frontend Studio (`src/features/voice-ai/components/`):** Tabbed Voice AI Studio adding the **Conversation Playground** with text + browser mic input, streaming/turn diagnostics, agent config, transcript export, and synthetic-only banner.
+- **Verification Evidence:**
+  - Automated tests use deterministic test doubles (`FakeStreamingLLM`, `httpx.MockTransport`); no live external paid LLM calls were executed during CI.
+  - Benchmarks (`scripts/benchmark_conversation.py`): deterministic fast-path p95 `6.59 ms` (avg `43.34 ms` incl. cold init), LLM-double avg `85.99 ms` / TTFT `23.73 ms`, `208.0` avg tokens/turn (~`$0.000029` est. on `gemini-2.0-flash`), 10 concurrent sessions in `53.32 ms`, peak traced memory `659.6 KB`.
+- **Known Blockers:** Real LLM provider smoke tests require setting `GEMINI_API_KEY`, `OPENAI_API_KEY`, or running local Ollama with a pre-pulled model in `voice-ai/.env`. Production outbound calling remains disabled.

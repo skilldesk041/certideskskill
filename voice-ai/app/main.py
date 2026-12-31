@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app import __version__
-from app.api import capabilities, health, sessions, ws
+from app.api import capabilities, conversations, health, llm, sessions, stt, ws
 from app.core.config import Settings, get_settings
 from app.core.exceptions import VoiceAIError
 from app.core.logging import configure_logging, get_logger
@@ -19,6 +19,7 @@ from app.core.rate_limit import SlidingWindowRateLimiter
 from app.providers.registry import ProviderRegistry
 from app.repositories.session_store import InMemorySessionRepository
 from app.services.audit import StructuredAuditLogger
+from app.services.conversation.orchestrator import ConversationOrchestrator
 from app.services.memory import InMemoryConversationStore
 from app.services.metering import StructuredLogUsageMeter
 from app.services.safety import DefaultCallingSafetyPolicy
@@ -40,6 +41,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         )
         yield
         cleaned = await app.state.sessions.cleanup_expired_sessions()
+        await app.state.providers.aclose()
         logger.info("Shutting down CertiDesk Voice AI service (cleaned_sessions=%d)", cleaned)
 
     app = FastAPI(
@@ -70,6 +72,10 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         memory=app.state.memory,
         audit_logger=app.state.audit,
         usage_meter=app.state.meter,
+    )
+    app.state.orchestrator = ConversationOrchestrator(
+        settings=settings,
+        llm_registry=app.state.providers.llm_registry,
     )
 
     app.add_middleware(
@@ -133,6 +139,9 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     app.include_router(health.router)
     app.include_router(capabilities.router)
     app.include_router(sessions.router)
+    app.include_router(stt.router)
+    app.include_router(llm.router)
+    app.include_router(conversations.router)
     app.include_router(ws.router)
 
     return app

@@ -61,6 +61,22 @@ class Settings(BaseSettings):
     voice_ai_ws_max_message_bytes: int = Field(default=65536, ge=1024, le=1048576)
     voice_ai_ws_heartbeat_seconds: int = Field(default=30, ge=5, le=120)
 
+    # Phase 2: Speech-to-Text (STT) & VAD configuration
+    voice_ai_stt_model: str = "tiny"
+    voice_ai_stt_device: str = "cpu"
+    voice_ai_stt_compute_type: str = "int8"
+    voice_ai_stt_local_files_only: bool = True
+    voice_ai_stt_cpu_threads: int = Field(default=2, ge=1, le=32)
+    voice_ai_stt_idle_unload_seconds: int = Field(default=300, ge=30, le=3600)
+    voice_ai_stt_max_concurrency: int = Field(default=1, ge=1, le=16)
+    voice_ai_stt_timeout_seconds: float = Field(default=30.0, gt=1.0, le=120.0)
+    voice_ai_stt_max_audio_seconds: float = Field(default=60.0, gt=1.0, le=300.0)
+    voice_ai_stt_max_upload_bytes: int = Field(default=10 * 1024 * 1024, ge=1024, le=50 * 1024 * 1024)
+    voice_ai_stt_allow_paid_api: bool = False
+    voice_ai_stt_cloud_model: str = "whisper-1"
+    voice_ai_vad_threshold: float = Field(default=0.015, gt=0.001, le=0.5)
+    voice_ai_vad_silence_timeout_ms: int = Field(default=800, ge=200, le=5000)
+
     # Phase 3: LLM provider credentials and configuration (never hardcode secrets)
     voice_ai_llm_timeout_seconds: float = Field(default=20.0, gt=1.0, le=120.0)
     gemini_api_key: str | None = None

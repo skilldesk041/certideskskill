@@ -7,6 +7,7 @@ from fastapi import Request
 from app.core.config import Settings
 from app.core.rate_limit import SlidingWindowRateLimiter
 from app.providers.registry import ProviderRegistry
+from app.services.conversation.orchestrator import ConversationOrchestrator
 from app.services.session_manager import SessionManager
 
 
@@ -24,3 +25,7 @@ def get_session_manager(request: Request) -> SessionManager:
 
 def get_rate_limiter(request: Request) -> SlidingWindowRateLimiter:
     return request.app.state.rate_limiter  # type: ignore[no-any-return]
+
+
+def get_conversation_orchestrator(request: Request) -> ConversationOrchestrator:
+    return request.app.state.orchestrator  # type: ignore[no-any-return]

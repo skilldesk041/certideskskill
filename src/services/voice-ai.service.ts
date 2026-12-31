@@ -362,3 +362,32 @@ export async function cancelVoiceAiDevSession(
 
   return res.body.data as Record<string, unknown>;
 }
+
+export async function proxyVoiceAiRequest(
+  actor: SessionUser,
+  path: string,
+  init: RequestInit = {},
+  timeoutMs = 25000
+): Promise<{ ok: boolean; status: number; body: Record<string, unknown> | null }> {
+  if (actor.role !== "super_admin") {
+    throw new AuthError(403, "FORBIDDEN", "Super Admin authorization required.");
+  }
+
+  const env = getServerEnv();
+  const baseUrl = env.VOICE_AI_SERVICE_URL.replace(/\/+$/, "");
+  const authHeader = buildBackendAuthHeader(actor);
+  const safePath = path.startsWith("/") ? path : `/${path}`;
+
+  return fetchJsonWithTimeout(
+    `${baseUrl}${safePath}`,
+    {
+      ...init,
+      headers: {
+        Authorization: authHeader,
+        "Content-Type": "application/json",
+        ...(init.headers || {}),
+      },
+    },
+    timeoutMs
+  );
+}
