@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import type { VoiceAiStatusReport } from "@/services/voice-ai.service";
+import { VoiceStudioPlayground } from "./voice-studio-playground";
 
 interface SessionEventLog {
   id: string;
@@ -428,6 +429,9 @@ export function VoiceAiDevConsole({
           </CardContent>
         </Card>
       </div>
+
+      {/* Voice Studio Speech Recognition Playground */}
+      <VoiceStudioPlayground backendReachable={status.backendReachable} />
 
       {/* Session & WebSocket tester */}
       <Card>
