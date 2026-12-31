@@ -94,6 +94,15 @@ class Settings(BaseSettings):
     azure_speech_key: str | None = None
     azure_speech_region: str | None = None
 
+    # Phase 7: Telephony gateway credentials (sandbox-only by default, zero auto-purchase)
+    telephony_webhook_secret: str | None = None
+    exotel_sid: str | None = None
+    exotel_api_key: str | None = None
+    exotel_api_token: str | None = None
+    knowlarity_api_key: str | None = None
+    twilio_account_sid: str | None = None
+    twilio_auth_token: str | None = None
+
     # Phase 3: LLM provider credentials and configuration (never hardcode secrets)
     voice_ai_llm_timeout_seconds: float = Field(default=20.0, gt=1.0, le=120.0)
     gemini_api_key: str | None = None

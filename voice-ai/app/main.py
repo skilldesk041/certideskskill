@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app import __version__
-from app.api import capabilities, conversations, health, llm, sessions, stt, studio, tts, ws
+from app.api import capabilities, conversations, health, llm, sessions, stt, studio, telephony, tts, ws
 from app.core.config import Settings, get_settings
 from app.core.exceptions import VoiceAIError
 from app.core.logging import configure_logging, get_logger
@@ -24,6 +24,7 @@ from app.services.memory import InMemoryConversationStore
 from app.services.metering import StructuredLogUsageMeter
 from app.services.safety import DefaultCallingSafetyPolicy
 from app.services.session_manager import SessionManager
+from app.telephony.gateway import TelephonyGateway
 from app.services.studio.store import StudioStore
 
 logger = get_logger("voice_ai.main")
@@ -63,6 +64,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     app.state.safety = DefaultCallingSafetyPolicy(
         outbound_calling_enabled=settings.voice_ai_outbound_calling_enabled
     )
+    app.state.telephony = TelephonyGateway(settings)
     app.state.rate_limiter = SlidingWindowRateLimiter(
         max_requests=settings.voice_ai_rate_limit_requests,
         window_seconds=settings.voice_ai_rate_limit_window_seconds,
@@ -148,6 +150,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     app.include_router(llm.router)
     app.include_router(conversations.router)
     app.include_router(studio.router)
+    app.include_router(telephony.router)
     app.include_router(ws.router)
 
     return app

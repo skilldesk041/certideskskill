@@ -80,6 +80,27 @@
   - Live local synthesis requires installing Piper + a compatible `.onnx` voice model (`VOICE_AI_PIPER_MODEL_PATH`).
   - Cloud TTS providers (`sarvam`, `openai_tts`, `elevenlabs`, `azure_speech`) require `VOICE_AI_TTS_ALLOW_PAID_API=true` and corresponding API keys.
 
+### Phase 07 — Advanced Telephony Gateway & Real-Time Call Infrastructure
+
+- **Status:** Complete (Sandbox only — awaiting user approval before Phase 08)
+- **Commit:** `feat(voice-ai): implement secure modular telephony gateway`
+- **Completed Requirements:**
+  - Validated 16-state call lifecycle machine (`app/telephony/models.py`): `CREATED`, `VALIDATING`, `BLOCKED`, `QUEUED`, `CONNECTING`, `RINGING`, `ANSWERED`, `ACTIVE`, `ON_HOLD`, `COMPLETING`, `COMPLETED`, `BUSY`, `NO_ANSWER`, `REJECTED`, `FAILED`, `CANCELLED`.
+  - Fail-closed `PreCallAuthorizationGateway` (`app/telephony/auth_gateway.py`) enforcing all 18 authorization, consent, suppression, calling hours, fee status, dispute, budget, and kill-switch checks.
+  - Pure-Python bidirectional telephony codecs (`app/telephony/audio_transport.py`): G.711 μ-law/A-law encode/decode, 8 kHz ↔ 16 kHz resampling, bounded sequence-ordered `JitterBuffer`.
+  - HMAC-SHA256 webhook security verifier (`app/telephony/webhooks.py`): signature verification, timestamp replay window, bounded deduplication cache.
+  - Provider adapters (`app/telephony/providers.py`): complete local `SandboxTelephonyProvider` + honest capability specs for `Exotel`, `Knowlarity`, and `Twilio` (all external providers refuse real calls until credentials & compliance are verified).
+  - Centralized `TelephonyGateway` (`app/telephony/gateway.py`): server-side global/institute/provider kill switches, idempotent call creation, masked contact history, tenant isolation, emergency stop cancellation.
+  - REST API endpoints (`app/api/telephony.py`): `providers`, `capabilities`, `health`, `sandbox/test`, `eligibility/preview`, `sandbox/calls`, `calls`, `calls/{call_id}`, `metrics`, `usage`, `compliance`, `emergency-stop`, `webhooks/{provider}`.
+  - Frontend Telephony Gateway panel (`src/features/voice-ai/components/telephony-gateway-panel.tsx`) + Super Admin BFF proxies (`src/app/api/su/voice-ai/telephony/{overview,emergency-stop}/route.ts`).
+- **Measured Benchmarks (20ms frame, local CPU):**
+  - G.711 μ-law roundtrip: `283.39 µs`
+  - G.711 A-law roundtrip: `213.57 µs`
+  - 8 kHz → 16 kHz → 8 kHz resampling roundtrip: `647.59 µs`
+  - HMAC-SHA256 webhook verify + replay + dedup: `11.11 µs`
+- **Known Blockers for Production Calling:**
+  - TRAI / Voice DLT compliance verification, provider KYC onboarding, verified caller CLI, and explicit production credentials are required before enabling real outbound calling.
+
 ### Phase 03 — Advanced AI Conversation & Intelligence Engine
 
 - **Status:** Complete (awaiting user approval before Phase 04)
