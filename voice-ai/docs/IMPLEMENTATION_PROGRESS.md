@@ -102,3 +102,34 @@
   - Automated tests use deterministic test doubles (`FakeStreamingLLM`, `httpx.MockTransport`); no live external paid LLM calls were executed during CI.
   - Benchmarks (`scripts/benchmark_conversation.py`): deterministic fast-path p95 `6.59 ms` (avg `43.34 ms` incl. cold init), LLM-double avg `85.99 ms` / TTFT `23.73 ms`, `208.0` avg tokens/turn (~`$0.000029` est. on `gemini-2.0-flash`), 10 concurrent sessions in `53.32 ms`, peak traced memory `659.6 KB`.
 - **Known Blockers:** Real LLM provider smoke tests require setting `GEMINI_API_KEY`, `OPENAI_API_KEY`, or running local Ollama with a pre-pulled model in `voice-ai/.env`. Production outbound calling remains disabled.
+
+### Phase 05 — Complete Real-Time Voice Studio & Simulated Call Playground
+
+- **Status:** Complete (awaiting user approval before Phase 06)
+- **Commit:** `feat(voice-ai): integrate realtime voice studio and simulated call playground`
+- **Completed Requirements:**
+  - **Voice Studio Models & Store (`app/models/studio.py`, `app/services/studio/store.py`):**
+    - Versioned **Agent Builder** profiles (`draft`/`test`/`approved`) with immutable `mandatory_safety_locked=True` and `outbound_calling_enabled=False`.
+    - Typed declarative **Conversation Rules** with deterministic conflict detection (blocks disabling fee verification).
+    - Tenant-scoped **Knowledge Base** separating `draft` vs `approved` synthetic entries.
+    - Isolated **Simulated Call Engine** (`SIMULATED_IDLE` → `RINGING` → `CONNECTED` → `ON_HOLD` / `INTERRUPTED` / `ENDED` / `REJECTED` / `NO_ANSWER` / `BUSY` / `FAILED` / `NETWORK_INTERRUPTION`). Zero real phone calls; recording disabled by default.
+    - **23 Built-in Test Scenarios** + custom scenario creation and deterministic evaluator invoking the real `ConversationOrchestrator` and call simulator.
+    - Tenant-isolated **Session History** (with deletion & recording-disabled-by-default) and **Usage & Cost Summary** separating local vs paid requests with invoice disclaimer.
+  - **REST APIs (`app/api/studio.py`) & Next.js Proxy (`src/app/api/su/voice-ai/studio/[...path]/route.ts`):**
+    - `/api/v1/agents` (list, create, get, patch, test)
+    - `/api/v1/conversation-rules` (list, create, validate)
+    - `/api/v1/knowledge-base` (list, create)
+    - `/api/v1/simulations` (create, get, action, end)
+    - `/api/v1/test-scenarios` (list, create, run)
+    - `/api/v1/session-history` (list, delete)
+    - `/api/v1/usage/summary`
+  - **Complete 10-Tab Voice Studio UI (`src/features/voice-ai/components/voice-studio-dashboard.tsx`):**
+    - Overview, Test Call (real Web Audio API mic waveform & RMS meter + simulated call controls + searchable/copyable/exportable live transcript), Agent Builder, Voice Designer (honest Phase 4 TTS unavailable status + browser dev `speechSynthesis` preview), Conversation Rules, Knowledge Base, Test Scenarios, Session History, Diagnostics, Usage & Cost.
+- **Verification Evidence:**
+  - `pytest`: **76 passed**, 0 failed (including all **23/23 built-in test scenarios** passing against the real orchestrator & simulator).
+  - `mypy app`: **Success: no issues found in 81 source files**.
+  - `eslint`: **0 errors, 0 warnings** across all Phase 5 files.
+  - `tsc --noEmit`: **0 errors in `src/`** (only stale auto-generated `.next/types/validator.ts` cache reported outside source).
+- **Known Limitations / Blockers:**
+  - **Phase 04 (Backend TTS)** has not yet been implemented in the repository; the Voice Studio honestly displays backend TTS as unavailable and provides optional browser-native `speechSynthesis` for local dev testing only.
+  - Real microphone & real LLM/STT inference tests require local browser mic permission and configured API keys / local models in `voice-ai/.env`. Production outbound calling remains strictly disabled.
