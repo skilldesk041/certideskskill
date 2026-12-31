@@ -133,3 +133,38 @@
 - **Known Limitations / Blockers:**
   - **Phase 04 (Backend TTS)** has not yet been implemented in the repository; the Voice Studio honestly displays backend TTS as unavailable and provides optional browser-native `speechSynthesis` for local dev testing only.
   - Real microphone & real LLM/STT inference tests require local browser mic permission and configured API keys / local models in `voice-ai/.env`. Production outbound calling remains strictly disabled.
+
+### Phase 06 — Secure CertiDesk Database & Fee Management Integration
+
+- **Status:** Complete (awaiting user approval before Phase 07)
+- **Commit:** `feat(voice-ai): integrate secure student fee and follow-up services`
+- **Existing Architecture Audit Findings:**
+  - Authoritative collections reused directly: `institutes`, `users`, `students`, `courses`, `batches`, `student_fee_plans`, `fee_payments`, `feeReceipts`, `feeRefunds`, `feeStructures`, `feeFollowUps`, `feePaymentPromises`, `feePromiseAllocations`, `feeReminderRules`, `feeReminderDeliveries`, `audit_logs`, `featureFlags`, `institute_settings`.
+  - Reused authoritative fee breakdown logic: `computeMonthlyDueBreakdown()` in `src/lib/finance/monthly-dues.ts` (integer paise — no parallel AI fee calculation created).
+  - Existing student statuses respected: `active`, `on_leave`, `dropped`, `completed`, `suspended`, `inactive`, `cancelled`, `disabled`, `deleted`.
+- **Completed Components:**
+  - **Integration Service (`src/services/voice-ai-integration.service.ts`):**
+    - Minimal PII projection (`buildMinimalStudentContext` strips `idProofNumber`, `email`, `phone`, `uid`, `photoDataUrl`).
+    - Authoritative integer-paise fee summary (`computeAuthoritativeFeeSummary` wrapping `computeMonthlyDueBreakdown`, including discounts, payments, refunds, overdue/due/upcoming installments, latest payment status).
+    - Deterministic communication eligibility evaluator (`evaluateCommunicationEligibility`) checking opt-out, wrong-number, disputes, payment verification pending, excluded student statuses (`dropped`/`completed`/`cancelled`/`disabled`/`deleted`/`inactive`/`suspended`), fee frozen/paused, consent status, and verified adult contact.
+    - Bounded 30s tenant-scoped cache with explicit invalidation (`invalidateVoiceAiCache`) and read/write counter instrumentation (`getIntegrationDbMetrics`).
+    - Transactional action proposal review (`reviewVoiceAiActionProposal`): approving a proposal creates a follow-up entry in `feeFollowUps` with `source: "ai_voice_proposal"` and NEVER mutates fee balances or creates payment transactions.
+  - **New Tenant-Scoped AI Collections (no duplication of core records):**
+    - `voiceAiConsentRecords` (key: `${instituteId}_${studentId}`)
+    - `voiceAiActionProposals` (query indexes: `(instituteId, reviewStatus)`, `(instituteId, idempotencyKey)`)
+  - **Authenticated Next.js Integration APIs (`src/app/api/su/voice-ai/integration/`):**
+    - `GET /students/[studentId]`
+    - `GET /defaulters` (paginated, category-filtered read-only preview)
+    - `GET/POST /consent/[studentId]` (immediate opt-out enforcement)
+    - `GET/POST /actions` (idempotent proposal queue)
+    - `POST /actions/[proposalId]/review` (transactional approve/reject)
+  - **Python Secure Integration Gateway (`voice-ai/app/services/integration/gateway.py`):**
+    - All 14 Phase 6 tools cataloged (`getStudentContext`, `getVerifiedFeeStatus`, `getOutstandingInstallments`, `getLatestPaymentStatus`, `getInstituteInformation`, `getRecipientAuthorization`, `getCommunicationConsent`, `getExistingFollowUp`, `getExistingPaymentPromise`, `proposePaymentPromise`, `proposeCallback`, `proposeFeeDispute`, `proposeHumanEscalation`, `requestOptOut`), separating read-only vs proposal-only vs deterministic opt-out.
+    - Explicit `synthetic_sandbox` vs `authorized_integration` modes; zero silent fallback on gateway failure.
+  - **UI Component (`src/features/voice-ai/components/action-review-queue.tsx`):** Reusable AI Action Review Queue for approving/rejecting proposed actions with zero automatic fee mutation.
+- **Verification Evidence:**
+  - Python `pytest`: **80 passed**, 0 failed.
+  - Python `mypy app`: **Success: no issues found in 91 source files**.
+  - Vitest `tests/voice-ai-phase6.test.ts`: **4 passed**, 0 failed.
+  - `eslint` (Phase 6 files): **0 errors, 0 warnings**.
+- **Known Blockers:** Live Firebase Emulator / staging integration tests require running the Firestore emulator with service account credentials. Real outbound calling and production fee mutations remain strictly disabled.
