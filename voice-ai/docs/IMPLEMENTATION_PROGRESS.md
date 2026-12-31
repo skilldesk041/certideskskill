@@ -116,6 +116,18 @@
 - **Known Blockers for Live Payments:**
   - Production Razorpay credentials, authorized merchant onboarding, and explicit adult admin approval are required before enabling live payments.
 
+### Phase 10 — Advanced AI Admin Dashboard, Analytics & Centralized Control Centre
+
+- **Status:** Complete (awaiting user approval before Phase 11)
+- **Commit:** `feat(voice-ai): implement advanced admin dashboard analytics and control centre`
+- **Completed Requirements:**
+  - Control Centre domain package (`app/control_centre/models.py`, `app/control_centre/service.py`): deduplicated incidents (`open` / `acknowledged` / `investigating` / `resolved`), immutable redacted audit entries, and CSV export with formula-injection neutralization (`sanitize_csv_cell`).
+  - REST API endpoints (`app/api/control_centre.py`): `overview`, `health`, `incidents`, `incidents/{id}/status`, `audit-logs`, `reports/export`.
+  - Unified frontend `ControlCentrePanel` (`src/features/voice-ai/components/control-centre-panel.tsx`) integrating Overview KPIs, date range filter, `TelephonyGatewayPanel`, `PaymentManagementPanel`, Incident Management Centre, and Audit Logs, backed by `src/app/api/su/voice-ai/control-centre/overview/route.ts`.
+  - Zero fabricated Firebase quota/billing numbers (explicitly reported as `unavailable`).
+- **Known Limitations:**
+  - Persistent cross-restart incident/audit storage and Phase 11 load testing remain scheduled for subsequent phases.
+
 ### Phase 03 — Advanced AI Conversation & Intelligence Engine
 
 - **Status:** Complete (awaiting user approval before Phase 04)
