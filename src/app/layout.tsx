@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import { siteConfig } from "@/config/site";
 import { Navbar, Footer } from "@/components/layout";
 import { ConditionalMarketingChrome } from "@/components/layout/conditional-chrome";
+import { PreviewBanner } from "@/components/layout/preview-banner";
 import { ActionFeedbackProvider } from "@/components/ui/action-feedback-provider";
 import { AnalyticsScripts } from "@/components/analytics/analytics-scripts";
 import { ThemeProvider } from "@/components/theme/theme-provider";
@@ -93,6 +94,7 @@ export default function RootLayout({
         />
       </head>
       <body className="bg-background text-foreground flex min-h-screen flex-col antialiased">
+        <PreviewBanner />
         <AnalyticsScripts />
         <ThemeProvider>
           <PwaProvider>

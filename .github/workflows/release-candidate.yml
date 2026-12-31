@@ -1,0 +1,94 @@
+name: Create Release Candidate PR
+
+# Creates an immutable release/* branch from the latest verified preview-all commit
+# and opens a manual-review pull request to main. NEVER auto-merges into main.
+on:
+  workflow_dispatch:
+    inputs:
+      release_label:
+        description: "Short label (e.g. v1.2.0 or sprint-12)"
+        required: false
+        type: string
+        default: ""
+      preview_url:
+        description: "Verified Vercel preview URL (optional)"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: release-candidate-creation
+  cancel-in-progress: false
+
+jobs:
+  freeze-release-candidate:
+    name: Freeze preview-all into release/* and open PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository (full history)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify manual merge policy guardrail
+        run: node scripts/ci/check-no-auto-merge.mjs
+
+      - name: Freeze preview-all commit into immutable release branch & open PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_LABEL: ${{ inputs.release_label }}
+          PREVIEW_URL: ${{ inputs.preview_url }}
+        run: |
+          git fetch origin main preview-all
+          PREVIEW_SHA=$(git rev-parse origin/preview-all)
+          MAIN_SHA=$(git rev-parse origin/main)
+          if [ "$PREVIEW_SHA" = "$MAIN_SHA" ]; then
+            echo "preview-all matches main; nothing new to release."
+            exit 1
+          fi
+          SHORT_SHA="${PREVIEW_SHA:0:7}"
+          DATE_STAMP=$(date -u +%Y%m%d)
+          SAFE_LABEL=$(echo "$RELEASE_LABEL" | tr -cd 'a-zA-Z0-9._-' | cut -c1-24)
+          if [ -n "$SAFE_LABEL" ]; then
+            RC_BRANCH="release/rc-${DATE_STAMP}-${SAFE_LABEL}-${SHORT_SHA}"
+          else
+            RC_BRANCH="release/rc-${DATE_STAMP}-${SHORT_SHA}"
+          fi
+          if git ls-remote --exit-code --heads origin "$RC_BRANCH" >/dev/null 2>&1; then
+            echo "Branch '$RC_BRANCH' already exists and is immutable."
+            exit 1
+          fi
+          git push origin "$PREVIEW_SHA:refs/heads/$RC_BRANCH"
+          CHANGES=$(git log --oneline "origin/main..$PREVIEW_SHA" | head -n 40)
+          BODY=$(cat <<EOF
+          ## Release Candidate: \`$RC_BRANCH\`
+
+          > **WAITING FOR MANUAL MERGE:** Auto-merge is disabled. Only merge manually after verifying the preview site and CI checks.
+
+          - **Release Commit SHA:** \`$PREVIEW_SHA\`
+          - **Production Base SHA:** \`$MAIN_SHA\`
+          - **Preview URL:** ${PREVIEW_URL:-_Verify in Vercel Deployments tab_}
+
+          ### Included Commits (latest 40)
+          \`\`\`text
+          $CHANGES
+          \`\`\`
+
+          ### Manual Release Checklist
+          - [ ] CI checks pass on this PR
+          - [ ] Preview site manually tested
+          - [ ] Firestore rules / indexes verified if changed
+          - [ ] Manual **Merge pull request** action performed by repository owner
+          EOF
+          )
+          PR_URL=$(gh pr create --base main --head "$RC_BRANCH" --title "release: $RC_BRANCH" --body "$BODY")
+          echo "Created manual PR: $PR_URL"
+          echo "### Release Candidate Created (WAITING FOR MANUAL MERGE)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Branch: \`$RC_BRANCH\` (\`$PREVIEW_SHA\`)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- PR: $PR_URL" >> "$GITHUB_STEP_SUMMARY"
