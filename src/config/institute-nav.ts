@@ -169,6 +169,12 @@ export const instituteNavGroups: InstituteNavGroup[] = [
         requiredPermission: "fees:read",
       },
       {
+        label: "AI Voice Reminders",
+        href: "/institute/voice-ai",
+        icon: "phoneCall",
+        requiredPermission: "fees:read",
+      },
+      {
         label: "Fee Receipts",
         href: "/institute/fees/receipts",
         icon: "fileSpreadsheet",
@@ -292,6 +298,7 @@ export const instituteRouteTitles: Record<string, string> = {
   "/institute/fees/students": "Student Fee Ledger",
   "/institute/fees/dues": "Fee Dues",
   "/institute/fees/follow-ups": "Fee Follow-ups",
+  "/institute/voice-ai": "AI Voice Reminders",
   "/institute/fees/receipts": "Fee Receipts",
   "/institute/fees/transactions": "Fee Transactions",
   "/institute/fees/structure": "Fee Structure",
