@@ -11,7 +11,19 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app import __version__
-from app.api import capabilities, conversations, health, llm, sessions, stt, studio, telephony, tts, ws
+from app.api import (
+    automation,
+    capabilities,
+    conversations,
+    health,
+    llm,
+    sessions,
+    stt,
+    studio,
+    telephony,
+    tts,
+    ws,
+)
 from app.core.config import Settings, get_settings
 from app.core.exceptions import VoiceAIError
 from app.core.logging import configure_logging, get_logger
@@ -19,6 +31,7 @@ from app.core.rate_limit import SlidingWindowRateLimiter
 from app.providers.registry import ProviderRegistry
 from app.repositories.session_store import InMemorySessionRepository
 from app.services.audit import StructuredAuditLogger
+from app.services.automation.engine import FeeAutomationEngine
 from app.services.conversation.orchestrator import ConversationOrchestrator
 from app.services.memory import InMemoryConversationStore
 from app.services.metering import StructuredLogUsageMeter
@@ -81,6 +94,9 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         llm_registry=app.state.providers.llm_registry,
     )
     app.state.studio = StudioStore(
+        daily_budget_usd=settings.voice_ai_institute_daily_budget_usd
+    )
+    app.state.automation = FeeAutomationEngine(
         daily_budget_usd=settings.voice_ai_institute_daily_budget_usd
     )
 
@@ -150,6 +166,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     app.include_router(llm.router)
     app.include_router(conversations.router)
     app.include_router(studio.router)
+    app.include_router(automation.router)
     app.include_router(telephony.router)
     app.include_router(ws.router)
 

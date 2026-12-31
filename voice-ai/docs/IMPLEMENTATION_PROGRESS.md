@@ -189,3 +189,23 @@
   - Vitest `tests/voice-ai-phase6.test.ts`: **4 passed**, 0 failed.
   - `eslint` (Phase 6 files): **0 errors, 0 warnings**.
 - **Known Blockers:** Live Firebase Emulator / staging integration tests require running the Firestore emulator with service account credentials. Real outbound calling and production fee mutations remain strictly disabled.
+
+### Phase 08 — Intelligent AI Fee Collection Automation (Sandbox Mode)
+
+- **Status:** Complete (awaiting user approval before Phase 09)
+- **Commit:** `feat(voice-ai): implement consent-based fee reminder automation`
+- **Completed Requirements:**
+  - **Automation Models (`app/models/automation.py`):** 10-state `CampaignState` machine with strict transition validation, 11-state `JobState` lifecycle, 9-state `PromiseState` tracking, `execution_mode="sandbox"`, `outbound_calling_enabled=False`.
+  - **Centralized Fail-Closed Suppression Engine (`app/services/automation/suppression.py`):** Enforces all 14 checks (emergency stop, institute disabled, unverifiable record fail-closed, opt-out, wrong number, missing consent, missing recipient authorization, minor protection, already paid, fee dispute, pending payment verification, existing payment promise, active conversation, pending human escalation, frequency limit, restricted hours, duplicate reminder).
+  - **Fee Automation Engine (`app/services/automation/engine.py`):**
+    - Automation rules CRUD + duplicate/window conflict validator (`mandatory_consent_locked=True`, `requires_human_approval=True`).
+    - Campaign manager (`submit`, `approve`, `schedule`, `run_sandbox`, `pause`, `resume`, `cancel`, `archive`) with eligibility preview, budget guardrails, idempotent job creation, and just-in-time revalidation before every job execution.
+    - Real-time payment revalidation (`revalidate_payment`): recalculates overdue/remaining balances, handles partial/full payments and refunds (refunds never auto-reenable contact), updates payment promises (`partially_fulfilled`/`fulfilled`), and automatically cancels obsolete pending reminder jobs.
+    - Deterministic conversation outcome processor (opt-out, wrong-number, payment claim, dispute, financial difficulty, installment, payment promise) + deduplicated internal staff notifications + global emergency stop.
+  - **REST APIs (`app/api/automation.py`) & Next.js Proxy (`src/app/api/su/voice-ai/automation/[...path]/route.ts`):**
+    - `/overview`, `/emergency-stop`, `/rules`, `/rules/validate`, `/campaigns`, `/campaigns/{id}/preview`, `/campaigns/{id}/action`, `/jobs`, `/payments/revalidate`, `/promises`, `/outcomes/process`, `/notifications`.
+  - **UI Component (`src/features/voice-ai/components/automation-dashboard.tsx`):** Verified sandbox overview metrics, global emergency stop toggle, and Campaign Manager with eligibility counts and budget enforcement.
+- **Verification Evidence:**
+  - Python `pytest`: **89 passed**, 0 failed (including full E2E sandbox workflow and all 14 suppression rules).
+  - Python `mypy app`: **Success: no issues found in 101 source files**.
+- **Known Blockers:** Production outbound dispatch, durable Cloud Tasks/scheduled worker deployment, and live Firestore persistence remain gated behind authorization. All execution stays in sandbox mode.

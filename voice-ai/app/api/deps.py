@@ -7,6 +7,7 @@ from fastapi import Request
 from app.core.config import Settings
 from app.core.rate_limit import SlidingWindowRateLimiter
 from app.providers.registry import ProviderRegistry
+from app.services.automation.engine import FeeAutomationEngine
 from app.services.conversation.orchestrator import ConversationOrchestrator
 from app.services.session_manager import SessionManager
 from app.services.studio.store import StudioStore
@@ -34,3 +35,7 @@ def get_conversation_orchestrator(request: Request) -> ConversationOrchestrator:
 
 def get_studio_store(request: Request) -> StudioStore:
     return request.app.state.studio  # type: ignore[no-any-return]
+
+
+def get_automation_engine(request: Request) -> FeeAutomationEngine:
+    return request.app.state.automation  # type: ignore[no-any-return]
